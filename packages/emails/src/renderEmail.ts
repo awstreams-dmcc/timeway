@@ -1,8 +1,10 @@
+import { emailDir, emailLang } from "../lib/htmlLangDir";
 import * as templates from "./templates";
 
 async function renderEmail<K extends keyof typeof templates>(
   template: K,
-  props: React.ComponentProps<(typeof templates)[K]>
+  props: React.ComponentProps<(typeof templates)[K]>,
+  options?: { locale?: string | null }
 ) {
   const Component = templates[template];
   const ReactDOMServer = (await import("react-dom/server")).default;
@@ -14,7 +16,7 @@ async function renderEmail<K extends keyof typeof templates>(
       .replace(/<script><\/script>/g, "")
       .replace(
         "<html>",
-        `<html xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">`
+        `<html lang="${emailLang(options?.locale)}" dir="${emailDir(options?.locale)}" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">`
       )
   );
 }
