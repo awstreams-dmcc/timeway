@@ -29,9 +29,13 @@ export default class AttendeeRescheduledEmail extends AttendeeScheduledEmail {
   }
 
   async getHtml(calEvent: CalendarEvent, attendee: Person) {
-    return await renderEmail("AttendeeRescheduledEmail", {
-      calEvent,
-      attendee,
-    });
+    return await renderEmail(
+      "AttendeeRescheduledEmail",
+      {
+        calEvent,
+        attendee,
+      },
+      { locale: this.getLocale() }
+    );
   }
 }
