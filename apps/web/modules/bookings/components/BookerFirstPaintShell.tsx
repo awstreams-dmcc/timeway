@@ -120,7 +120,7 @@ export const BookerFirstPaintShell = ({ event, now }: BookerFirstPaintShellProps
                 <span
                   key={i}
                   data-testid="booker-shell-day"
-                  className="bg-cal-muted text-muted flex aspect-square items-center justify-center rounded-md text-sm">
+                  className="bg-cal-muted text-default flex aspect-square items-center justify-center rounded-md text-sm">
                   {i + 1}
                 </span>
               ))}

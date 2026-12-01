@@ -240,6 +240,9 @@ const nextConfig = (phase: string): NextConfig => {
     ],
     experimental: {
       optimizePackageImports: ["@calcom/ui"],
+      // PERF-5b-b (t_7fc429e4): inline the route CSS in the document head so the server-rendered
+      // booking shell paints without waiting on the 54 KB + 10 KB stylesheet request.
+      inlineCss: true,
     },
     productionBrowserSourceMaps: true,
     // PostHog posts to /ingest/e/ etc.; a 308 to the slashless path would break the proxy.
