@@ -368,6 +368,19 @@ describe("Middleware Integration Tests", () => {
       spy.mockRestore();
     });
 
+    it.each([
+      "/ar/privacy",
+      "/ar/terms",
+      "/ar/booking/abc",
+      "/ar/auth/login",
+    ])("forwards x-tw-pathname for the /ar route %s (TW-AR-LOCALE-1)", async (path) => {
+      const spy = vi.spyOn(NextResponse, "next");
+      const res = await callProxy(createTestRequest({ url: `${WEBAPP_URL}${path}` }));
+      expectStatus(res, 200);
+      expect(forwardedHeaders(spy as unknown as Mock).get("x-tw-pathname")).toBe(path);
+      spy.mockRestore();
+    });
+
     it("overwrites a client-supplied x-tw-pathname", async () => {
       const spy = vi.spyOn(NextResponse, "next");
       await callProxy(
@@ -649,7 +662,7 @@ describe("Middleware Matcher Configuration", () => {
       "/availability",
       "/api/auth/signup",
       "/ar",
-      "/ar/pricing",
+      "/ar/:path*",
     ]);
   });
 

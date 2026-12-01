@@ -1,19 +1,21 @@
-import { type TFunction } from "i18next";
-import { cookies, headers } from "next/headers";
-
 import { getLocale } from "@calcom/features/auth/lib/getLocale";
-import type { AppImageProps, MeetingImageProps } from "@calcom/lib/OgImages";
-import { constructAppImage, constructGenericImage, constructMeetingImage } from "@calcom/lib/OgImages";
-import { IS_CALCOM, WEBAPP_URL, APP_NAME, SEO_IMG_OGIMG, CAL_URL } from "@calcom/lib/constants";
+import { getTranslation } from "@calcom/i18n/server";
+import { APP_NAME, CAL_URL, IS_CALCOM, SEO_IMG_OGIMG, WEBAPP_URL } from "@calcom/lib/constants";
 import { getCalcomUrl } from "@calcom/lib/getCalcomUrl";
 import { buildCanonical } from "@calcom/lib/next-seo.config";
-import { getTranslation } from "@calcom/i18n/server";
+import type { AppImageProps, MeetingImageProps } from "@calcom/lib/OgImages";
+import { constructAppImage, constructGenericImage, constructMeetingImage } from "@calcom/lib/OgImages";
 import { truncateOnWord } from "@calcom/lib/text";
-
 import { buildLegacyRequest } from "@lib/buildLegacyCtx";
+import { PATHNAME_HEADER } from "@lib/i18n/pathnameHeader";
+import type { TFunction } from "i18next";
+import { cookies, headers } from "next/headers";
+import { pathForcedLocale } from "~/marketing/frontPaths";
 
 export const getTranslate = async () => {
-  const locale = await getLocale(buildLegacyRequest(await headers(), await cookies()));
+  const h = await headers();
+  const locale =
+    pathForcedLocale(h.get(PATHNAME_HEADER)) ?? (await getLocale(buildLegacyRequest(h, await cookies())));
 
   return await getTranslation(locale ?? "en", "common");
 };
