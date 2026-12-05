@@ -79,3 +79,44 @@ export const getTranslation = async (locale: string, ns: string) => {
   i18nInstanceCache.set(cacheKey, _i18n);
   return _i18n.getFixedT(locale, ns);
 };
+
+/**
+ * PERF-5b-b round 2 (t_aeb68c9d): the strings the public booker's server-rendered first paint needs
+ * (BookerFirstPaintShell month/weekday/duration labels, plus the crash page the error boundary can show
+ * before the booker loads). The full dictionary is ~85 KB gz in the RSC payload; the booker fetches it
+ * together with its own chunk (/api/booker-i18n).
+ */
+export const BOOKER_SHELL_KEYS = [
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "minute_timeUnit",
+  "its_not_you_its_us",
+  "something_went_wrong_on_our_end",
+  "provide_text_when_contacting_support",
+  "contact_support",
+  "try_again",
+] as const;
+
+export async function loadShellTranslations(locale: string, ns: string): Promise<Record<string, string>> {
+  const full = await loadTranslations(locale, ns);
+  const out: Record<string, string> = {};
+  for (const k of BOOKER_SHELL_KEYS) if (typeof full[k] === "string") out[k] = full[k];
+  return out;
+}
