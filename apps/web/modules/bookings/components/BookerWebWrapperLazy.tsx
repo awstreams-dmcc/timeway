@@ -1,7 +1,9 @@
 "use client";
 
 import type { ComponentType } from "react";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+
+import { AppRouterI18nContext, AppRouterI18nProvider } from "../../../app/AppRouterI18nProvider";
 
 import type { BookerWebWrapperAtomProps } from "./BookerWebWrapper";
 import type { BookerFirstPaintEvent } from "./BookerFirstPaintShell";
@@ -17,14 +19,25 @@ type Props = BookerWebWrapperAtomProps & {
 };
 
 type Loaded = ComponentType<BookerWebWrapperAtomProps>;
+type BookerBundle = { Booker: Loaded; translations: Record<string, string> | null };
 
 // A plain import() (not next/dynamic) so the chunk is neither preloaded in the HTML nor rendered on
 // the server: the server paints BookerFirstPaintShell and the client fetches the booker after
 // hydration. Started on first interaction (see below).
-let pending: Promise<Loaded> | null = null;
-const loadBooker = () => {
+let pending: Promise<BookerBundle> | null = null;
+// PERF-5b-b round 2: the booker route's HTML carries only the shell strings; the full dictionary is
+// fetched here, in parallel with the chunk. A failed dictionary fetch keeps the shell strings.
+const loadBooker = (locale: string, needsDictionary: boolean) => {
   if (!pending) {
-    pending = import("./BookerWebWrapperWithTrpc").then((m) => m.default);
+    const dictionary = needsDictionary
+      ? fetch(`/api/booker-i18n?locale=${encodeURIComponent(locale)}`)
+          .then((r) => (r.ok ? (r.json() as Promise<Record<string, string>>) : null))
+          .catch(() => null)
+      : Promise.resolve(null);
+    pending = Promise.all([import("./BookerWebWrapperWithTrpc"), dictionary]).then(([m, translations]) => ({
+      Booker: m.default,
+      translations,
+    }));
     pending.catch(() => {
       pending = null;
     });
@@ -45,7 +58,8 @@ const INTERACTION_EVENTS = ["pointerdown", "pointermove", "touchstart", "keydown
  * chunk arrives. Embeds keep painting nothing until the booker is ready, as before.
  */
 export const BookerWebWrapperLazy = ({ shellEvent, shellNow, isEmbed, ...props }: Props) => {
-  const [Booker, setBooker] = useState<Loaded | null>(null);
+  const i18n = useContext(AppRouterI18nContext);
+  const [loaded, setLoaded] = useState<BookerBundle | null>(null);
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
@@ -55,8 +69,8 @@ export const BookerWebWrapperLazy = ({ shellEvent, shellNow, isEmbed, ...props }
       if (started) return;
       started = true;
       cleanup();
-      loadBooker()
-        .then((C) => alive && setBooker(() => C))
+      loadBooker(i18n?.locale ?? "en", !!i18n?.partial)
+        .then((b) => alive && setLoaded(b))
         .catch((e) => alive && setError(e));
     };
     const timer = window.setTimeout(start, IDLE_FALLBACK_MS);
@@ -70,11 +84,21 @@ export const BookerWebWrapperLazy = ({ shellEvent, shellNow, isEmbed, ...props }
       alive = false;
       cleanup();
     };
-  }, [isEmbed]);
+  }, [isEmbed, i18n?.locale, i18n?.partial]);
 
   // Surface chunk-load failures to BookingPageErrorBoundary instead of a shell that never resolves.
   if (error) throw error;
-  if (Booker) return <Booker {...props} />;
+  if (loaded) {
+    const { Booker, translations } = loaded;
+    if (translations && i18n) {
+      return (
+        <AppRouterI18nProvider translations={translations} locale={i18n.locale} ns={i18n.ns}>
+          <Booker {...props} />
+        </AppRouterI18nProvider>
+      );
+    }
+    return <Booker {...props} />;
+  }
   const event = shellEvent ?? props.eventData;
   if (isEmbed || !event || props.entity?.considerUnpublished) return null;
   return <BookerFirstPaintShell event={event} now={shellNow} />;
