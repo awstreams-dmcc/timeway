@@ -3,7 +3,8 @@
 import type { ComponentType } from "react";
 import { useContext, useEffect, useState } from "react";
 
-import { AppRouterI18nContext, AppRouterI18nProvider } from "../../../app/AppRouterI18nProvider";
+import { AppRouterI18nContext } from "../../../app/AppRouterI18nProvider";
+import { CustomI18nContext, CustomI18nProvider } from "../../../app/CustomI18nProvider";
 
 import type { BookerWebWrapperAtomProps } from "./BookerWebWrapper";
 import type { BookerFirstPaintEvent } from "./BookerFirstPaintShell";
@@ -58,7 +59,10 @@ const INTERACTION_EVENTS = ["pointerdown", "pointermove", "touchstart", "keydown
  * chunk arrives. Embeds keep painting nothing until the booker is ready, as before.
  */
 export const BookerWebWrapperLazy = ({ shellEvent, shellNow, isEmbed, ...props }: Props) => {
-  const i18n = useContext(AppRouterI18nContext);
+  // The event page may override the request locale (CustomI18nProvider); that context wins, as in useLocale.
+  const customI18n = useContext(CustomI18nContext);
+  const appI18n = useContext(AppRouterI18nContext);
+  const i18n = customI18n ?? appI18n;
   const [loaded, setLoaded] = useState<BookerBundle | null>(null);
   const [error, setError] = useState<unknown>(null);
 
@@ -92,9 +96,9 @@ export const BookerWebWrapperLazy = ({ shellEvent, shellNow, isEmbed, ...props }
     const { Booker, translations } = loaded;
     if (translations && i18n) {
       return (
-        <AppRouterI18nProvider translations={translations} locale={i18n.locale} ns={i18n.ns}>
+        <CustomI18nProvider translations={translations} locale={i18n.locale} ns={i18n.ns}>
           <Booker {...props} />
-        </AppRouterI18nProvider>
+        </CustomI18nProvider>
       );
     }
     return <Booker {...props} />;
