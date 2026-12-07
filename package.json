@@ -120,7 +120,12 @@
   },
   "resolutions": {
     "proxy-addr": "2.0.8",
-    "websocket-driver": "0.7.5",
+    "websocket-driver": "0.8.3",
+    "cross-spawn@^7.0.0": "7.1.2",
+    "cross-spawn@^7.0.3": "7.1.2",
+    "cross-spawn@^7.0.5": "7.1.2",
+    "cross-spawn@^7.0.6": "7.1.2",
+    "cross-spawn@^6.0.5": "6.0.10",
     "webpack": "5.104.1",
     "systeminformation": "5.31.0",
     "path-to-regexp@^8.0.0": "8.4.0",
