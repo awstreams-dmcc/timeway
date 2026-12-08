@@ -1,11 +1,12 @@
 {
   "cc": "CC-13",
   "card": "t_e11fbca6",
-  "sha": "2d82c71ef8676ae3e401311c65c686084dae5593",
+  "sha": "19e6250e1fec69d561e76fc5cae0e1ca370e0991",
   "surfaces": {
     "pages": {
       "count": 21,
       "skipped": 0,
+      "defects": 0,
       "probes": [
         {
           "file": "apps/web/test/cc13/pages.integration-test.ts",
@@ -96,6 +97,7 @@
     "trpc": {
       "count": 46,
       "skipped": 0,
+      "defects": 0,
       "probes": [
         {
           "file": "apps/web/test/cc13/trpc.integration-test.ts",
@@ -284,8 +286,9 @@
       ]
     },
     "apiV2": {
-      "count": 10,
+      "count": 12,
       "skipped": 0,
+      "defects": 2,
       "probes": [
         {
           "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
@@ -313,6 +316,16 @@
         },
         {
           "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
+          "name": "DEFECT CC13-D3 (fix card t_267e9689): A cannot read B's booking by uid (GET /v2/bookings/:uid is uid-as-capability, org not checked)",
+          "defect": true
+        },
+        {
+          "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
+          "name": "DEFECT CC13-D4 (fix card t_267e9689): B's booking by uid leaks B user emails to A",
+          "defect": true
+        },
+        {
+          "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
           "name": "A cannot read, edit or delete B's webhook"
         },
         {
@@ -332,6 +345,7 @@
     "webhook": {
       "count": 11,
       "skipped": 0,
+      "defects": 0,
       "probes": [
         {
           "file": "apps/web/test/cc13/trpc.integration-test.ts",
@@ -382,6 +396,7 @@
     "publicSlug": {
       "count": 12,
       "skipped": 0,
+      "defects": 0,
       "probes": [
         {
           "file": "apps/web/test/cc13/public-slug.integration-test.ts",
