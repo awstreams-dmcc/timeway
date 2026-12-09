@@ -3,14 +3,22 @@
  * hash-stored, constant-time compare; G-2 pattern).
  *
  * Org key format: `twk_<8 hex>.<48 hex>`. The prefix is stored in clear (unique), the
- * secret half only as sha256. Master key: env TW_PLATFORM_MASTER_KEY, org-create only.
+ * secret half only as scrypt. Master key: env TW_PLATFORM_MASTER_KEY, org-create only.
  */
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import process from "node:process";
 
 export const ORG_KEY_PREFIX_RE = /^twk_[0-9a-f]{8}$/;
 
 export const sha256Hex = (s: string) => createHash("sha256").update(s).digest("hex");
+
+/**
+ * Org keys are 192-bit random tokens (not user passwords). The stored digest is scrypt with a
+ * fixed, optionally peppered salt so lookup by prefix stays deterministic (no per-row salt).
+ */
+const ORG_KEY_SALT = "tw-org-key-v1";
+export const hashOrgKey = (raw: string, env: NodeJS.ProcessEnv = process.env) =>
+  scryptSync(raw, env.TW_ORG_KEY_PEPPER || ORG_KEY_SALT, 32).toString("hex");
 
 export function safeEqualHex(a: string, b: string): boolean {
   const da = createHash("sha256").update(a).digest();
@@ -21,7 +29,7 @@ export function safeEqualHex(a: string, b: string): boolean {
 export function generateOrgKey(): { prefix: string; raw: string; hashedKey: string } {
   const prefix = `twk_${randomBytes(4).toString("hex")}`;
   const raw = `${prefix}.${randomBytes(24).toString("hex")}`;
-  return { prefix, raw, hashedKey: sha256Hex(raw) };
+  return { prefix, raw, hashedKey: hashOrgKey(raw) };
 }
 
 export function bearerToken(header: string | null | undefined): string | null {
@@ -56,7 +64,7 @@ export function parseOrgKey(token: string): { prefix: string } | null {
 
 /** Constant-time check of a presented token against the stored row. */
 export function orgKeyMatches(token: string, row: Pick<OrgKeyRow, "hashedKey" | "revokedAt">): boolean {
-  const ok = safeEqualHex(sha256Hex(token), row.hashedKey);
+  const ok = safeEqualHex(hashOrgKey(token), row.hashedKey);
   return ok && !row.revokedAt;
 }
 
