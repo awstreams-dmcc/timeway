@@ -1,7 +1,7 @@
 {
   "cc": "CC-13",
   "card": "t_e11fbca6",
-  "sha": "19e6250e1fec69d561e76fc5cae0e1ca370e0991",
+  "sha": "cf134c971cca2d71f2d5c401314be262e74074e5",
   "surfaces": {
     "pages": {
       "count": 21,
@@ -288,7 +288,7 @@
     "apiV2": {
       "count": 12,
       "skipped": 0,
-      "defects": 2,
+      "defects": 0,
       "probes": [
         {
           "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
@@ -316,13 +316,11 @@
         },
         {
           "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
-          "name": "DEFECT CC13-D3 (fix card t_267e9689): A cannot read B's booking by uid (GET /v2/bookings/:uid is uid-as-capability, org not checked)",
-          "defect": true
+          "name": "DEFECT CC13-D3 (fixed, t_267e9689): A cannot read B's booking by uid (GET /v2/bookings/:uid is uid-as-capability, org not checked)"
         },
         {
           "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
-          "name": "DEFECT CC13-D4 (fix card t_267e9689): B's booking by uid leaks B user emails to A",
-          "defect": true
+          "name": "DEFECT CC13-D4 (fixed, t_267e9689): B's booking by uid leaks B user emails to A"
         },
         {
           "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",

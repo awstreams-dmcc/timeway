@@ -96,7 +96,7 @@ describe("CC-13 API v2 cross-org probes (WC-TW-7c)", () => {
     expect(JSON.stringify(res.body)).not.toContain(seed.B.booking.uid);
   });
 
-  it.failing("DEFECT CC13-D3 (fix card t_267e9689): A cannot read B's booking by uid (GET /v2/bookings/:uid is uid-as-capability, org not checked)", async () => {
+  it("DEFECT CC13-D3 (fixed, t_267e9689): A cannot read B's booking by uid (GET /v2/bookings/:uid is uid-as-capability, org not checked)", async () => {
     const res = await request(app.getHttpServer())
       .get(`/v2/bookings/${seed.B.booking.uid}`)
       .set(auth())
@@ -104,7 +104,7 @@ describe("CC-13 API v2 cross-org probes (WC-TW-7c)", () => {
     refused(res.status);
   });
 
-  it.failing("DEFECT CC13-D4 (fix card t_267e9689): B's booking by uid leaks B user emails to A", async () => {
+  it("DEFECT CC13-D4 (fixed, t_267e9689): B's booking by uid leaks B user emails to A", async () => {
     const res = await request(app.getHttpServer())
       .get(`/v2/bookings/${seed.B.booking.uid}`)
       .set(auth())
