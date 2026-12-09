@@ -5,12 +5,10 @@
  * Org key format: `twk_<8 hex>.<48 hex>`. The prefix is stored in clear (unique), the
  * secret half only as scrypt. Master key: env TW_PLATFORM_MASTER_KEY, org-create only.
  */
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import process from "node:process";
 
 export const ORG_KEY_PREFIX_RE = /^twk_[0-9a-f]{8}$/;
-
-export const sha256Hex = (s: string) => createHash("sha256").update(s).digest("hex");
 
 /**
  * Org keys are 192-bit random tokens (not user passwords). The stored digest is scrypt with a
@@ -21,9 +19,13 @@ export const hashOrgKey = (raw: string, env: NodeJS.ProcessEnv = process.env) =>
   scryptSync(raw, env.TW_ORG_KEY_PEPPER || ORG_KEY_SALT, 32).toString("hex");
 
 export function safeEqualHex(a: string, b: string): boolean {
-  const da = createHash("sha256").update(a).digest();
-  const db = createHash("sha256").update(b).digest();
-  return timingSafeEqual(da, db);
+  const ba = Buffer.from(a);
+  const bb = Buffer.from(b);
+  if (ba.length !== bb.length) {
+    timingSafeEqual(ba, ba);
+    return false;
+  }
+  return timingSafeEqual(ba, bb);
 }
 
 export function generateOrgKey(): { prefix: string; raw: string; hashedKey: string } {
