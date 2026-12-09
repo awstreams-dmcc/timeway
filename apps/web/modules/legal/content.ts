@@ -220,6 +220,14 @@ export function privacyContent(
         ],
       },
       {
+        id: "google-data",
+        heading: "5a. Google user data",
+        paragraphs: [
+          "If you sign in with Google or connect a Google calendar, Timeway receives your name, email address and profile picture, and, for calendar connection, your calendar free/busy times and the events needed to create and update bookings on your behalf. We use this only to sign you in, to show your availability, to avoid double bookings and to add confirmed bookings to your calendar. You can disconnect at any time in Settings, and revoke access at myaccount.google.com/permissions.",
+          "Timeway's use and transfer of information received from Google APIs to any other app will adhere to the Google API Services User Data Policy, including the Limited Use requirements. We do not sell Google user data, we do not use it for advertising, we do not use it to train AI or machine-learning models, and we do not allow humans to read it except with your consent, for security or to comply with law.",
+        ],
+      },
+      {
         id: "transfers",
         heading: "6. International transfers",
         paragraphs: [
