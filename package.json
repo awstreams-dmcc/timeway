@@ -121,6 +121,7 @@
   "resolutions": {
     "proxy-addr": "2.0.8",
     "websocket-driver": "0.8.3",
+    "mongodb": "7.8.0",
     "cross-spawn@^7.0.0": "7.1.2",
     "cross-spawn@^7.0.3": "7.1.2",
     "cross-spawn@^7.0.5": "7.1.2",
