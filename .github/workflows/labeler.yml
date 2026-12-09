@@ -1,6 +1,6 @@
 name: "Pull Request Labeler"
 on:
-  pull_request_target:
+  pull_request:
   workflow_dispatch:
 concurrency:
   # CI-COST-1 (t_2d660e6e): a newer push to the same PR or non-main branch cancels the superseded run.
