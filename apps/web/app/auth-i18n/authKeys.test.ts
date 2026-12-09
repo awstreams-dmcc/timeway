@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import authKeys from "./authKeys.json";
-import { EXTRA_KEYS, REPO_ROOT, scanKeys } from "./scanAuthKeys.mjs";
+import notFoundKeys from "./notFoundKeys.json";
+import { EXTRA_KEYS, REPO_ROOT, scanKeys, scanNotFoundKeys } from "./scanAuthKeys.mjs";
 
 const en = JSON.parse(readFileSync(join(REPO_ROOT, "packages/i18n/locales/en/common.json"), "utf8"));
 
@@ -33,5 +34,11 @@ describe("auth page translation allow-list (UX13.3-4)", () => {
 
   it("is a small fraction of common.json", () => {
     expect(authKeys.length).toBeLessThan(300);
+  });
+
+  it("not-found allow-list covers notFoundClient.tsx and every 404_* key, and stays small", () => {
+    expect(scanNotFoundKeys().filter((k) => !notFoundKeys.includes(k))).toEqual([]);
+    expect(notFoundKeys.length).toBeLessThan(60);
+    for (const k of ["404_page_not_found", "page_doesnt_exist", "404_the_user"]) expect(notFoundKeys).toContain(k);
   });
 });

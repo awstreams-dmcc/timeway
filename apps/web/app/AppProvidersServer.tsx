@@ -1,6 +1,7 @@
 import { loadTranslations } from "@calcom/i18n/server";
 import { headers } from "next/headers";
 import authKeys from "./auth-i18n/authKeys.json";
+import notFoundKeys from "./auth-i18n/notFoundKeys.json";
 import { getRequestLocale } from "./requestLocale";
 
 /**
@@ -27,9 +28,21 @@ export async function getAppProviderProps() {
  * app/auth-i18n/authKeys.test.ts fails when the list no longer covers the pages' t("literal") keys.
  */
 export async function getAuthAppProviderProps(): Promise<AppProviderProps> {
-  const props = await getAppProviderProps();
+  return withKeys(await getAppProviderProps(), authKeys as string[]);
+}
+
+/**
+ * The root not-found body is serialized into the RSC payload of every route (including /auth/login
+ * and /signup, where it was the remaining ~84 KB gz of common.json), so it ships only its own keys
+ * (app/auth-i18n/notFoundKeys.json: notFoundClient.tsx literals plus every 404_* key).
+ */
+export async function getNotFoundAppProviderProps(): Promise<AppProviderProps> {
+  return withKeys(await getAppProviderProps(), notFoundKeys as string[]);
+}
+
+function withKeys(props: AppProviderProps, keys: string[]): AppProviderProps {
   const translations: Record<string, string> = {};
-  for (const key of authKeys as string[]) {
+  for (const key of keys) {
     const v = props.translations[key];
     if (v !== undefined) translations[key] = v;
   }

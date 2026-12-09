@@ -58,10 +58,20 @@ function walk(p, out) {
   } else if (FILE.test(p) && !SKIP.test(p)) out.push(p);
 }
 
-export function scanKeys() {
+// The root not-found body (app/notFoundClient.tsx) is rendered into the RSC payload of EVERY route
+// (Next ships the not-found boundary with each page), so it must also carry only its own keys.
+// t(`404_the_${pageType}`) and t(`404_claim_entity_${pageType}`) are dynamic: take every 404_* key.
+export const NOT_FOUND_SCAN_PATHS = [
+  "apps/web/app/notFoundClient.tsx",
+  "apps/web/lib/app-providers-app-dir.tsx",
+  "apps/web/app/providers.tsx",
+];
+export const NOT_FOUND_PREFIXES = ["404_"];
+
+export function scanKeys(paths = SCAN_PATHS, extra = EXTRA_KEYS, prefixes = [], withErrorCodes = true) {
   const files = [];
-  for (const p of SCAN_PATHS) walk(join(root, p), files);
-  const keys = new Set(EXTRA_KEYS);
+  for (const p of paths) walk(join(root, p), files);
+  const keys = new Set(extra);
   const re = /(?:\bt|\bgetFixedT\([^)]*\)|i18nKey=|i18nKey:)\s*\(?\s*\{?\s*["'`]([A-Za-z0-9_.:-]+)["'`]/g;
   const reCall = /\bt\(\s*\n?\s*["'`]([A-Za-z0-9_]+)["'`]/g;
   for (const f of files) {
@@ -70,18 +80,26 @@ export function scanKeys() {
     for (const m of src.matchAll(reCall)) keys.add(m[1]);
   }
   // ErrorCode values: both the raw code and the underscore form used as a key.
-  const ec = readFileSync(join(root, ERROR_CODE_FILE), "utf8");
-  for (const m of ec.matchAll(/=\s*"([a-z0-9_-]+)"/g)) {
-    keys.add(m[1]);
-    keys.add(m[1].replace(/-/g, "_"));
+  if (withErrorCodes) {
+    const ec = readFileSync(join(root, ERROR_CODE_FILE), "utf8");
+    for (const m of ec.matchAll(/=\s*"([a-z0-9_-]+)"/g)) {
+      keys.add(m[1]);
+      keys.add(m[1].replace(/-/g, "_"));
+    }
   }
   const en = JSON.parse(readFileSync(join(root, "packages/i18n/locales/en/common.json"), "utf8"));
+  for (const k of Object.keys(en)) if (prefixes.some((p) => k.startsWith(p))) keys.add(k);
   // Keep only keys that exist in common.json: anything else cannot resolve anyway.
   return [...keys].filter((k) => k in en).sort();
 }
+
+export const scanNotFoundKeys = () => scanKeys(NOT_FOUND_SCAN_PATHS, [], NOT_FOUND_PREFIXES, false);
 
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv.includes("--write")) {
   const keys = scanKeys();
   writeFileSync(join(here, "authKeys.json"), `${JSON.stringify(keys, null, 2)}\n`);
   console.log(`authKeys.json: ${keys.length} keys`);
+  const nf = scanNotFoundKeys();
+  writeFileSync(join(here, "notFoundKeys.json"), `${JSON.stringify(nf, null, 2)}\n`);
+  console.log(`notFoundKeys.json: ${nf.length} keys`);
 }
