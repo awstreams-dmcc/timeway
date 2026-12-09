@@ -13,6 +13,7 @@ import logger from "@calcom/lib/logger";
 import { piiHasher } from "@calcom/lib/server/PiiHasher";
 import { checkCfTurnstileToken } from "@calcom/lib/server/checkCfTurnstileToken";
 import { prisma } from "@calcom/prisma";
+import { runWithTwPlatform } from "@calcom/prisma/tw-org-context";
 import { signupSchema } from "@calcom/prisma/zod-utils";
 
 async function ensureSignupIsEnabled(body: Record<string, string>) {
@@ -62,11 +63,14 @@ async function handler(req: NextRequest) {
      * TODO: (SEAN) - Extract a lot of the logic from calcomHandler into a separate file and import it into both handlers.
      * @zomars: We need to be able to test this with E2E. They way it's done RN it will never run on CI.
      */
-    if (IS_PREMIUM_USERNAME_ENABLED) {
-      return await calcomSignupHandler(body, query);
-    }
-
-    return await selfHostedSignupHandler(body);
+    // A sign-up has no org yet: users is under RLS (tw_org_isolation), so the INSERT needs the platform scope
+    // (reviewed by name, like nextauth-oauth-link). Without it every email sign-up was a 500 (J1b, 2026-12-09).
+    return await runWithTwPlatform("signup", async () => {
+      if (IS_PREMIUM_USERNAME_ENABLED) {
+        return await calcomSignupHandler(body, query);
+      }
+      return await selfHostedSignupHandler(body);
+    });
   } catch (e) {
     if (e instanceof HttpError) {
       return NextResponse.json({ message: e.message }, { status: e.statusCode });
