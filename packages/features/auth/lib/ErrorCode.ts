@@ -1,5 +1,6 @@
 export enum ErrorCode {
   IncorrectEmailPassword = "incorrect-email-password",
+  UnverifiedEmail = "unverified-email",
   UserNotFound = "user-not-found",
   IncorrectPassword = "incorrect-password",
   UserMissingPassword = "missing-password",

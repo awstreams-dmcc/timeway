@@ -708,6 +708,7 @@
   "invalid_password_hint": "The password must be a minimum of {{passwordLength}} characters long containing at least one number and have a mixture of uppercase and lowercase letters",
   "password_complexity_requirement": "Should contain a number, uppercase and lowercase letters",
   "incorrect_password": "Password is incorrect.",
+  "verify_email_to_sign_in": "Please verify your email first. We sent you a link when you signed up.",
   "incorrect_email_password": "Email or password is incorrect.",
   "compliance": "Compliance",
   "compliance_description": "Access compliance documents, certifications, and data protection agreements",

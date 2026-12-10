@@ -1,8 +1,13 @@
 import type { GetServerSidePropsContext } from "next";
 
 import prisma from "@calcom/prisma";
+import { runWithTwPlatform } from "@calcom/prisma/tw-org-context";
 
 export async function getServerSideProps(context: GetServerSidePropsContext) {
+  return runWithTwPlatform("forgot-password-ssr", () => getPropsInPlatformScope(context));
+}
+
+async function getPropsInPlatformScope(context: GetServerSidePropsContext) {
   const id = context.params?.id as string;
 
   let resetPasswordRequest = await prisma.resetPasswordRequest.findFirst({
