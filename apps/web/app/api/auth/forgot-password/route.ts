@@ -4,12 +4,18 @@ import { emailSchema } from "@calcom/lib/emailSchema";
 import getIP from "@calcom/lib/getIP";
 import { piiHasher } from "@calcom/lib/server/PiiHasher";
 import prisma from "@calcom/prisma";
+import { runWithTwPlatform } from "@calcom/prisma/tw-org-context";
 import { defaultResponderForAppDir } from "app/api/defaultResponderForAppDir";
 import { parseRequestData } from "app/api/parseRequestData";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
 async function handler(req: NextRequest) {
+  // Unauthenticated: no session org, users is under RLS, so the lookup needs the reviewed platform scope (J1b-3).
+  return runWithTwPlatform("forgot-password", () => forgotPasswordHandler(req));
+}
+
+async function forgotPasswordHandler(req: NextRequest) {
   const body = await parseRequestData(req);
   const email = emailSchema.transform((val) => val.toLowerCase()).safeParse(body?.email);
 
@@ -30,7 +36,7 @@ async function handler(req: NextRequest) {
       select: { name: true, email: true, locale: true },
     });
     // Don't leak info about whether the user exists
-    if (user) passwordResetRequest(user).catch(console.error);
+    if (user) await passwordResetRequest(user).catch(console.error);
     return NextResponse.json({ message: "password_reset_email_sent" }, { status: 201 });
   } catch (reason) {
     console.error(reason);

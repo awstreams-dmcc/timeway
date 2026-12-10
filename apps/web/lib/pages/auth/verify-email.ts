@@ -2,6 +2,7 @@ import dayjs from "@calcom/dayjs";
 import { OnboardingPathService } from "@calcom/features/onboarding/lib/onboarding-path.service";
 import { IS_STRIPE_ENABLED, WEBAPP_URL } from "@calcom/lib/constants";
 import { prisma } from "@calcom/prisma";
+import { runWithTwPlatform } from "@calcom/prisma/tw-org-context";
 import { CreationSource, MembershipRole } from "@calcom/prisma/enums";
 import { userMetadata } from "@calcom/prisma/zod-utils";
 import type { NextApiRequest, NextApiResponse } from "next";
@@ -25,7 +26,13 @@ export async function moveUserToMatchingOrg({ email }: { email: string }) {
   ({});
 }
 
+// The token is the only credential; the user it names has no org scope yet (sign-up writes them in platform scope),
+// so under users RLS the lookup found nothing: "Cannot find a user attached to this token" (J1b-4, 2026-12-10).
 export async function handler(req: NextApiRequest, res: NextApiResponse) {
+  return runWithTwPlatform("verify-email", () => verifyEmailHandler(req, res));
+}
+
+async function verifyEmailHandler(req: NextApiRequest, res: NextApiResponse) {
   const { token } = verifySchema.parse(req.query);
 
   const foundToken = await prisma.verificationToken.findFirst({
