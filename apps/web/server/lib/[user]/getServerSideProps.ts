@@ -9,6 +9,7 @@ import logger from "@calcom/lib/logger";
 import { markdownToSafeHTML } from "@calcom/lib/markdownToSafeHTML";
 import { safeStringify } from "@calcom/lib/safeStringify";
 import { stripMarkdown } from "@calcom/lib/stripMarkdown";
+import { runSsrWithPublicTwOrg } from "@calcom/lib/server/tw-org-scope/public";
 import { prisma } from "@calcom/prisma";
 import type { EventType, User } from "@calcom/prisma/client";
 import { RedirectType } from "@calcom/prisma/enums";
@@ -75,7 +76,7 @@ type UserPageProps = {
   isOrgSEOIndexable: boolean | undefined;
 } & EmbedProps;
 
-export const getServerSideProps: GetServerSideProps<UserPageProps> = async (context) => {
+const getUserProfilePageProps: GetServerSideProps<UserPageProps> = async (context) => {
   const currentOrgDomain = null;
   const isValidOrgDomain = false;
   const usernameList = getUsernameList(context.query.user as string);
@@ -231,3 +232,13 @@ export async function getUsersInOrgContext(usernameList: string[], orgSlug: stri
     usernameList,
   });
 }
+
+// /{username}: no session, so the org comes from the public username (TW-T9.2a definer lookup), same as /{username}/{slug}.
+// An unknown username, or one that resolves to no single org, is a 404.
+export const getServerSideProps: GetServerSideProps<UserPageProps> = async (context) => {
+  const keys = getUsernameList(String(context.query.user ?? ""));
+  const result = await runSsrWithPublicTwOrg(prisma, { resolver: "user_slug", keys }, () =>
+    getUserProfilePageProps(context)
+  );
+  return result as Awaited<ReturnType<GetServerSideProps<UserPageProps>>>;
+};
