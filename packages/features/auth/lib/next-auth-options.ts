@@ -59,6 +59,7 @@ import { getOrgUsernameFromEmail } from "../signup/utils/getOrgUsernameFromEmail
 import { dub } from "./dub";
 import { ErrorCode } from "./ErrorCode";
 import CalComAdapter from "./next-auth-custom-adapter";
+import { sendEmailVerification } from "./verifyEmail";
 import { verifyPassword } from "./verifyPassword";
 
 type UserWithProfiles = NonNullable<
@@ -236,6 +237,13 @@ async function authorizeCredentialsInOrg(
 
   // Only after the password matched, so this does not reveal which emails exist.
   if (!user.emailVerified) {
+    // A legacy password user with emailVerified NULL gets a fresh verification mail, not a wall (TW-ONBOARD-ORG).
+    // Rate-limited inside sendEmailVerification; a failed send must not change the answer.
+    try {
+      await sendEmailVerification({ email: user.email, username: user.username ?? "" });
+    } catch (e) {
+      log.warn("verification resend on login failed", safeStringify(e));
+    }
     throw new Error(ErrorCode.UnverifiedEmail);
   }
 

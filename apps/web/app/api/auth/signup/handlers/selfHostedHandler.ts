@@ -17,6 +17,7 @@ import logger from "@calcom/lib/logger";
 import { isPrismaError } from "@calcom/lib/server/getServerErrorFromUnknown";
 import { isUsernameReservedDueToMigration } from "@calcom/lib/server/username";
 import slugify from "@calcom/lib/slugify";
+import { provisionPersonalOrg } from "@calcom/lib/server/tw-org-scope/personalOrg";
 import { prisma } from "@calcom/prisma";
 import { IdentityProvider } from "@calcom/prisma/enums";
 import { signupSchema } from "@calcom/prisma/zod-utils";
@@ -188,6 +189,9 @@ export default async function handler(body: Record<string, string>) {
       }
       throw error;
     }
+
+    // A sign-up always gets its personal org, so /{username} resolves at once (TW-ONBOARD-ORG).
+    await provisionPersonalOrg(prisma, { id: createdUser.id, username: correctedUsername, email: userEmail });
 
     await installDefaultConferencingApp(createdUser.id);
 
