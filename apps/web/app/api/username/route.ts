@@ -24,7 +24,7 @@ async function postHandler(request: NextRequest) {
   const isValidOrgDomain = false;
 
     // Availability is global across orgs; the caller may have no org scope (sign-up). Reviewed platform scope.
-    const result = await runWithTwPlatform("username-check", () => checkUsername(username, currentOrgDomain || orgSlug));
+    const result = await runWithTwPlatform("username-check", async () => await checkUsername(username, currentOrgDomain || orgSlug));
 
     return NextResponse.json(result);
   } catch (error) {
