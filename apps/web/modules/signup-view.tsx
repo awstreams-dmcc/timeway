@@ -638,7 +638,6 @@ export default function Signup({
                               has_prepopulated_username: !!prepopulateFormValues?.username,
                             });
                             setIsGoogleLoading(true);
-                            const baseUrl = process.env.NEXT_PUBLIC_WEBAPP_URL;
                             // /auth/sso/google was never a route (404 on prod, J1a-2): hand over to NextAuth like the login page does.
                             if (prepopulateFormValues?.username) {
                               // If username is present we save it to check for premium
@@ -646,7 +645,6 @@ export default function Signup({
                             }
                             await signIn("google", { callbackUrl: `${WEBAPP_URL}/getting-started?from=signup` });
                             return;
-                            router.push(url);
                           }}>
                           {t("continue_with_google")}
                         </Button>
@@ -682,13 +680,11 @@ export default function Signup({
                               has_prepopulated_username: !!prepopulateFormValues?.username,
                             });
                             setIsMicrosoftLoading(true);
-                            const baseUrl = process.env.NEXT_PUBLIC_WEBAPP_URL;
                             if (prepopulateFormValues?.username) {
                               localStorage.setItem("username", prepopulateFormValues.username);
                             }
                             await signIn("azure-ad", { callbackUrl: `${WEBAPP_URL}/getting-started?from=signup` });
                             return;
-                            router.push(url);
                           }}>
                           {t("continue_with_microsoft")}
                         </Button>
