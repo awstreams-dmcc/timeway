@@ -5,6 +5,7 @@ import type { z } from "zod";
 import { getCalendar } from "@calcom/app-store/_utils/getCalendar";
 import { FAKE_DAILY_CREDENTIAL } from "@calcom/app-store/dailyvideo/lib/VideoApiAdapter";
 import { appKeysSchema as calVideoKeysSchema } from "@calcom/app-store/dailyvideo/zod";
+import camvMetadata from "@calcom/app-store/livekitvideo/_metadata";
 import { getLocationFromApp, MeetLocationType, MSTeamsLocationType } from "@calcom/app-store/locations";
 import getApps from "@calcom/app-store/utils";
 import { createEvent, updateEvent, deleteEvent } from "@calcom/features/calendars/lib/CalendarManager";
@@ -1046,12 +1047,34 @@ export default class EventManager {
         (credential) => credential.id === event.conferenceCredentialId
       );
     } else {
-      videoCredential = this.videoCredentials.find((credential: CredentialForCalendarService) =>
-        credential.type.includes(integrationName)
+      // The location key is the app slug ("integrations:camv") but the credential type can differ
+      // ("livekit_video"), so match on appId too; otherwise Camv bookings fell through to Cal Video.
+      videoCredential = this.videoCredentials.find(
+        (credential: CredentialForCalendarService) =>
+          credential.type.includes(integrationName) || credential.appId === integrationName
       );
       log.warn(
         `Could not find conferenceCredentialId for event with location: ${event.location}, trying to use last added video credential`
       );
+    }
+
+    // Camv needs no keys (room URL is derived from the booking uid), so a host without a stored
+    // credential still gets a Camv room instead of an empty Cal Video reference.
+    if (!videoCredential && event.location === camvMetadata.appData?.location?.type) {
+      videoCredential = {
+        id: 0,
+        type: camvMetadata.type,
+        key: {},
+        userId: 0,
+        user: { email: "" },
+        appId: camvMetadata.slug,
+        invalid: false,
+        teamId: null,
+        encryptedKey: null,
+        delegatedToId: null,
+        delegatedTo: null,
+        delegationCredentialId: null,
+      } as CredentialForCalendarService;
     }
 
     /**
