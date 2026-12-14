@@ -59,6 +59,7 @@ import { getOrgUsernameFromEmail } from "../signup/utils/getOrgUsernameFromEmail
 import { dub } from "./dub";
 import { ErrorCode } from "./ErrorCode";
 import CalComAdapter from "./next-auth-custom-adapter";
+import { sendEmailVerification } from "./verifyEmail";
 import { verifyPassword } from "./verifyPassword";
 
 type UserWithProfiles = NonNullable<
@@ -193,7 +194,12 @@ export async function authorizeCredentials(
   // TW-T9.2b1: the org is found before any tenant read, via the SECURITY DEFINER lookup.
   const principal = await resolveLoginPrincipal(prisma, credentials.email);
   const twOrgId = principal?.twOrgId ?? null;
-  const user = await runWithSessionTwOrg(twOrgId, () => authorizeCredentialsInOrg(credentials));
+  // A user created by sign-up has no org yet (twOrgId NULL): RLS hides the row from a scopeless read, which showed
+  // "incorrect email or password" to a correct password (J1b-2). The definer lookup found the row, so read it in platform scope.
+  const user =
+    principal && !twOrgId
+      ? await runWithTwPlatform("login-no-org", () => authorizeCredentialsInOrg(credentials))
+      : await runWithSessionTwOrg(twOrgId, () => authorizeCredentialsInOrg(credentials));
   return user ? { ...user, twOrgId } : user;
 }
 
@@ -227,6 +233,18 @@ async function authorizeCredentialsInOrg(
   const isCorrectPassword = await verifyPassword(credentials.password, user.password.hash);
   if (!isCorrectPassword) {
     throw new Error(ErrorCode.IncorrectEmailPassword);
+  }
+
+  // Only after the password matched, so this does not reveal which emails exist.
+  if (!user.emailVerified) {
+    // A legacy password user with emailVerified NULL gets a fresh verification mail, not a wall (TW-ONBOARD-ORG).
+    // Rate-limited inside sendEmailVerification; a failed send must not change the answer.
+    try {
+      await sendEmailVerification({ email: user.email, username: user.username ?? "" });
+    } catch (e) {
+      log.warn("verification resend on login failed", safeStringify(e));
+    }
+    throw new Error(ErrorCode.UnverifiedEmail);
   }
 
   if (user.twoFactorEnabled && credentials.backupCode) {

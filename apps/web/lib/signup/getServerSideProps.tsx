@@ -5,6 +5,7 @@ import { FeaturesRepository } from "@calcom/features/flags/features.repository";
 import { IS_SELF_HOSTED, WEBAPP_URL } from "@calcom/lib/constants";
 import { emailSchema } from "@calcom/lib/emailSchema";
 import slugify from "@calcom/lib/slugify";
+import { runWithTwPlatform } from "@calcom/prisma/tw-org-context";
 import { teamMetadataSchema } from "@calcom/prisma/zod-utils";
 import { IS_GOOGLE_LOGIN_ENABLED } from "@server/lib/constants";
 import type { GetServerSidePropsContext } from "next";
@@ -20,7 +21,11 @@ const querySchema = z.object({
   email: emailSchema.optional(),
 });
 
-export const getServerSideProps = async (ctx: GetServerSidePropsContext) => {
+export const getServerSideProps = async (ctx: GetServerSidePropsContext) =>
+  // Invite links arrive before any session: the token and invited user are read in the reviewed platform scope.
+  runWithTwPlatform("signup-invite-ssr", () => getSignupProps(ctx));
+
+const getSignupProps = async (ctx: GetServerSidePropsContext) => {
   const prisma = await import("@calcom/prisma").then((mod) => mod.default);
   const featuresRepository = new FeaturesRepository(prisma);
   const emailVerificationEnabled =

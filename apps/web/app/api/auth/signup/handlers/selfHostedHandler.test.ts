@@ -59,6 +59,8 @@ vi.mock("@calcom/features/auth/signup/utils/token", async (importOriginal) => ({
     mockValidateAndGetCorrectedUsernameForTeam(...args),
 }));
 
+vi.mock("@calcom/lib/server/tw-org-scope/personalOrg", () => ({ provisionPersonalOrg: vi.fn().mockResolvedValue("org") }));
+
 // Import after mocks
 import handler from "./selfHostedHandler";
 import { runP2002TestSuite } from "@calcom/features/auth/signup/handlers/__tests__/p2002.test-suite";

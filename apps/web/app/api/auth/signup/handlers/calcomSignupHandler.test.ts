@@ -105,6 +105,8 @@ vi.mock("@calcom/lib/server/username", () => ({
   },
 }));
 
+vi.mock("@calcom/lib/server/tw-org-scope/personalOrg", () => ({ provisionPersonalOrg: vi.fn().mockResolvedValue("org") }));
+
 // Import after mocks
 import "./calcomSignupHandler";
 import { runP2002TestSuite } from "@calcom/features/auth/signup/handlers/__tests__/p2002.test-suite";

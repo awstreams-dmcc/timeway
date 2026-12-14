@@ -638,22 +638,13 @@ export default function Signup({
                               has_prepopulated_username: !!prepopulateFormValues?.username,
                             });
                             setIsGoogleLoading(true);
-                            const baseUrl = process.env.NEXT_PUBLIC_WEBAPP_URL;
-                            const GOOGLE_AUTH_URL = `${baseUrl}/auth/sso/google`;
-                            const searchQueryParams = new URLSearchParams();
+                            // /auth/sso/google was never a route (404 on prod, J1a-2): hand over to NextAuth like the login page does.
                             if (prepopulateFormValues?.username) {
-                              // If username is present we save it in query params to check for premium
-                              searchQueryParams.set("username", prepopulateFormValues.username);
+                              // If username is present we save it to check for premium
                               localStorage.setItem("username", prepopulateFormValues.username);
                             }
-                            if (token && prepopulateFormValues?.email) {
-                              searchQueryParams.set("email", prepopulateFormValues.email);
-                            }
-                            const url = searchQueryParams.toString()
-                              ? `${GOOGLE_AUTH_URL}?${searchQueryParams.toString()}`
-                              : GOOGLE_AUTH_URL;
-
-                            router.push(url);
+                            await signIn("google", { callbackUrl: `${WEBAPP_URL}/getting-started?from=signup` });
+                            return;
                           }}>
                           {t("continue_with_google")}
                         </Button>
@@ -689,22 +680,11 @@ export default function Signup({
                               has_prepopulated_username: !!prepopulateFormValues?.username,
                             });
                             setIsMicrosoftLoading(true);
-                            const baseUrl = process.env.NEXT_PUBLIC_WEBAPP_URL;
-                            const MICROSOFT_AUTH_URL = `${baseUrl}/auth/sso/microsoft`;
-                            const searchQueryParams = new URLSearchParams();
                             if (prepopulateFormValues?.username) {
-                              // If username is present we save it in query params to check for premium
-                              searchQueryParams.set("username", prepopulateFormValues.username);
                               localStorage.setItem("username", prepopulateFormValues.username);
                             }
-                            if (token && prepopulateFormValues?.email) {
-                              searchQueryParams.set("email", prepopulateFormValues.email);
-                            }
-                            const url = searchQueryParams.toString()
-                              ? `${MICROSOFT_AUTH_URL}?${searchQueryParams.toString()}`
-                              : MICROSOFT_AUTH_URL;
-
-                            router.push(url);
+                            await signIn("azure-ad", { callbackUrl: `${WEBAPP_URL}/getting-started?from=signup` });
+                            return;
                           }}>
                           {t("continue_with_microsoft")}
                         </Button>

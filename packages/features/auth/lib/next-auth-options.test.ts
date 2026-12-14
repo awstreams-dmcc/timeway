@@ -26,6 +26,8 @@ vi.mock("@calcom/features/users/repositories/UserRepository", () => {
   };
 });
 
+const mockSendEmailVerification = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock("./verifyEmail", () => ({ sendEmailVerification: mockSendEmailVerification }));
 vi.mock("./verifyPassword", () => ({
   verifyPassword: vi.fn(),
 }));
@@ -217,6 +219,7 @@ describe("CredentialsProvider authorize", () => {
     username: "testuser",
     role: UserPermissionRole.USER,
     locked: false,
+    emailVerified: new Date("2026-01-01T00:00:00Z"),
     identityProvider: IdentityProvider.CAL,
     twoFactorEnabled: false,
     twoFactorSecret: null,
@@ -327,6 +330,18 @@ describe("CredentialsProvider authorize", () => {
           totpCode: "123456",
         } as any)
       ).rejects.toThrow(ErrorCode.IncorrectEmailPassword);
+    });
+  });
+
+  describe("Unverified email gate", () => {
+    it("rejects a correct password with UnverifiedEmail and sends a fresh verification mail", async () => {
+      const { verifyPassword: vp } = await import("./verifyPassword");
+      vi.mocked(vp).mockResolvedValue(true);
+      mockFindByEmailAndIncludeProfilesAndPassword.mockResolvedValue(createMockUser({ emailVerified: null }));
+      await expect(
+        authorizeCredentials({ email: "test@example.com", password: "password123" } as any)
+      ).rejects.toThrow(ErrorCode.UnverifiedEmail);
+      expect(mockSendEmailVerification).toHaveBeenCalledWith({ email: "test@example.com", username: "testuser" });
     });
   });
 

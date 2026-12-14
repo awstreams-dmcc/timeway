@@ -11,6 +11,7 @@ import { checkRateLimitAndThrowError } from "@calcom/lib/checkRateLimitAndThrowE
 import getIP from "@calcom/lib/getIP";
 import { piiHasher } from "@calcom/lib/server/PiiHasher";
 import prisma from "@calcom/prisma";
+import { runWithTwPlatform } from "@calcom/prisma/tw-org-context";
 import { IdentityProvider } from "@calcom/prisma/enums";
 
 const passwordResetRequestSchema = z.object({
@@ -22,6 +23,11 @@ const passwordResetRequestSchema = z.object({
 });
 
 async function handler(req: NextRequest) {
+  // Unauthenticated: the reset id is the credential; users is under RLS, so run in the reviewed platform scope.
+  return runWithTwPlatform("reset-password", () => resetPasswordHandler(req));
+}
+
+async function resetPasswordHandler(req: NextRequest) {
   const body = await parseRequestData(req);
   const {
     password: rawPassword,

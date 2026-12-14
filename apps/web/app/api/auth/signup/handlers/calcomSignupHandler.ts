@@ -27,6 +27,7 @@ import { isPrismaError } from "@calcom/lib/server/getServerErrorFromUnknown";
 import type { CustomNextApiHandler } from "@calcom/lib/server/username";
 import { usernameHandler } from "@calcom/lib/server/username";
 import { getTrackingFromCookies } from "@calcom/lib/tracking";
+import { provisionPersonalOrg } from "@calcom/lib/server/tw-org-scope/personalOrg";
 import { prisma } from "@calcom/prisma";
 import {
   CreationSource,
@@ -254,7 +255,7 @@ const handler: CustomNextApiHandler = async (body, usernameStatus, query) => {
   } else {
     // Create the user
     try {
-      await userRepository.create({
+      const createdUser = await userRepository.create({
         username,
         email,
         hashedPassword,
@@ -267,6 +268,8 @@ const handler: CustomNextApiHandler = async (body, usernameStatus, query) => {
           checkoutSessionId,
         }
       })
+      // A sign-up always gets its personal org, so /{username} resolves at once (TW-ONBOARD-ORG).
+      await provisionPersonalOrg(prisma, { id: createdUser.id, username, email });
     } catch (error) {
       // Fallback for race conditions where user was created between our check and create
       if (isPrismaError(error) && error.code === "P2002") {

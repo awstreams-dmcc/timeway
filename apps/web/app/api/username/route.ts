@@ -1,4 +1,5 @@
 import { checkUsername } from "@calcom/features/profile/lib/checkUsername";
+import { runWithTwPlatform } from "@calcom/prisma/tw-org-context";
 import { buildLegacyRequest } from "@lib/buildLegacyCtx";
 import { defaultResponderForAppDir } from "app/api/defaultResponderForAppDir";
 import { cookies, headers } from "next/headers";
@@ -22,7 +23,8 @@ async function postHandler(request: NextRequest) {
     const currentOrgDomain = null;
   const isValidOrgDomain = false;
 
-    const result = await checkUsername(username, currentOrgDomain || orgSlug);
+    // Availability is global across orgs; the caller may have no org scope (sign-up). Reviewed platform scope.
+    const result = await runWithTwPlatform("username-check", async () => await checkUsername(username, currentOrgDomain || orgSlug));
 
     return NextResponse.json(result);
   } catch (error) {
