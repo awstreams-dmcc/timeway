@@ -24,7 +24,10 @@ test.describe("Create organisation", () => {
     await page.goto("/onboarding/organization/about");
     await expect(page.locator('input[name="name"]')).toBeVisible();
     await expect(page.locator('input[name="slug"]')).toBeVisible();
-    await expect(page.locator("#org-logo-upload")).toBeAttached();
+    // The uploader renders its file input (name=id) only inside the dialog it opens.
+    await page.getByTestId("open-upload-avatar-dialog").click();
+    await expect(page.locator('input[name="org-logo-upload"]')).toBeAttached();
+    await page.keyboard.press("Escape");
 
     await page.fill('input[name="name"]', "E2E Org");
     await page.fill('input[name="slug"]', slug);
