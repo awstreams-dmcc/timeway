@@ -25,11 +25,11 @@ const Page = async () => {
   const memberships = await runWithTwPlatform("org-profile", async () =>
     prisma.organizationMember.findMany({
       where: { userId },
-      orderBy: { createdAt: "asc" },
+      orderBy: { createdAt: "desc" },
       select: { role: true, org: { select: { name: true, slug: true, logoUrl: true } } },
     })
   );
-  // Prefer an organisation the user created over the auto-provisioned personal one (slug u-<id>).
+  // Show the newest organisation the user created (just-created lands here), skipping the auto-provisioned personal one (slug u-<id>).
   const m = memberships.find((x) => !/^u-\d+$/.test(x.org.slug)) ?? null;
   if (!m) redirect("/onboarding/organization/about");
 
