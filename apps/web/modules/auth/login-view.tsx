@@ -8,7 +8,6 @@ import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { resolveLoginCallbackUrl } from "@calcom/lib/loginCallbackUrl";
 import { Alert } from "@calcom/ui/components/alert";
 import { Icon } from "@calcom/ui/components/icon";
-import { Logo } from "@calcom/ui/components/logo";
 import { LastUsed, useLastUsed } from "@calcom/web/modules/auth/hooks/useLastUsed";
 import AddToHomescreen from "@components/AddToHomescreen";
 import { Button } from "@coss/ui/components/button";
@@ -178,7 +177,16 @@ export default function Login({
         <div className="w-full rounded-xl border border-subtle bg-default p-10 shadow-sm">
           {/* Logo */}
           <div className="mb-2 text-center">
-            <Logo small inline={false} className="mx-auto" />
+            <h3 className="mx-auto">
+              <img className="mx-auto h-4 w-auto dark:hidden" alt="Timeway" title="Timeway" src="/cal-logo-word.svg" />
+              <img
+                className="mx-auto hidden h-4 w-auto dark:block"
+                alt="Timeway"
+                title="Timeway"
+                src="/cal-logo-word-dark.svg"
+                data-testid="login-logo-dark"
+              />
+            </h3>
           </div>
 
           {/* Heading */}
