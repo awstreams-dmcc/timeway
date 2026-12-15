@@ -4,6 +4,7 @@ import { Prisma } from "@calcom/prisma/client";
 import { BookingStatus, ReminderType } from "@calcom/prisma/enums";
 
 import { reminderWindowsFromEnv, sendWhatsappReminder, whatsaffConfigFromEnv } from "./sender";
+import { shouldSendAtWindow } from "./settings";
 import { configForOrg, loadOrgSender, type OrgWaSender } from "./senderResolver";
 
 // WC-TW-10a: WhatsApp leg of the TW-WF-1 reminder cron. Same claim table as the email leg; the WhatsApp
@@ -29,7 +30,8 @@ export async function runWhatsappReminders(
   };
 
   // J6: windows chosen per event type on the settings screen join the env windows; the loop body is unchanged.
-  const windows = new Set(reminderWindowsFromEnv());
+  const envWindows = reminderWindowsFromEnv();
+  const windows = new Set(envWindows);
   try {
     const typed = await prisma.eventType.findMany({
       where: { metadata: { path: ["twWhatsapp"], not: Prisma.JsonNull } },
@@ -81,11 +83,8 @@ export async function runWhatsappReminders(
     for (const b of bookings) {
       if (doneIds.has(b.id)) continue;
       // J6: the per-event-type screen writes metadata.twWhatsapp; honour on/off and the chosen windows.
-      // No stored setting = the env windows apply as before. This only filters; the send path is unchanged.
-      const wa = (b.eventType?.metadata as { twWhatsapp?: { enabled?: unknown; reminderWindows?: unknown } } | null)
-        ?.twWhatsapp;
-      if (wa?.enabled === false) continue;
-      if (Array.isArray(wa?.reminderWindows) && !wa.reminderWindows.includes(windowMin)) continue;
+      // No stored windows = only the env windows apply (never another org's windows). Filter only; send path unchanged.
+      if (!shouldSendAtWindow(b.eventType?.metadata, windowMin, envWindows)) continue;
       if (dayjs(b.createdAt).isAfter(dayjs(b.startTime).subtract(windowMin, "minute"))) continue;
       const a = b.attendees[0];
       if (!a) continue;

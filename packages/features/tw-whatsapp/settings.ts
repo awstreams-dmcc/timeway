@@ -84,3 +84,12 @@ export function parseSenderChoice(input: unknown): SenderChoice | null {
     return { mode: "own", phoneNumberId: input.phoneNumberId.trim() };
   return null;
 }
+
+// J6: per-booking window filter used by the reminders cron. A stored reminderWindows array restricts the
+// event to those windows; no stored array = only the env windows apply (never another org's windows).
+export function shouldSendAtWindow(metadata: unknown, windowMin: number, envWindows: number[]): boolean {
+  const wa = (metadata as { twWhatsapp?: { enabled?: unknown; reminderWindows?: unknown } } | null)?.twWhatsapp;
+  if (wa?.enabled === false) return false;
+  if (Array.isArray(wa?.reminderWindows)) return wa.reminderWindows.includes(windowMin);
+  return envWindows.includes(windowMin);
+}

@@ -8,6 +8,7 @@ import {
   parseSenderChoice,
   parseWindows,
   readWaSettings,
+  shouldSendAtWindow,
 } from "./settings";
 
 describe("wa settings", () => {
@@ -56,5 +57,24 @@ describe("wa settings", () => {
     expect(parseSenderChoice({ mode: "own", phoneNumberId: "" })).toBeNull();
     expect(parseSenderChoice({ mode: "x" })).toBeNull();
     expect(parseSenderChoice(null)).toBeNull();
+  });
+});
+
+describe("shouldSendAtWindow", () => {
+  const env = [1440];
+  const orgA = { twWhatsapp: { enabled: true, reminderWindows: [60] } };
+  it("org A with [60] sends at 60 only", () => {
+    expect(shouldSendAtWindow(orgA, 60, env)).toBe(true);
+    expect(shouldSendAtWindow(orgA, 1440, env)).toBe(false);
+  });
+  it("org B with no setting gets nothing at 60, still gets env 1440", () => {
+    for (const m of [null, {}, { twWhatsapp: { enabled: true } }]) {
+      expect(shouldSendAtWindow(m, 60, env)).toBe(false);
+      expect(shouldSendAtWindow(m, 1440, env)).toBe(true);
+    }
+  });
+  it("enabled=false sends at no window", () => {
+    const off = { twWhatsapp: { enabled: false, reminderWindows: [60] } };
+    for (const w of [60, 1440]) expect(shouldSendAtWindow(off, w, env)).toBe(false);
   });
 });
