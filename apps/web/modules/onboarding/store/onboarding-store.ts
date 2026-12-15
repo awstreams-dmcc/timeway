@@ -18,7 +18,7 @@ function isOversizedImage(imageData: string | null, threshold: number): boolean 
   return imageData.length > threshold;
 }
 
-export type PlanType = "personal" | "team" | "organization";
+export type PlanType = "personal" | "pro" | "team" | "organization";
 export type InviteRole = "MEMBER" | "ADMIN";
 
 export interface OrganizationDetails {
