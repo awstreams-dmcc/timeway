@@ -71,8 +71,8 @@ describe("checkout", () => {
     expect((await startBillingSession(7, "a@b.co", ORG, a, deps({}, { passport: null }).d)).status).toBe(502);
   });
   it("parses only known plans and intervals", () => {
-    expect(parseCheckoutBody({ planCode: "teams", interval: "year" })).toEqual({
-      planCode: "teams",
+    expect(parseCheckoutBody({ planCode: "team", interval: "year" })).toEqual({
+      planCode: "team",
       interval: "year",
     });
     expect(parseCheckoutBody({ planCode: "free", interval: "year" })).toBeNull();

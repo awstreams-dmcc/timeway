@@ -16,14 +16,7 @@ import yaml from "js-yaml";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const OUT = join(root, "apps/web/modules/marketing/front-door.generated.ts");
 const YAML = join(root, "docs/launch/timeway.yaml");
-const KEYS = [
-  "timeway_pro_monthly",
-  "timeway_pro_yearly",
-  "timeway_teams_monthly",
-  "timeway_teams_yearly",
-  "timeway_business_monthly",
-  "timeway_business_yearly",
-];
+const KEYS = ["timeway_pro_monthly", "timeway_pro_yearly", "timeway_team_monthly", "timeway_team_yearly"];
 const BANNED = /^(price|prices|amount|cost|currency)$/i;
 
 const arg = (n) => {

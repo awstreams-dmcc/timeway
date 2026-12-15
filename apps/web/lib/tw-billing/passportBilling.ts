@@ -8,7 +8,7 @@
 
 import type { PassportConfig } from "./entitlement";
 
-export const CHECKOUT_PLANS = ["pro", "teams", "business"] as const;
+export const CHECKOUT_PLANS = ["pro", "team"] as const;
 export type CheckoutPlan = (typeof CHECKOUT_PLANS)[number];
 export type Interval = "month" | "year";
 

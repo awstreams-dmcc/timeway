@@ -30,7 +30,9 @@ export function passportConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Pas
 const PLAN_LABELS: Record<string, string> = {
   free: "Free",
   pro: "Pro",
+  team: "Team",
   teams: "Teams",
+  agency: "Agency",
   studio: "Studio",
   business: "Business",
 };

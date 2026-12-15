@@ -10,7 +10,7 @@ describe("L8-6-TW landing page", () => {
 
   it("shows the brand, a CM price and the trial CTA", () => {
     expect(html).toContain("Timeway");
-    expect(html).toContain("$7");
+    expect(html).toContain("$29");
     expect(html).toContain("Start free 14-day trial");
     expect(html).toContain('href="/pricing"');
   });
@@ -31,7 +31,7 @@ describe("L8-6-TW landing page", () => {
 
   it("renders all four CM.3 tiers on the pricing cards", () => {
     const cards = renderToStaticMarkup(<PricingCards />);
-    for (const amount of ["$0", "$7", "$11", "$19", "$70", "$110", "$190"]) expect(cards).toContain(amount);
+    for (const amount of ["$0", "$29", "$89", "$290", "$890"]) expect(cards).toContain(amount);
   });
 });
 
@@ -50,7 +50,7 @@ describe("FRONT-DOOR-timeway Arabic front door", () => {
 
   it("shows the same CM.3 amounts on the Arabic pricing page", () => {
     expect(pricing).toContain("الأسعار");
-    for (const amount of ["$0", "$7", "$11", "$19", "$70", "$110", "$190"]) expect(pricing).toContain(amount);
+    for (const amount of ["$0", "$29", "$89", "$290", "$890"]) expect(pricing).toContain(amount);
     expect(pricing).toContain("ضريبة القيمة المضافة");
   });
 

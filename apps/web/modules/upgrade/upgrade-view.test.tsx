@@ -22,7 +22,7 @@ describe("UpgradePicker", () => {
   it("shows an error and does not navigate when checkout fails", async () => {
     const go = vi.fn();
     render(<UpgradePicker post={async () => null} go={go} />);
-    fireEvent.click(screen.getByTestId("choose-teams"));
+    fireEvent.click(screen.getByTestId("choose-team"));
     await waitFor(() => expect(screen.getByTestId("upgrade-error")).toBeTruthy());
     expect(go).not.toHaveBeenCalled();
   });
