@@ -27,15 +27,15 @@ CREATE UNIQUE INDEX "tw_organization_invite_orgId_email_key" ON "public"."tw_org
 -- AddForeignKey
 ALTER TABLE "public"."tw_organization_invite" ADD CONSTRAINT "tw_organization_invite_orgId_fkey" FOREIGN KEY ("orgId") REFERENCES "public"."tw_organization"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Row-level security: same fail-closed policy as the TW-T9 tables (20260928020000).
+-- Row-level security: same fail-closed NULLIF policy as the TW-T9.2d tables (20261105120200).
 ALTER TABLE "public"."tw_organization_invite" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."tw_organization_invite" FORCE ROW LEVEL SECURITY;
 CREATE POLICY "tw_organization_invite_isolation" ON "public"."tw_organization_invite"
   USING (
     current_setting('app.tw_platform', true) = 'on'
-    OR "orgId"::text = current_setting('app.tw_org_id', true)
+    OR "orgId" = NULLIF(current_setting('app.tw_org_id', true), '')::uuid
   )
   WITH CHECK (
     current_setting('app.tw_platform', true) = 'on'
-    OR "orgId"::text = current_setting('app.tw_org_id', true)
+    OR "orgId" = NULLIF(current_setting('app.tw_org_id', true), '')::uuid
   );
