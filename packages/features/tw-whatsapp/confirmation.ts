@@ -18,10 +18,15 @@ export const confirmationTemplateName = (env: NodeJS.ProcessEnv = process.env) =
 
 export type ConfirmationDb = {
   reminderMail: {
-    findFirst(a: { where: Record<string, unknown>; select?: Record<string, boolean> }): Promise<unknown>;
-    create(a: { data: { referenceId: number; reminderType: never; elapsedMinutes: number } }): Promise<unknown>;
+    findMany(a: { where: Record<string, unknown>; select?: Record<string, boolean>; orderBy?: Record<string, string> }): Promise<{ id: number }[]>;
+    create(a: { data: { referenceId: number; reminderType: never; elapsedMinutes: number }; select?: Record<string, boolean> }): Promise<{ id: number }>;
     deleteMany(a: { where: Record<string, unknown> }): Promise<unknown>;
   };
+};
+
+type RetryRow = {
+  id: number; uid: string; twOrgId: string | null; title: string; startTime: Date; responses: unknown;
+  attendees: { name: string | null; phoneNumber: string | null; locale: string | null; timeZone: string }[];
 };
 
 export type ConfirmationBooking = ReminderBooking & { id: number; twOrgId: string | null };
@@ -47,15 +52,18 @@ export async function sendBookingConfirmation(
   if (!body) return "skipped";
   const tpl = confirmationTemplateName();
   if (tpl) body.templateName = tpl;
-  // Claim first (same check-then-create pattern as the reminder cron): a repeat event finds the claim and sends nothing.
-  const claim = { referenceId: b.id, reminderType: ReminderType.BOOKING_REMINDER as never, elapsedMinutes: CONFIRMATION_CLAIM_MINUTES };
-  const { referenceId, reminderType, elapsedMinutes } = claim;
-  if (await db.reminderMail.findFirst({ where: { referenceId, reminderType, elapsedMinutes }, select: { id: true } })) return "duplicate";
-  await db.reminderMail.create({ data: claim });
-  const release = () =>
-    db.reminderMail
-      .deleteMany({ where: { referenceId: b.id, reminderType: ReminderType.BOOKING_REMINDER, elapsedMinutes: CONFIRMATION_CLAIM_MINUTES } })
-      .catch(() => undefined);
+  // Create-first claim (no unique index, so no migration): insert our claim, then the lowest-id claim row for this
+  // booking wins. A concurrent hook/cron pair both insert; only the lowest id sends, the other deletes its row and
+  // returns "duplicate". Residual limit: a claim released by a failed send while another claim is mid-flight can
+  // still allow a second send; accepted, retry window is 30 min and sends are one per booking in practice.
+  const key = { referenceId: b.id, reminderType: ReminderType.BOOKING_REMINDER as never, elapsedMinutes: CONFIRMATION_CLAIM_MINUTES };
+  const mine = await db.reminderMail.create({ data: key, select: { id: true } });
+  const claims = await db.reminderMail.findMany({ where: key, select: { id: true }, orderBy: { id: "asc" } });
+  if (claims.length > 0 && claims[0].id !== mine.id) {
+    await db.reminderMail.deleteMany({ where: { id: mine.id } }).catch(() => undefined);
+    return "duplicate";
+  }
+  const release = () => db.reminderMail.deleteMany({ where: { id: mine.id } }).catch(() => undefined);
   try {
     const r = await (opts.send ?? whatsaffSend)(configForOrg(cfg, orgSender), body);
     if (r.ok) return "sent";
@@ -70,13 +78,20 @@ export async function sendBookingConfirmation(
 }
 
 /** Retry path: ACCEPTED bookings created in the last 30 min with no claim (failed or missed hook). */
-export async function retryRecentConfirmations(now = new Date()): Promise<{ sent: number; failed: number }> {
+export async function retryRecentConfirmations(
+  now = new Date(),
+  opts: { cfg?: WhatsaffConfig | null; db?: ConfirmationDb; bookings?: { findMany(a: unknown): Promise<RetryRow[]> }; send?: typeof whatsaffSend; env?: NodeJS.ProcessEnv } = {}
+): Promise<{ sent: number; failed: number }> {
   const out = { sent: 0, failed: 0 };
-  const cfg = whatsaffConfigFromEnv();
+  const cfg = opts.cfg === undefined ? whatsaffConfigFromEnv() : opts.cfg;
   if (!cfg) return out;
-  const since = dayjs(now).subtract(RETRY_LOOKBACK_MIN, "minute").toDate();
-  const rows = await prisma.booking.findMany({
-    where: { status: BookingStatus.ACCEPTED, createdAt: { gte: since }, startTime: { gt: now } },
+  // Deploy gate: TW_WA_CONFIRMATION_FROM (ISO ts) stops the sweep confirming bookings created before this feature
+  // shipped. Unset = sweep covers the plain 30-min lookback.
+  let since = dayjs(now).subtract(RETRY_LOOKBACK_MIN, "minute").toDate();
+  const gate = new Date((opts.env ?? process.env).TW_WA_CONFIRMATION_FROM ?? "");
+  if (!Number.isNaN(gate.getTime()) && gate > since) since = gate;
+  const rows = await ((opts.bookings ?? prisma.booking) as { findMany(a: unknown): Promise<RetryRow[]> }).findMany({
+    where: { status: BookingStatus.ACCEPTED, fromReschedule: null, createdAt: { gte: since }, startTime: { gt: now } },
     select: {
       id: true, uid: true, twOrgId: true, title: true, startTime: true, responses: true,
       attendees: { select: { name: true, phoneNumber: true, locale: true, timeZone: true }, orderBy: { id: "asc" }, take: 1 },
@@ -90,7 +105,7 @@ export async function retryRecentConfirmations(now = new Date()): Promise<{ sent
     try {
       const res = await sendBookingConfirmation(
         { id: b.id, uid: b.uid, twOrgId: b.twOrgId, title: b.title, startTime: b.startTime, attendee: { name: a.name, phone, locale: a.locale, timeZone: a.timeZone } },
-        { cfg }
+        { cfg, db: opts.db, send: opts.send }
       );
       if (res === "sent") out.sent++;
       else if (res === "failed") out.failed++;

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { CONFIRMATION_CLAIM_MINUTES, sendBookingConfirmation, type ConfirmationBooking, type ConfirmationDb } from "./confirmation";
+import { CONFIRMATION_CLAIM_MINUTES, retryRecentConfirmations, sendBookingConfirmation, type ConfirmationBooking, type ConfirmationDb } from "./confirmation";
 
 vi.mock("@calcom/prisma", () => ({ default: {} }));
 
@@ -12,11 +12,12 @@ const B: ConfirmationBooking = {
 
 function fakeDb() {
   const rows: Array<Record<string, unknown>> = [];
+  let n = 0;
   const db: ConfirmationDb = {
     reminderMail: {
-      findFirst: async ({ where }) => rows.find((r) => r.referenceId === where.referenceId && r.elapsedMinutes === where.elapsedMinutes) ?? null,
-      create: async ({ data }) => void rows.push(data),
-      deleteMany: async ({ where }) => void rows.splice(0, rows.length, ...rows.filter((r) => r.referenceId !== where.referenceId)),
+      findMany: async ({ where }) => rows.filter((r) => r.referenceId === where.referenceId && r.elapsedMinutes === where.elapsedMinutes).map((r) => ({ id: r.id as number })),
+      create: async ({ data }) => { const row = { ...data, id: ++n }; rows.push(row); return { id: row.id }; },
+      deleteMany: async ({ where }) => void rows.splice(0, rows.length, ...rows.filter((r) => (where.id !== undefined ? r.id !== where.id : r.referenceId !== where.referenceId))),
     },
   };
   return { db, rows };
@@ -62,5 +63,52 @@ describe("sendBookingConfirmation", () => {
     expect(await sendBookingConfirmation({ ...B, attendee: { ...B.attendee, phone: null } }, { cfg: CFG, db, send })).toBe("skipped");
     expect(send).not.toHaveBeenCalled();
     expect(rows).toHaveLength(0);
+  });
+
+  it("concurrent claims: only the lowest claim id sends, the other returns duplicate", async () => {
+    const { db, rows } = fakeDb();
+    // simulate a racing claim already inserted by another worker
+    await db.reminderMail.create({ data: { referenceId: B.id, reminderType: "BOOKING_REMINDER" as never, elapsedMinutes: CONFIRMATION_CLAIM_MINUTES } });
+    const send = vi.fn(async () => ({ ok: true, status: 200 }));
+    expect(await sendBookingConfirmation(B, { cfg: CFG, db, send })).toBe("duplicate");
+    expect(send).not.toHaveBeenCalled();
+    expect(rows).toHaveLength(1);
+  });
+});
+
+describe("retryRecentConfirmations", () => {
+  const now = new Date("2030-01-01T09:50:00Z");
+  const row = (id: number, extra: Record<string, unknown> = {}) => ({
+    id, uid: `u${id}`, twOrgId: null, title: "Consult", startTime: new Date("2030-01-01T10:00:00Z"), responses: {},
+    attendees: [{ name: "Sara", phoneNumber: "+966 50 000 5345", locale: "en", timeZone: "Asia/Riyadh" }], ...extra,
+  });
+
+  it("selects only non-rescheduled ACCEPTED recent bookings and sends once each", async () => {
+    const { db } = fakeDb();
+    const send = vi.fn(async () => ({ ok: true, status: 200 }));
+    const findMany = vi.fn(async () => [row(1), row(2)]);
+    const res = await retryRecentConfirmations(now, { cfg: CFG, db, send, bookings: { findMany } });
+    expect(res).toEqual({ sent: 2, failed: 0 });
+    const where = ((findMany.mock.calls[0] as unknown[])[0] as { where: Record<string, unknown> }).where;
+    expect(where).toMatchObject({ status: "ACCEPTED", fromReschedule: null });
+    // second sweep: claims exist, nothing resent
+    await retryRecentConfirmations(now, { cfg: CFG, db, send, bookings: { findMany } });
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts failures and leaves them retryable", async () => {
+    const { db, rows } = fakeDb();
+    const send = vi.fn(async () => ({ ok: false, status: 500 }));
+    const res = await retryRecentConfirmations(now, { cfg: CFG, db, send, bookings: { findMany: async () => [row(3)] } });
+    expect(res).toEqual({ sent: 0, failed: 1 });
+    expect(rows).toHaveLength(0);
+  });
+
+  it("deploy gate raises the createdAt floor", async () => {
+    const { db } = fakeDb();
+    const findMany = vi.fn(async () => []);
+    await retryRecentConfirmations(now, { cfg: CFG, db, bookings: { findMany }, env: { TW_WA_CONFIRMATION_FROM: "2030-01-01T09:45:00Z" } as never });
+    const where = ((findMany.mock.calls[0] as unknown[])[0] as { where: { createdAt: { gte: Date } } }).where;
+    expect(where.createdAt.gte.toISOString()).toBe("2030-01-01T09:45:00.000Z");
   });
 });
