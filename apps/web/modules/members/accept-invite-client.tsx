@@ -20,8 +20,7 @@ export function AcceptInviteClient({ token }: { token: string }) {
           setBusy(true);
           const r = await acceptInviteAction(token);
           if (r.ok) {
-            // The session JWT keeps the user's own org; the new org is visible after the next sign-in.
-            router.push("/members");
+            router.push("/event-types");
             router.refresh();
           } else {
             setError(r.error);

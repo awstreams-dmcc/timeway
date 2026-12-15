@@ -15,6 +15,7 @@ import {
 } from "@calcom/features/tw-members/members";
 import { WEBAPP_URL } from "@calcom/lib/constants";
 import { prisma } from "@calcom/prisma";
+import { switchUserToOrg } from "@lib/tw-invite";
 import { withTwOrg, withTwPlatform } from "@calcom/prisma/tw-org-context";
 import { buildLegacyRequest } from "@lib/buildLegacyCtx";
 import { revalidatePath, revalidateTag } from "next/cache";
@@ -151,8 +152,10 @@ export async function acceptInviteAction(token: string): Promise<MemberActionRes
     const userId = session?.user?.id;
     const email = session?.user?.email;
     if (!userId || !email) throw new MembersError("forbidden", "Sign in to accept the invitation");
-    await withTwPlatform(prisma, "org-invite-accept", (tx) =>
+    const joined = await withTwPlatform(prisma, "org-invite-accept", (tx) =>
       acceptInvite(tx as unknown as MembersDb, { token: String(token), userId, userEmail: email })
     );
+    // The invitee's working org becomes the inviting org (never the plan screen; the org's plan applies).
+    await switchUserToOrg(userId, joined.orgId);
   });
 }

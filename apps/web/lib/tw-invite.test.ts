@@ -53,7 +53,10 @@ describe("after verification", () => {
       userEmail: "md@awstreams.com",
     });
     expect(r).toEqual({ orgId: "org-qa", role: "member" });
-    expect(h.user.update).toHaveBeenCalledWith({ where: { id: 42 }, data: { twOrgId: "org-qa" } });
+    expect(h.user.update).toHaveBeenCalledWith({
+      where: { id: 42 },
+      data: { twOrgId: "org-qa", completedOnboarding: true },
+    });
     expect(h.schedule.updateMany).toHaveBeenCalledWith({
       where: { userId: 42, twOrgId: "personal" },
       data: { twOrgId: "org-qa" },

@@ -95,6 +95,9 @@ export const getHandler = async ({ ctx, input }: MeOptions) => {
         organizationSettings: user?.profile?.organization?.organizationSettings,
       };
 
+  // Timeway working org (users.twOrgId): the org an invitee joined; Cal profiles do not carry it.
+  const twOrgId = (sessionUser as { twOrgId?: string | null }).twOrgId ?? null;
+
   const permissionCheckService = new RoleBasedPermissionCheckService();
   const teamsWithWritePermission = await permissionCheckService.getTeamIdsWithPermission({
     userId: user.id,
@@ -135,6 +138,7 @@ export const getHandler = async ({ ctx, input }: MeOptions) => {
     allowSEOIndexing: user.allowSEOIndexing,
     receiveMonthlyDigestEmail: user.receiveMonthlyDigestEmail,
     requiresBookerEmailVerification: user.requiresBookerEmailVerification,
+    twOrgId,
     ...profileData,
     secondaryEmails,
     isPremium: userMetadataPrased?.isPremium,

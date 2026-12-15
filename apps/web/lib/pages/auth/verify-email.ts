@@ -165,7 +165,8 @@ async function verifyEmailHandler(req: NextApiRequest, res: NextApiResponse) {
   if (inviteToken) {
     const joined = await joinInvitedOrg({ token: inviteToken, userId: user.id, email: user.email });
     await cleanUpVerificationTokens(foundToken.id);
-    if (joined) return res.redirect(`${WEBAPP_URL}/members`);
+    // Never the plan screen for an invitee: the inviting org's plan applies.
+    if (joined) return res.redirect(`${WEBAPP_URL}/event-types`);
   }
 
   const hasCompletedOnboarding = user.completedOnboarding;

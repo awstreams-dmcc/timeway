@@ -41,7 +41,10 @@ vi.mock("@calcom/lib/constants", () => ({ IS_PREMIUM_USERNAME_ENABLED: false }))
 vi.mock("@calcom/lib/server/username", () => ({
   isUsernameReservedDueToMigration: vi.fn().mockResolvedValue(false),
 }));
-vi.mock("@calcom/features/auth/lib/verifyEmail", () => ({ sendEmailVerification: vi.fn() }));
+const mockSendVerification: Mock = vi.fn();
+vi.mock("@calcom/features/auth/lib/verifyEmail", () => ({
+  sendEmailVerification: (...a: unknown[]) => mockSendVerification(...a),
+}));
 vi.mock("@calcom/features/auth/signup/utils/createOrUpdateMemberships", () => ({
   createOrUpdateMemberships: vi.fn(),
 }));
@@ -59,6 +62,8 @@ vi.mock("@calcom/features/auth/signup/utils/token", async (importOriginal) => ({
     mockValidateAndGetCorrectedUsernameForTeam(...args),
 }));
 
+const mockJoinInvitedOrg: Mock = vi.fn();
+vi.mock("@lib/tw-invite", () => ({ joinInvitedOrg: (...a: unknown[]) => mockJoinInvitedOrg(...a) }));
 vi.mock("@calcom/lib/server/tw-org-scope/personalOrg", () => ({ provisionPersonalOrg: vi.fn().mockResolvedValue("org") }));
 
 // Import after mocks
@@ -77,3 +82,28 @@ runP2002TestSuite("selfHostedHandler", callHandler, () => {
   prismaMock.team.findUnique.mockResolvedValue(createMockTeam() as never);
   prismaMock.verificationToken.delete.mockResolvedValue({} as never);
 }, (identifier) => mockFindTokenByToken.mockResolvedValue(createMockFoundToken({ identifier })));
+
+import { describe, expect, it } from "vitest";
+import { createSignupBody } from "@calcom/features/auth/signup/handlers/__tests__/mocks/signup.factories";
+
+describe("selfHostedHandler org invite", () => {
+  const setup = () => {
+    vi.clearAllMocks();
+    resetPrismaMock();
+    prismaMock.user.create.mockResolvedValue({ id: 77 } as never);
+  };
+  it("verification on: the invite token rides the verification link, membership waits for verify", async () => {
+    setup();
+    mockSendVerification.mockResolvedValue({ ok: true, skipped: false });
+    await callHandler({ ...createSignupBody(), inviteToken: "tok" } as SignupBody);
+    expect(mockSendVerification).toHaveBeenCalledWith(expect.objectContaining({ extraParams: { inviteToken: "tok" } }));
+    expect(mockJoinInvitedOrg).not.toHaveBeenCalled();
+  });
+  it("verification off: the invitee joins the org at sign-up", async () => {
+    setup();
+    mockSendVerification.mockResolvedValue({ ok: true, skipped: true });
+    const body = createSignupBody();
+    await callHandler({ ...body, inviteToken: "tok" } as SignupBody);
+    expect(mockJoinInvitedOrg).toHaveBeenCalledWith({ token: "tok", userId: 77, email: expect.any(String) });
+  });
+});

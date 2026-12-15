@@ -66,19 +66,27 @@ export async function inviteLandingPath(token: string): Promise<string> {
 export async function joinInvitedOrg(a: { token: string | undefined; userId: number; email: string }) {
   const joined = await acceptInviteForUser(a);
   if (!joined) return null;
+  await switchUserToOrg(a.userId, joined.orgId);
+  return joined;
+}
+
+/** Make `orgId` the user's working org (users.twOrgId), carry their schedule and event types, finish onboarding. */
+export async function switchUserToOrg(userId: number, orgId: string) {
   await withTwPlatform(prisma, "org-invite-switch-org", async (tx) => {
     const t = tx as unknown as typeof prisma;
-    const u = await t.user.findUnique({ where: { id: a.userId }, select: { twOrgId: true } });
+    const u = await t.user.findUnique({ where: { id: userId }, select: { twOrgId: true } });
     const from = u?.twOrgId ?? null;
-    await t.user.update({ where: { id: a.userId }, data: { twOrgId: joined.orgId } });
+    await t.user.update({
+      where: { id: userId },
+      data: { twOrgId: orgId, completedOnboarding: true },
+    });
     await t.schedule.updateMany({
-      where: { userId: a.userId, twOrgId: from },
-      data: { twOrgId: joined.orgId },
+      where: { userId: userId, twOrgId: from },
+      data: { twOrgId: orgId },
     });
     await t.eventType.updateMany({
-      where: { userId: a.userId, twOrgId: from },
-      data: { twOrgId: joined.orgId },
+      where: { userId: userId, twOrgId: from },
+      data: { twOrgId: orgId },
     });
   });
-  return joined;
 }
