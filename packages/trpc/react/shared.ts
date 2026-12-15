@@ -37,4 +37,5 @@ export const ENDPOINTS = [
   "filterSegments",
   "phoneNumber",
   "organizations",
+  "teams",
 ] as const;
