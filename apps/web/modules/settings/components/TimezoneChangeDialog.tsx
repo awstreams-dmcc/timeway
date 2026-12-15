@@ -12,10 +12,14 @@ import { trpc } from "@calcom/trpc/react";
 import { DialogContent, DialogFooter, DialogHeader, DialogClose } from "@calcom/ui/components/dialog";
 import { showToast } from "@calcom/ui/components/toast";
 
+import { hideTimezoneDialogFor, isTimezoneDialogDismissed } from "./timezoneDialogDismissal";
+
 function hideDialogFor(hideFor: [number, DayjsManipulateType], toastContent: string) {
-  document.cookie = `calcom-timezone-dialog=1;max-age=${
+  hideTimezoneDialogFor(
+    document,
+    CURRENT_TIMEZONE,
     dayjs().add(hideFor[0], hideFor[1]).unix() - dayjs().unix()
-  }`;
+  );
   if (toastContent) showToast(toastContent, "success");
 }
 
@@ -118,15 +122,12 @@ export default function TimezoneChangeDialog() {
   const [renderDialog, setRenderDialog] = useState(false);
   useEffect(() => {
     if (typeof window !== "undefined" && document) {
-      const cookie = document.cookie
-        .split(";")
-        .find((cookie) => cookie.trim().startsWith("calcom-timezone-dialog"));
-      if (!cookie) {
+      if (!isTimezoneDialogDismissed(document, CURRENT_TIMEZONE)) {
         setRenderDialog(true);
       }
     }
   }, []);
-  // bail if the cookie exists or window/document is not available
+  // bail if dismissed for this timezone or window/document is not available
   if (!renderDialog) {
     return null;
   }
