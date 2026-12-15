@@ -1,5 +1,6 @@
 import dayjs from "@calcom/dayjs";
 import prisma from "@calcom/prisma";
+import { Prisma } from "@calcom/prisma/client";
 import { BookingStatus, ReminderType } from "@calcom/prisma/enums";
 
 import { reminderWindowsFromEnv, sendWhatsappReminder, whatsaffConfigFromEnv } from "./sender";
@@ -27,7 +28,23 @@ export async function runWhatsappReminders(
     return senders.get(twOrgId) ?? null;
   };
 
-  for (const windowMin of reminderWindowsFromEnv()) {
+  // J6: windows chosen per event type on the settings screen join the env windows; the loop body is unchanged.
+  const windows = new Set(reminderWindowsFromEnv());
+  try {
+    const typed = await prisma.eventType.findMany({
+      where: { metadata: { path: ["twWhatsapp"], not: Prisma.JsonNull } },
+      select: { metadata: true },
+    });
+    for (const t of typed) {
+      const w = (t.metadata as { twWhatsapp?: { enabled?: unknown; reminderWindows?: unknown } } | null)?.twWhatsapp;
+      if (w?.enabled === false || !Array.isArray(w?.reminderWindows)) continue;
+      for (const m of w.reminderWindows) if (Number.isInteger(m) && m > 0) windows.add(m as number);
+    }
+  } catch (e) {
+    console.error("whatsapp reminder windows lookup failed", e instanceof Error ? e.message : "error");
+  }
+
+  for (const windowMin of [...windows].sort((a, b) => b - a)) {
     const bookings = await prisma.booking.findMany({
       where: {
         status: BookingStatus.ACCEPTED,
@@ -40,6 +57,7 @@ export async function runWhatsappReminders(
         title: true,
         startTime: true,
         createdAt: true,
+        eventType: { select: { metadata: true } },
         responses: true,
         attendees: {
           select: { name: true, phoneNumber: true, locale: true, timeZone: true },
@@ -62,6 +80,12 @@ export async function runWhatsappReminders(
 
     for (const b of bookings) {
       if (doneIds.has(b.id)) continue;
+      // J6: the per-event-type screen writes metadata.twWhatsapp; honour on/off and the chosen windows.
+      // No stored setting = the env windows apply as before. This only filters; the send path is unchanged.
+      const wa = (b.eventType?.metadata as { twWhatsapp?: { enabled?: unknown; reminderWindows?: unknown } } | null)
+        ?.twWhatsapp;
+      if (wa?.enabled === false) continue;
+      if (Array.isArray(wa?.reminderWindows) && !wa.reminderWindows.includes(windowMin)) continue;
       if (dayjs(b.createdAt).isAfter(dayjs(b.startTime).subtract(windowMin, "minute"))) continue;
       const a = b.attendees[0];
       if (!a) continue;

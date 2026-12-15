@@ -36,6 +36,11 @@ const getNavigationItems = (): NavigationItemType[] => [
     isCurrent: ({ pathname }) => pathname?.startsWith("/teams") ?? false,
   },
   {
+    name: "workflows",
+    href: "/workflows",
+    icon: "zap",
+  },
+  {
     name: "apps",
     href: "/apps",
     icon: "grid-3x3",
