@@ -159,6 +159,14 @@ const _eventTypeMetaDataSchemaWithoutApps = z.object({
     })
     .optional(),
   bookerLayouts: bookerLayouts.optional(),
+  // J3-2: per-event-type WhatsApp confirmation workflow (read by tw-whatsapp, edited by the J6 screen).
+  twWhatsapp: z
+    .object({
+      enabled: z.boolean(),
+      confirmation: z.boolean(),
+      reminderWindows: z.number().int().positive().array(),
+    })
+    .optional(),
 });
 
 export const eventTypeMetaDataSchemaWithUntypedApps = _eventTypeMetaDataSchemaWithoutApps.merge(

@@ -24,6 +24,36 @@ export const ONBOARDING_EVENT_TYPES: readonly SeedEventType[] = Object.freeze([
   Object.freeze({ titleKey: "30min_meeting", slug: "30min", length: 30 }),
 ]);
 
+export interface SeedEventTypeInput {
+  title: string;
+  slug: string;
+  length: number;
+  bookingFields: Record<string, unknown>[];
+  metadata: { twWhatsapp: { enabled: boolean; confirmation: boolean; reminderWindows: number[] } };
+}
+
+/**
+ * J3-2: every seeded type shows the (system, normally hidden) phone field and carries the default
+ * WhatsApp confirmation workflow. The phone is required so the confirmation has somewhere to go.
+ * Tracks the existing system field: getBookingFields merges code defaults under the stored field.
+ */
+export const SEED_PHONE_FIELD = Object.freeze({
+  defaultLabel: "phone_number",
+  type: "phone",
+  name: "attendeePhoneNumber",
+  required: true,
+  hidden: false,
+  editable: "system-but-optional",
+  sources: [{ label: "Default", id: "default", type: "default" }],
+} as const);
+
+/** Default WhatsApp confirmation workflow: confirm button on, one reminder 24 h before. */
+export const SEED_WHATSAPP_WORKFLOW = Object.freeze({
+  enabled: true,
+  confirmation: true,
+  reminderWindows: [1440],
+});
+
 /**
  * Idempotent by slug: a resumed or double-submitted onboarding only creates what is
  * missing, and never fights a user who already made their own "15min".
@@ -32,13 +62,17 @@ export const ONBOARDING_EVENT_TYPES: readonly SeedEventType[] = Object.freeze([
 export function missingSeedEventTypes(
   existing: readonly { slug: string }[] | undefined,
   t: (key: string) => string
-): { title: string; slug: string; length: number }[] {
+): SeedEventTypeInput[] {
   if (!existing) return [];
   const have = new Set(existing.map((e) => e.slug));
   return ONBOARDING_EVENT_TYPES.filter((e) => !have.has(e.slug)).map((e) => ({
     title: t(e.titleKey),
     slug: e.slug,
     length: e.length,
+    bookingFields: [
+      { ...SEED_PHONE_FIELD, sources: SEED_PHONE_FIELD.sources.map((x) => ({ ...x })) },
+    ],
+    metadata: { twWhatsapp: { ...SEED_WHATSAPP_WORKFLOW, reminderWindows: [...SEED_WHATSAPP_WORKFLOW.reminderWindows] } },
   }));
 }
 

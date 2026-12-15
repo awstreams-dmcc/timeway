@@ -6,11 +6,40 @@ const t = (k: string) => `t:${k}`;
 describe("WC-DX-10c timeway onboarding seed", () => {
   it("seeds exactly two visible event types on an empty account", () => {
     const out = missingSeedEventTypes([], t);
-    expect(out).toEqual([
+    expect(out.map(({ title, slug, length }) => ({ title, slug, length }))).toEqual([
       { title: "t:15min_meeting", slug: "15min", length: 15 },
       { title: "t:30min_meeting", slug: "30min", length: 30 },
     ]);
     expect(out.some((e) => "hidden" in e)).toBe(false);
+  });
+
+  it("J3-2: every default event type has a visible required phone field", () => {
+    for (const e of missingSeedEventTypes([], t)) {
+      const phone = e.bookingFields.find((f) => f.name === "attendeePhoneNumber");
+      expect(phone).toMatchObject({ type: "phone", hidden: false, required: true });
+    }
+  });
+
+  it("J3-2: every default event type carries the WhatsApp confirmation workflow", () => {
+    const out = missingSeedEventTypes([], t);
+    expect(out).toHaveLength(2);
+    for (const e of out) {
+      expect(e.metadata.twWhatsapp).toEqual({ enabled: true, confirmation: true, reminderWindows: [1440] });
+    }
+    // no shared mutable state between seeded types
+    out[0].metadata.twWhatsapp.reminderWindows.push(60);
+    expect(missingSeedEventTypes([], t)[1].metadata.twWhatsapp.reminderWindows).toEqual([1440]);
+  });
+
+  it("J3-2: the seed shape passes the metadata and booking-field schemas and keeps twWhatsapp", async () => {
+    const { EventTypeMetaDataSchema, eventTypeBookingFields } = await import("../../prisma/zod-utils");
+    for (const e of missingSeedEventTypes([], t)) {
+      expect(EventTypeMetaDataSchema.parse(e.metadata)?.twWhatsapp?.confirmation).toBe(true);
+      expect(eventTypeBookingFields.parse(e.bookingFields)[0]).toMatchObject({
+        name: "attendeePhoneNumber",
+        hidden: false,
+      });
+    }
   });
 
   it("is idempotent: a second run after the first creates nothing", () => {
