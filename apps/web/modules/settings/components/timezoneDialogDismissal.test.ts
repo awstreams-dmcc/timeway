@@ -13,7 +13,9 @@ function makeJar() {
   return {
     attrs,
     get cookie() {
-      return [...store].map(([k, v]) => `${k}=${v}`).join("; ");
+      return Array.from(store.entries())
+        .map(([k, v]) => `${k}=${v}`)
+        .join("; ");
     },
     set cookie(raw: string) {
       const [pair, ...rest] = raw.split(";");
