@@ -3074,6 +3074,8 @@
   "org_slug_taken": "This organization URL is already taken. Try another.",
   "org_slug_invalid": "Use 2-40 lowercase letters, numbers or hyphens (no leading or trailing hyphen).",
   "org_logo_too_large": "This logo is too large. Choose a smaller image.",
+  "org_logo_invalid": "Use a PNG, JPEG, WebP or GIF image.",
+  "org_limit_reached": "You have reached the maximum number of organisations.",
   "org_create_subtitle": "Set up your organization: a name, a URL and an optional logo.",
   "org_profile_description": "Your organization's name, URL and logo.",
   "please_login_again": "Please sign in again.",

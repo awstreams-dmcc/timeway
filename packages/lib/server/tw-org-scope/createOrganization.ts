@@ -10,11 +10,14 @@ export const ORG_SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 // u-<id> is the personal-org namespace (provisionPersonalOrg); keep customer slugs out of it.
 const RESERVED = /^u-\d+$/;
 export const MAX_LOGO_LENGTH = 700_000;
+// Logos are stored inline as base64 images only: no http(s), javascript:, or data:text/html (svg excluded: scriptable).
+export const LOGO_RE = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+export const MAX_ORGS_PER_USER = 5;
 
 export type CreateOrganizationInput = { userId: number; name: string; slug: string; logoUrl?: string | null };
 export type CreateOrganizationResult =
   | { ok: true; orgId: string; slug: string }
-  | { ok: false; field: "name" | "slug" | "logo"; code: "required" | "invalid" | "taken" | "too_large" };
+  | { ok: false; field: "name" | "slug" | "logo" | "form"; code: "required" | "invalid" | "taken" | "too_large" | "limit" };
 
 export async function createOrganization(
   prisma: PrismaClient,
@@ -30,6 +33,9 @@ export async function createOrganization(
   if (name.length > 100) return { ok: false, field: "name", code: "invalid" };
   if (!ORG_SLUG_RE.test(slug) || RESERVED.test(slug)) return { ok: false, field: "slug", code: "invalid" };
   if (logoUrl && logoUrl.length > MAX_LOGO_LENGTH) return { ok: false, field: "logo", code: "too_large" };
+  if (logoUrl && !LOGO_RE.test(logoUrl)) return { ok: false, field: "logo", code: "invalid" };
+  const owned = await prisma.organizationMember.count({ where: { userId: input.userId, role: "owner" } });
+  if (owned >= MAX_ORGS_PER_USER) return { ok: false, field: "form", code: "limit" };
 
   try {
     const org = await prisma.organization.create({

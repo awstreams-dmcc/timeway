@@ -42,7 +42,11 @@ export const CreateOrganizationView = () => {
             ? t("name_required")
             : r.code === "too_large"
               ? t("org_logo_too_large")
-              : r.code === "unauthenticated"
+              : r.code === "limit"
+                ? t("org_limit_reached")
+                : r.field === "logo" && r.code === "invalid"
+                  ? t("org_logo_invalid")
+                  : r.code === "unauthenticated"
                 ? t("please_login_again")
                 : t("org_slug_invalid");
       setErrors({ [r.field]: msg });
