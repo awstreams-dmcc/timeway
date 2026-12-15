@@ -9,7 +9,6 @@ import { resolveLoginCallbackUrl } from "@calcom/lib/loginCallbackUrl";
 import { Alert } from "@calcom/ui/components/alert";
 import { Icon } from "@calcom/ui/components/icon";
 import { LastUsed, useLastUsed } from "@calcom/web/modules/auth/hooks/useLastUsed";
-import AddToHomescreen from "@components/AddToHomescreen";
 import { Button } from "@coss/ui/components/button";
 import { Field, FieldLabel } from "@coss/ui/components/field";
 import { Input } from "@coss/ui/components/input";
@@ -385,8 +384,6 @@ export default function Login({
           </div>
         )}
       </div>
-
-      <AddToHomescreen />
     </div>
   );
 }

@@ -111,6 +111,7 @@ describe("classifyCustomHostPath", () => {
     expect(classifyCustomHostPath("/mary_ann.lee")).toEqual({ kind: "user", slugs: ["mary_ann.lee"] });
     expect(classifyCustomHostPath("/logo.png")).toEqual({ kind: "passthrough" });
     expect(classifyCustomHostPath("/site.webmanifest")).toEqual({ kind: "passthrough" });
+    expect(classifyCustomHostPath("/service-worker.js")).toEqual({ kind: "passthrough" });
   });
 
   it("caps multi-user paths at 10 slugs", () => {
