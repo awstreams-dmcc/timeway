@@ -1,6 +1,6 @@
 import { describe, expect, vi } from "vitest";
 
-import { ORGANIZER_EMAIL_EXEMPT_DOMAINS } from "@calcom/lib/constants";
+import { EMAIL_FROM_NAME, ORGANIZER_EMAIL_EXEMPT_DOMAINS } from "@calcom/lib/constants";
 import { ErrorCode } from "@calcom/lib/errorCodes";
 import { ErrorWithCode } from "@calcom/lib/errors";
 import { buildCalendarEvent, buildPerson } from "@calcom/lib/test/builder";
@@ -40,8 +40,11 @@ const testIcsStringContains = ({
   // expect(icsString).toEqual(expect.stringContaining(`SUMMARY:${event.title}`));
   expect(icsString).toEqual(expect.stringContaining(`DTSTART${DTSTART}`));
   expect(icsString).toEqual(
-    expect.stringContaining(`ORGANIZER;CN=${event.organizer.name}:mailto:${getIcsOrganizerEmail()}`)
+    expect.stringContaining(`ORGANIZER;CN=${EMAIL_FROM_NAME}:mailto:${getIcsOrganizerEmail()}`)
   );
+  // J3-4: the organizer shows as "Timeway", not the host name or "Time Way".
+  expect(EMAIL_FROM_NAME).toBe("Timeway");
+  expect(icsString).toContain("ORGANIZER;CN=Timeway:");
   if (event.hideOrganizerEmail && !isOrganizerExempt) {
     expect(icsString).not.toEqual(expect.stringContaining(`mailto:${event.organizer.email}`));
   } else {

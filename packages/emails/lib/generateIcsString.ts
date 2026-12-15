@@ -7,7 +7,7 @@ import { camvRoomUrlForBooking } from "@calcom/app-store/livekitvideo/lib/VideoA
 import { metadata as camvMetadata } from "@calcom/app-store/livekitvideo/_metadata";
 import { getRichDescription } from "@calcom/lib/CalEventParser";
 import { getProviderName, getVideoCallUrlFromCalEvent } from "@calcom/lib/CalEventParser";
-import { ORGANIZER_EMAIL_EXEMPT_DOMAINS, WEBSITE_URL } from "@calcom/lib/constants";
+import { EMAIL_FROM_NAME, ORGANIZER_EMAIL_EXEMPT_DOMAINS, WEBSITE_URL } from "@calcom/lib/constants";
 import { ErrorCode } from "@calcom/lib/errorCodes";
 import { ErrorWithCode } from "@calcom/lib/errors";
 import type { CalendarEvent, Person } from "@calcom/types/Calendar";
@@ -186,7 +186,8 @@ const generateIcsString = ({
     productId: ICS_PRODUCT_ID,
     title: event.title,
     description: getRichDescription(event, t),
-    organizer: { name: event.organizer.name, email: organizerEmail },
+    // The ORGANIZER address is the system sender, so its CN is the sender name; the host stays visible as CHAIR.
+    organizer: { name: EMAIL_FROM_NAME, email: organizerEmail },
     ...{ recurrenceRule },
     attendees: [
       ...hostAttendee,
