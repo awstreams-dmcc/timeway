@@ -48,6 +48,28 @@ describe("getLocation", () => {
   });
 });
 
+describe("Camv public room URL (J3-3)", () => {
+  it("is available before any videoCallData exists, so the first confirmation never shows a bare label", () => {
+    const calEvent = buildCalendarEvent({ uid: "abc123XYZ", videoCallData: undefined, location: "integrations:camv" });
+    expect(getVideoCallUrlFromCalEvent(calEvent)).toBe(getPublicVideoCallUrl("abc123XYZ"));
+    expect(getLocation(calEvent)).toBe(getPublicVideoCallUrl("abc123XYZ"));
+    expect(getLocation(calEvent)).toMatch(/\/video\/abc123XYZ$/);
+  });
+  it("falls back to the public URL when the video reference has an empty url", () => {
+    const calEvent = buildCalendarEvent({
+      uid: "abc123XYZ",
+      location: "integrations:camv",
+      videoCallData: buildVideoCallData({ type: "livekit_video", url: "" }),
+    });
+    expect(getVideoCallUrlFromCalEvent(calEvent)).toBe(getPublicVideoCallUrl("abc123XYZ"));
+  });
+  it("keeps the same URL after reschedule (derived from the booking uid, not the slot)", () => {
+    const first = buildCalendarEvent({ uid: "abc123XYZ", location: "integrations:camv", videoCallData: undefined });
+    const resched = { ...first, startTime: "2027-01-01T10:00:00Z", endTime: "2027-01-01T10:30:00Z" };
+    expect(getVideoCallUrlFromCalEvent(resched)).toBe(getVideoCallUrlFromCalEvent(first));
+  });
+});
+
 describe("getVideoCallUrl", () => {
   it("should return an app public url instead of meeting url for daily call meetings", () => {
     const calEvent = buildCalendarEvent({

@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { WEBAPP_URL } from "@calcom/lib/constants";
 import { GET } from "../route";
 
 const findUnique = vi.fn();
@@ -14,7 +15,7 @@ vi.mock("@calcom/prisma", () => {
 });
 
 const UID = "u9FvTSuB2d4No3kc2nAeX9";
-const CAMV_URL = `https://camv.co/rooms/tw-${UID}?hq=true`;
+const CAMV_URL = `${WEBAPP_URL}/video/${UID}`;
 
 const booking = (overrides: Record<string, unknown>) => ({
   uid: UID,

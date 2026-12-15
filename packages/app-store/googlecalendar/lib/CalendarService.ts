@@ -3,7 +3,7 @@
 import { MeetLocationType } from "@calcom/app-store/constants";
 import { getDestinationCalendarRepository } from "@calcom/features/di/containers/DestinationCalendar";
 import { SelectedCalendarRepository } from "@calcom/features/selectedCalendar/repositories/SelectedCalendarRepository";
-import { getLocation, getRichDescription } from "@calcom/lib/CalEventParser";
+import { getLocation, getRichDescription, getVideoCallUrlFromCalEvent } from "@calcom/lib/CalEventParser";
 import { ORGANIZER_EMAIL_EXEMPT_DOMAINS } from "@calcom/lib/constants";
 import logger from "@calcom/lib/logger";
 import { safeStringify } from "@calcom/lib/safeStringify";
@@ -92,6 +92,21 @@ export function isGoogleRateLimitError(error: unknown): boolean {
   const reasons = [...(err.errors ?? []), ...(err.response?.data?.error?.errors ?? [])];
   return reasons.some((e) => !!e.reason && RATE_LIMIT_REASONS.has(e.reason));
 }
+
+/**
+ * J3-3: Camv bookings fill the calendar event's conferencing field (not just location) with the
+ * public room URL, as a third-party "addOn" conference. Google may refuse addOn data from a
+ * non-add-on client, so callers retry without it rather than fail the booking.
+ */
+export const camvConferenceData = (event: CalendarServiceEvent): calendar_v3.Schema$ConferenceData | undefined => {
+  if (event.location !== "integrations:camv") return undefined;
+  const uri = getVideoCallUrlFromCalEvent(event);
+  if (!uri) return undefined;
+  return {
+    conferenceSolution: { key: { type: "addOn" }, name: "Camv" },
+    entryPoints: [{ entryPointType: "video", uri, label: uri }],
+  };
+};
 
 class GoogleCalendarService implements Calendar {
   private integrationName = "";
@@ -283,6 +298,8 @@ class GoogleCalendarService implements Calendar {
     if (calEvent.conferenceData && calEvent.location === MeetLocationType) {
       payload["conferenceData"] = calEvent.conferenceData;
     }
+    const camvConference = camvConferenceData(calEvent);
+    if (camvConference) payload["conferenceData"] = camvConference;
     const calendar = await this.authedCalendar();
     // Find in formattedCalEvent.destinationCalendar the one with the same credentialId
 
@@ -335,12 +352,22 @@ class GoogleCalendarService implements Calendar {
           });
         }
       } else {
-        const eventResponse = await calendar.events.insert({
-          calendarId: selectedCalendar,
-          requestBody: payload,
-          conferenceDataVersion: 1,
-          sendUpdates: "none",
-        });
+        const insertEvent = (requestBody: calendar_v3.Schema$Event) =>
+          calendar.events.insert({
+            calendarId: selectedCalendar,
+            requestBody,
+            conferenceDataVersion: 1,
+            sendUpdates: "none",
+          });
+        let eventResponse: Awaited<ReturnType<typeof insertEvent>>;
+        try {
+          eventResponse = await insertEvent(payload);
+        } catch (err) {
+          if (!camvConference) throw err;
+          this.log.warn("Google refused Camv conferenceData, retrying without it", safeStringify({ err }));
+          const { conferenceData: _omit, ...withoutConference } = payload;
+          eventResponse = await insertEvent(withoutConference);
+        }
         event = eventResponse.data;
         if (event.recurrence) {
           if (event.recurrence.length > 0) {
@@ -448,6 +475,8 @@ class GoogleCalendarService implements Calendar {
     if (event.conferenceData && event.location === MeetLocationType) {
       payload["conferenceData"] = event.conferenceData;
     }
+    const camvConference = camvConferenceData(event);
+    if (camvConference) payload["conferenceData"] = camvConference;
 
     const calendar = await this.authedCalendar();
 
@@ -457,14 +486,24 @@ class GoogleCalendarService implements Calendar {
         : undefined) || "primary";
 
     try {
-      const evt = await calendar.events.update({
-        calendarId: selectedCalendar,
-        eventId: uid,
-        sendNotifications: true,
-        sendUpdates: "none",
-        requestBody: payload,
-        conferenceDataVersion: 1,
-      });
+      const updateEvent = (requestBody: calendar_v3.Schema$Event) =>
+        calendar.events.update({
+          calendarId: selectedCalendar,
+          eventId: uid,
+          sendNotifications: true,
+          sendUpdates: "none",
+          requestBody,
+          conferenceDataVersion: 1,
+        });
+      let evt: Awaited<ReturnType<typeof updateEvent>>;
+      try {
+        evt = await updateEvent(payload);
+      } catch (err) {
+        if (!camvConference) throw err;
+        this.log.warn("Google refused Camv conferenceData, retrying without it", safeStringify({ err }));
+        const { conferenceData: _omit, ...withoutConference } = payload;
+        evt = await updateEvent(withoutConference);
+      }
 
       this.log.debug("Updated Google Calendar Event", {
         startTime: evt?.data.start,

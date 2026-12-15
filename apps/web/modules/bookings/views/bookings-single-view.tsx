@@ -28,7 +28,7 @@ import { isWithinMinimumRescheduleNotice as isWithinMinimumRescheduleNoticeUtil 
 import type { nameObjectSchema } from "@calcom/features/eventtypes/lib/eventNaming";
 import { getEventName } from "@calcom/features/eventtypes/lib/eventNaming";
 import { shouldShowFieldInCustomResponses } from "@calcom/lib/bookings/SystemField";
-import { APP_NAME } from "@calcom/lib/constants";
+import { APP_NAME, WEBAPP_URL } from "@calcom/lib/constants";
 import { formatToLocalizedDate, formatToLocalizedTime, formatToLocalizedTimezone } from "@calcom/lib/dayjs";
 import useGetBrandingColours from "@calcom/lib/getBrandColours";
 import { useCompatSearchParams } from "@calcom/lib/hooks/useCompatSearchParams";
@@ -165,7 +165,10 @@ function SuccessInner(props: PageProps) {
     ...bookingInfo,
     metadata: parsedBookingMetadata,
   };
-  const locationVideoCallUrl = bookingWithParsedMetadata.metadata?.videoCallUrl;
+  // J3-3: a Camv booking always has a public room URL, even before metadata.videoCallUrl is written.
+  const locationVideoCallUrl =
+    bookingWithParsedMetadata.metadata?.videoCallUrl ||
+    (location === "integrations:camv" && bookingInfo.uid ? `${WEBAPP_URL}/video/${bookingInfo.uid}` : undefined);
 
   const status = bookingInfo?.status;
   const reschedule = bookingInfo.status === BookingStatus.ACCEPTED;

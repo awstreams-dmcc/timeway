@@ -2,6 +2,7 @@ import process from "node:process";
 import type { CalendarEvent } from "@calcom/types/Calendar";
 import type { PartialReference } from "@calcom/types/EventManager";
 import type { VideoApiAdapter, VideoCallData } from "@calcom/types/VideoApiAdapter";
+import { WEBAPP_URL } from "@calcom/lib/constants";
 import { metadata } from "../_metadata";
 
 /**
@@ -23,14 +24,22 @@ export function roomNameForBooking(bookingUid: string): string {
 }
 
 /**
- * Canonical Camv room URL for a booking. hq=true: real bookings default to
+ * Public room URL handed to guests, emails, ICS and the confirmation page (J3-3):
+ * <app>/video/<bookingUid>. That page redirects to the Camv room (camvDirectRoomUrlForBooking),
+ * so the URL is stable and branded Camv; moving to camv.co URLs later only changes this function.
+ */
+export function camvRoomUrlForBooking(bookingUid: string): string {
+  return `${WEBAPP_URL}/video/${bookingUid}`;
+}
+
+/**
+ * Direct Camv room URL for a booking. hq=true: real bookings default to
  * the higher-quality video preset (up to 1080p simulcast / 4K capture) rather
  * than the demo page's conservative default (720p capture / 540p-216p
  * simulcast). Per Ahmed: "screen resolution is not good" on real calls.
- * Single source of the URL format (TW-ICS-1a): the adapter, /api/ics and the
- * email ICS attachment all go through here.
+ * Used by the /video/<uid> redirect only.
  */
-export function camvRoomUrlForBooking(bookingUid: string): string {
+export function camvDirectRoomUrlForBooking(bookingUid: string): string {
   return `${CAMV_BASE_URL}/rooms/${roomNameForBooking(bookingUid)}?hq=true`;
 }
 
