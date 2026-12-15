@@ -44,7 +44,7 @@ export async function runWhatsappReminders(
     console.error("whatsapp reminder windows lookup failed", e instanceof Error ? e.message : "error");
   }
 
-  for (const windowMin of [...windows].sort((a, b) => b - a)) {
+  for (const windowMin of Array.from(windows).sort((a, b) => b - a)) {
     const bookings = await prisma.booking.findMany({
       where: {
         status: BookingStatus.ACCEPTED,

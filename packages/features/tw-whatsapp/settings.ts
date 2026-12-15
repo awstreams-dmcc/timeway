@@ -29,12 +29,13 @@ const PHONE = SEED_PHONE_FIELD.name;
 export function parseWindows(input: unknown): number[] | null {
   if (!Array.isArray(input)) return null;
   const out = new Set<number>();
-  for (const v of input) {
+  for (let i = 0; i < input.length; i++) {
+    const v: unknown = input[i];
     if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > MAX_WINDOW_MINUTES) return null;
     out.add(v);
   }
   if (out.size > MAX_WINDOWS) return null;
-  return [...out].sort((a, b) => b - a);
+  return Array.from(out).sort((a, b) => b - a);
 }
 
 export function readWaSettings(metadata: unknown, bookingFields: unknown): WaEventSettings {
