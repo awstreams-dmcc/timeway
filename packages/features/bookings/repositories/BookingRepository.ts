@@ -901,6 +901,7 @@ export class BookingRepository implements IBookingRepository {
       select: {
         ...bookingMinimalSelect,
         uid: true,
+        location: true,
         description: true,
         isRecorded: true,
         eventType: {

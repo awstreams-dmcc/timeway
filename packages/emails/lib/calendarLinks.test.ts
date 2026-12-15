@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { WEBAPP_URL } from "@calcom/lib/constants";
+
 import { getCalendarLinks } from "./calendarLinks";
 
 const ev = {
@@ -21,7 +23,7 @@ describe("getCalendarLinks", () => {
     expect(l.ics).toBe("https://timeway.co/api/ics/abcDEF1234567890");
   });
   it("camv booking without videoCallData -> camv room URL in Google and Outlook links", () => {
-    const camv = "https://camv.co/rooms/tw-abcDEF1234567890?hq=true";
+    const camv = `${WEBAPP_URL}/video/abcDEF1234567890`;
     const l = getCalendarLinks({ ...ev, location: "integrations:camv", videoCallData: undefined });
     for (const url of [l.google, l.outlook]) {
       const q = new URL(url).searchParams;

@@ -1,6 +1,6 @@
 import { describe, expect, vi } from "vitest";
 
-import { EMAIL_FROM_NAME, ORGANIZER_EMAIL_EXEMPT_DOMAINS } from "@calcom/lib/constants";
+import { EMAIL_FROM_NAME, ORGANIZER_EMAIL_EXEMPT_DOMAINS, WEBAPP_URL } from "@calcom/lib/constants";
 import { ErrorCode } from "@calcom/lib/errorCodes";
 import { ErrorWithCode } from "@calcom/lib/errors";
 import { buildCalendarEvent, buildPerson } from "@calcom/lib/test/builder";
@@ -283,7 +283,7 @@ describe("generateIcsString", () => {
         videoCallData: undefined,
       });
       const icsString = assertHasIcsString(generateIcsString({ event, status: "CONFIRMED" }));
-      expect(unfoldedLocation(icsString)).toBe("LOCATION:https://camv.co/rooms/tw-abc123XYZ?hq=true");
+      expect(unfoldedLocation(icsString)).toBe(`LOCATION:${WEBAPP_URL}/video/abc123XYZ`);
     });
 
     test("camv booking with livekit_video videoCallData -> that URL", () => {
@@ -294,11 +294,11 @@ describe("generateIcsString", () => {
         location: "integrations:camv",
         videoCallData: buildVideoCallData({
           type: "livekit_video",
-          url: "https://camv.co/rooms/tw-abc123XYZ?hq=true",
+          url: `${WEBAPP_URL}/video/abc123XYZ`,
         }),
       });
       const icsString = assertHasIcsString(generateIcsString({ event, status: "CONFIRMED" }));
-      expect(unfoldedLocation(icsString)).toBe("LOCATION:https://camv.co/rooms/tw-abc123XYZ?hq=true");
+      expect(unfoldedLocation(icsString)).toBe(`LOCATION:${WEBAPP_URL}/video/abc123XYZ`);
     });
 
     test("other integration key without a URL -> provider label, not the key", () => {
