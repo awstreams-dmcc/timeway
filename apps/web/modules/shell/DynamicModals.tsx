@@ -1,6 +1,6 @@
 "use client";
 
-import { WelcomeToCalcomModal } from "./components/WelcomeToCalcomModal";
+import { WelcomeToTimewayModal } from "./components/WelcomeToTimewayModal";
 
 /**
  * Container for all query-param driven modals that should appear globally across the app.
@@ -15,7 +15,7 @@ import { WelcomeToCalcomModal } from "./components/WelcomeToCalcomModal";
 export function DynamicModals() {
   return (
     <>
-      <WelcomeToCalcomModal />
+      <WelcomeToTimewayModal />
       {/* Add more query-param driven modals here */}
     </>
   );
