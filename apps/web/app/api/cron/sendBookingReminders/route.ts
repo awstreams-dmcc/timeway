@@ -9,6 +9,7 @@ import {
   type ReminderWindow,
 } from "@calcom/emails/templates/booking-reminder-email";
 import { getCalEventResponses } from "@calcom/features/bookings/lib/getCalEventResponses";
+import { retryRecentConfirmations } from "@calcom/features/tw-whatsapp/confirmation";
 import { runWhatsappReminders } from "@calcom/features/tw-whatsapp/reminders";
 import { getTranslation } from "@calcom/i18n/server";
 import prisma from "@calcom/prisma";
@@ -143,7 +144,13 @@ async function postHandler(request: NextRequest) {
     return { sent: 0, skipped: 0, failures: ["whatsapp:run"] };
   });
 
-  return NextResponse.json({ sent, failures, whatsapp });
+  // t_e45467a4: retry path for booking confirmations whose first send failed.
+  const confirmations = await retryRecentConfirmations(now.toDate()).catch((e: unknown) => {
+    console.error("whatsapp confirmation retry failed", e instanceof Error ? e.message : "error");
+    return { sent: 0, failed: 1 };
+  });
+
+  return NextResponse.json({ sent, failures, whatsapp, confirmations });
 }
 
 export const POST = defaultResponderForAppDir(postHandler);

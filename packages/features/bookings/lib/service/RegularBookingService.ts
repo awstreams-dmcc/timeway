@@ -61,6 +61,7 @@ import { shouldIgnoreContactOwner } from "@calcom/lib/bookings/routing/utils";
 import { getVideoCallUrlFromCalEvent } from "@calcom/lib/CalEventParser";
 import { DEFAULT_GROUP_ID, ENABLE_ASYNC_TASKER } from "@calcom/lib/constants";
 import { onBookingCreated } from "@calcom/features/tw-activation/activation";
+import { onBookingCreatedWhatsapp } from "@calcom/features/tw-whatsapp/confirmation";
 import { ErrorCode } from "@calcom/lib/errorCodes";
 import { ErrorWithCode } from "@calcom/lib/errors";
 import { extractBaseEmail } from "@calcom/lib/extract-base-email";
@@ -1749,6 +1750,8 @@ async function handler(
 
       if (booking) {
         await onBookingCreated(booking, input.bookingData.creationSource ?? "unknown");
+        // t_e45467a4: WhatsApp confirmation; fire-and-forget, never throws, idempotent per booking.
+        if (!originalRescheduledBooking) void onBookingCreatedWhatsapp(booking);
       }
 
       if (booking?.userId) {
