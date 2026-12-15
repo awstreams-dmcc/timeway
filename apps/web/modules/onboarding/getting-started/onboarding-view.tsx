@@ -49,8 +49,9 @@ export const OnboardingView = ({ userEmail }: OnboardingViewProps) => {
   // Plan order mapping for determining direction
   const planOrder: Record<PlanType, number> = {
     personal: 0,
-    team: 1,
-    organization: 2,
+    pro: 1,
+    team: 2,
+    organization: 3,
   };
 
   // Calculate animation direction synchronously
@@ -79,7 +80,7 @@ export const OnboardingView = ({ userEmail }: OnboardingViewProps) => {
         router.push("/onboarding/organization/details");
       } else if (selectedPlan === "team") {
         router.push("/onboarding/teams/details");
-      } else if (selectedPlan === "personal") {
+      } else if (selectedPlan === "personal" || selectedPlan === "pro") {
         router.push("/onboarding/personal/settings");
       }
     });
@@ -87,17 +88,26 @@ export const OnboardingView = ({ userEmail }: OnboardingViewProps) => {
 
   const planIconByType: Record<PlanType, IconName> = {
     personal: "user",
+    pro: "user",
     team: "user",
     organization: "users",
   };
 
-  const allPlans = [
+  const plans = [
     {
       id: "personal" as PlanType,
-      title: t("onboarding_plan_personal_title"),
-      badge: t("onboarding_plan_personal_badge"),
-      description: t("onboarding_plan_personal_description"),
+      title: t("onboarding_plan_free_title"),
+      badge: t("onboarding_plan_free_badge"),
+      description: t("onboarding_plan_free_description"),
       icon: planIconByType.personal,
+      variant: "single" as const,
+    },
+    {
+      id: "pro" as PlanType,
+      title: t("onboarding_plan_pro_title"),
+      badge: t("onboarding_plan_pro_badge"),
+      description: t("onboarding_plan_pro_description"),
+      icon: planIconByType.pro,
       variant: "single" as const,
     },
     {
@@ -108,23 +118,7 @@ export const OnboardingView = ({ userEmail }: OnboardingViewProps) => {
       icon: planIconByType.team,
       variant: "team" as const,
     },
-    {
-      id: "organization" as PlanType,
-      title: t("onboarding_plan_organization_title"),
-      badge: t("onboarding_plan_organization_badge"),
-      description: t("onboarding_plan_organization_description"),
-      icon: planIconByType.organization,
-      variant: "organization" as const,
-    },
   ];
-
-  // Only show organization plan for company emails
-  const plans = allPlans.filter((plan) => {
-    if (plan.id === "organization") {
-      return false;
-    }
-    return true;
-  });
 
   const selectedPlanData = plans.find((plan) => plan.id === selectedPlan);
 
