@@ -9,7 +9,7 @@ import { Dialog, DialogContent } from "@calcom/ui/components/dialog";
 import { Logo } from "@calcom/ui/components/logo";
 import { CheckIcon, UserIcon } from "@coss/ui/icons";
 
-import { useWelcomeToCalcomModal } from "../hooks/useWelcomeToCalcomModal";
+import { useWelcomeToTimewayModal } from "../hooks/useWelcomeToTimewayModal";
 
 const features = [
   "unlimited_calendars",
@@ -17,13 +17,13 @@ const features = [
   "integrate_with_favorite_apps",
   "accept_payments_via_stripe",
   "html_react_embed",
-  "cal_ai_phone_agent",
-  "cal_video",
+  "timeway_phone_agent",
+  "timeway_video",
 ];
 
-export function WelcomeToCalcomModal() {
+export function WelcomeToTimewayModal() {
   const { t } = useLocale();
-  const { isOpen, closeModal } = useWelcomeToCalcomModal();
+  const { isOpen, closeModal } = useWelcomeToTimewayModal();
   const { data: me } = useMeQuery();
   // WC-DX-10c "book yourself": the seeded 15 min type, prefilled with the owner's details.
   const selfBookingUrl = me
@@ -91,7 +91,7 @@ export function WelcomeToCalcomModal() {
 
           <div className="mb-2 flex flex-col gap-2 text-center">
             <h2 className="font-cal text-emphasis text-2xl leading-none">
-              {t("welcome_to_calcom", { appName: APP_NAME })}
+              {t("welcome_to_timeway", { appName: APP_NAME })}
             </h2>
             <p className="text-default text-sm leading-normal">{t("personal_welcome_description")}</p>
           </div>
