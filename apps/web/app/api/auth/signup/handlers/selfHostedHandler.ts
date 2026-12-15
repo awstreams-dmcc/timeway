@@ -25,10 +25,11 @@ import { NextResponse } from "next/server";
 import { getUserRepository } from "@calcom/features/di/containers/UserRepository";
 import { CreationSource } from "@calcom/prisma/enums";
 
+import { joinInvitedOrg } from "@lib/tw-invite";
 import { installDefaultConferencingApp } from "../utils/installDefaultConferencingApp";
 
 export default async function handler(body: Record<string, string>) {
-  const { email, password, language, token } = signupSchema.parse(body);
+  const { email, password, language, token, inviteToken } = signupSchema.parse(body);
 
   const userRepository = getUserRepository()
 
@@ -199,11 +200,17 @@ export default async function handler(body: Record<string, string>) {
       await prefillAvatar({ email: userEmail });
     }
 
-    await sendEmailVerification({
+    // An org invite token rides the verification link; membership is created when the email is verified.
+    const sent = await sendEmailVerification({
       email: userEmail,
       username: correctedUsername,
       language,
+      extraParams: inviteToken ? { inviteToken } : undefined,
     });
+    if (inviteToken && sent?.skipped) {
+      // Email verification is off on this instance: nothing to wait for, join now.
+      await joinInvitedOrg({ token: inviteToken, userId: createdUser.id, email: userEmail });
+    }
   }
 
   return NextResponse.json({ message: "Created user" }, { status: 201 });
