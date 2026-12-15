@@ -11,6 +11,7 @@ import type { App } from "@calcom/types/App";
 import { Badge } from "@calcom/ui/components/badge";
 import { Button } from "@calcom/ui/components/button";
 import { showToast } from "@calcom/ui/components/toast";
+import { getCurrentOnboardingReturnTo } from "~/onboarding/lib/getOnboardingReturnTo";
 import { ArrowRightIcon, CircleAlertIcon } from "@coss/ui/icons";
 
 interface IAppConnectionItem {
@@ -54,6 +55,7 @@ const AppConnectionItem = (props: IAppConnectionItem) => {
         <InstallAppButtonWithoutPlanCheck
           type={type}
           options={{
+            returnTo: getCurrentOnboardingReturnTo(),
             onSuccess: () => {
               if (defaultInstall && slug) {
                 setDefaultConferencingApp.mutate({ slug });
