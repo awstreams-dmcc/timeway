@@ -1,6 +1,7 @@
 import process from "node:process";
 import { getPremiumMonthlyPlanPriceId } from "@calcom/app-store/stripepayment/lib/utils";
 import { getLocaleFromRequest } from "@calcom/features/auth/lib/getLocaleFromRequest";
+import { joinInvitedOrg } from "@lib/tw-invite";
 import { sendEmailVerification } from "@calcom/features/auth/lib/verifyEmail";
 import { SIGNUP_ERROR_CODES } from "@calcom/features/auth/signup/constants";
 import { createOrUpdateMemberships } from "@calcom/features/auth/signup/utils/createOrUpdateMemberships";
@@ -59,11 +60,13 @@ const handler: CustomNextApiHandler = async (body, usernameStatus, query) => {
     email: _email,
     password,
     token,
+    inviteToken,
   } = signupSchema
     .pick({
       email: true,
       password: true,
       token: true,
+      inviteToken: true,
     })
     .parse(body);
 
@@ -313,11 +316,18 @@ const handler: CustomNextApiHandler = async (body, usernameStatus, query) => {
   }
 
   if (!checkoutSessionId && !token) {
-    sendEmailVerification({
+    // An org invite token rides the verification link; membership is created when the email is verified.
+    const sent = await sendEmailVerification({
       email,
       language: await getLocaleFromRequest(buildLegacyRequest(await headers(), await cookies())),
       username: username || "",
+      extraParams: inviteToken ? { inviteToken } : undefined,
     });
+    if (inviteToken && sent?.skipped) {
+      // Email verification is off on this instance: nothing to wait for, join now.
+      const created = await prisma.user.findFirst({ where: { email }, select: { id: true } });
+      if (created) await joinInvitedOrg({ token: inviteToken, userId: created.id, email });
+    }
   }
 
   if (checkoutSessionId) {

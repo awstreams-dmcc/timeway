@@ -202,6 +202,8 @@ function addOrUpdateQueryParam(url: string, key: string, value: string) {
 export default function Signup({
   prepopulateFormValues,
   token,
+  inviteToken,
+  inviteOrgName,
   orgSlug,
   isGoogleLoginEnabled,
   isOutlookLoginEnabled,
@@ -216,7 +218,7 @@ export default function Signup({
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isMicrosoftLoading, setIsMicrosoftLoading] = useState(false);
   const [accountUnderReview, setAccountUnderReview] = useState(false);
-  const [displayEmailForm, setDisplayEmailForm] = useState(token);
+  const [displayEmailForm, setDisplayEmailForm] = useState(token || inviteToken);
   const [turnstileKey, setTurnstileKey] = useState(0);
   const searchParams = useCompatSearchParams();
   const { t, i18n } = useLocale();
@@ -264,6 +266,7 @@ export default function Signup({
           ...data,
           language: i18n.language,
           token,
+          inviteToken: inviteToken ?? undefined,
         },
         cfToken
       );
@@ -426,6 +429,11 @@ export default function Signup({
                   </div>
                 )}
                 <div className="flex flex-col gap-2">
+                  {inviteOrgName && (
+                    <p className="font-medium text-emphasis text-base" data-testid="invite-org-banner">
+                      You were invited to join <strong>{inviteOrgName}</strong>. Create your account to accept.
+                    </p>
+                  )}
                   <h1 className="font-cal text-[28px] leading-none">
                     {IS_CALCOM ? t("create_your_calcom_account") : t("create_your_account")}
                   </h1>

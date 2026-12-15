@@ -4,6 +4,7 @@ import {
   changeRole,
   createInvite,
   hashInviteToken,
+  previewInvite,
   type MembersDb,
   type MembersError,
   type OrgRole,
@@ -155,5 +156,37 @@ describe("tw-members", () => {
     expect(await code(acceptInvite(db, { token: r.token, userId: 7, userEmail: "n@b.co" }))).toBe(
       "not_found"
     );
+  });
+  it("invite -> preview (email + org) -> sign-up -> verify -> member row with the invited role", async () => {
+    const members = base();
+    const invites: I[] = [];
+    const db = makeDb(members, invites);
+    const r = await createInvite(db, { orgId: O, actorId: 1, email: "md@awstreams.com", role: "member" });
+    // the sign-up screen reads the invite by token: invited email and org name, no account needed
+    const withOrg = {
+      ...db,
+      organizationInvite: {
+        ...db.organizationInvite,
+        findUnique: async (a: any) => {
+          const row = await db.organizationInvite.findUnique(a);
+          return row ? { ...row, org: { name: "awstreams-qa" } } : null;
+        },
+      },
+    } as unknown as MembersDb;
+    expect(await previewInvite(withOrg, { token: r.token })).toEqual({
+      email: "md@awstreams.com",
+      orgName: "awstreams-qa",
+      role: "member",
+    });
+    // unknown, expired and used tokens preview as null (the page falls back to sign-in)
+    expect(await previewInvite(withOrg, { token: "nope" })).toBeNull();
+    expect(
+      await previewInvite(withOrg, { token: r.token, now: new Date(Date.now() + 8 * 86400_000) })
+    ).toBeNull();
+    // after verification the carried token creates the membership
+    expect(members.find((m) => m.userId === 42)).toBeUndefined();
+    await acceptInvite(db, { token: r.token, userId: 42, userEmail: "md@awstreams.com" });
+    expect(members.find((m) => m.userId === 42)).toMatchObject({ orgId: O, role: "member" });
+    expect(await previewInvite(withOrg, { token: r.token })).toBeNull();
   });
 });

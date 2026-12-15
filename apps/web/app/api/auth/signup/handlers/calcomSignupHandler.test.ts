@@ -105,6 +105,7 @@ vi.mock("@calcom/lib/server/username", () => ({
   },
 }));
 
+vi.mock("@lib/tw-invite", () => ({ joinInvitedOrg: vi.fn() }));
 vi.mock("@calcom/lib/server/tw-org-scope/personalOrg", () => ({ provisionPersonalOrg: vi.fn().mockResolvedValue("org") }));
 
 // Import after mocks
