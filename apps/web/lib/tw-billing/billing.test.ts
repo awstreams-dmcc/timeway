@@ -5,6 +5,7 @@ import { type BillingDeps, loadBillingView } from "./billingView";
 import { fetchPlan, type PassportConfig, planLabel } from "./entitlement";
 
 const REF = "11111111-1111-4111-8111-111111111111";
+const OTHER = "33333333-3333-4333-8333-333333333333";
 const ORG = "22222222-2222-4222-8222-222222222222";
 
 async function setup(planCode: string | null, over: Partial<{ typ: string; sub: string }> = {}) {
@@ -29,7 +30,7 @@ async function setup(planCode: string | null, over: Partial<{ typ: string; sub: 
 
 const deps = (over: Partial<BillingDeps> = {}, passport: PassportConfig | null = null): BillingDeps => ({
   listAdminOrgIds: async () => [],
-  findMemberOrgId: async () => null,
+  isMemberOfOrg: async () => false,
   getExternalRef: async () => REF,
   passport,
   ...over,
@@ -69,10 +70,14 @@ describe("fetchPlan", () => {
 
 describe("loadBillingView", () => {
   it("unauthenticated -> login", async () => {
-    expect(await loadBillingView(undefined, deps())).toEqual({ kind: "login" });
+    expect(await loadBillingView(undefined, ORG, deps())).toEqual({ kind: "login" });
   });
-  it("owner/admin -> admin page with plan", async () => {
-    const v = await loadBillingView(1, deps({ listAdminOrgIds: async () => [ORG] }, await setup("business")));
+  it("owner/admin of the session org -> admin page with plan", async () => {
+    const v = await loadBillingView(
+      1,
+      ORG,
+      deps({ listAdminOrgIds: async () => [ORG] }, await setup("business"))
+    );
     expect(v).toMatchObject({
       kind: "page",
       role: "admin",
@@ -80,15 +85,33 @@ describe("loadBillingView", () => {
       plan: { state: "ok", planCode: "business" },
     });
   });
-  it("member -> member role, plan line only", async () => {
-    const v = await loadBillingView(2, deps({ findMemberOrgId: async () => ORG }, await setup("free")));
+  it("member of the session org -> member role, plan line only", async () => {
+    const v = await loadBillingView(2, ORG, deps({ isMemberOfOrg: async () => true }, await setup("free")));
     expect(v).toMatchObject({ kind: "page", role: "member", plan: { planCode: "free" } });
   });
+  it("admin elsewhere but member of the session org -> member, not admin", async () => {
+    const v = await loadBillingView(
+      1,
+      ORG,
+      deps({ listAdminOrgIds: async () => [OTHER], isMemberOfOrg: async () => true }, await setup("pro"))
+    );
+    expect(v).toMatchObject({ kind: "page", role: "member", orgId: ORG });
+  });
+  it("looks up the Passport ref for the session org only", async () => {
+    const getExternalRef = vi.fn(async () => REF);
+    await loadBillingView(
+      1,
+      ORG,
+      deps({ listAdminOrgIds: async () => [OTHER, ORG], getExternalRef }, await setup("pro"))
+    );
+    expect(getExternalRef).toHaveBeenCalledWith(ORG);
+  });
   it("Passport unreachable -> error state", async () => {
-    const v = await loadBillingView(1, deps({ listAdminOrgIds: async () => [ORG] }, null));
+    const v = await loadBillingView(1, ORG, deps({ listAdminOrgIds: async () => [ORG] }, null));
     expect(v).toMatchObject({ kind: "page", plan: { state: "unreachable" } });
   });
-  it("no org -> notFound", async () => {
-    expect(await loadBillingView(3, deps())).toEqual({ kind: "notFound" });
+  it("no session org, or not in the session org -> notFound", async () => {
+    expect(await loadBillingView(3, null, deps())).toEqual({ kind: "notFound" });
+    expect(await loadBillingView(3, ORG, deps())).toEqual({ kind: "notFound" });
   });
 });

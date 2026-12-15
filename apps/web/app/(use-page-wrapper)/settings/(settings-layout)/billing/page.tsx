@@ -1,8 +1,9 @@
 import { getServerSession } from "@calcom/features/auth/lib/getServerSession";
 import { CustomHostnameRepository } from "@calcom/features/customHostnames/repositories/CustomHostnameRepository";
 import SettingsHeader from "@calcom/features/settings/appDir/SettingsHeader";
+import { twOrgIdOf } from "@calcom/lib/server/tw-org-scope/session";
 import { prisma } from "@calcom/prisma";
-import { withTwOrg, withTwPlatform } from "@calcom/prisma/tw-org-context";
+import { withTwOrg } from "@calcom/prisma/tw-org-context";
 import { buildLegacyRequest } from "@lib/buildLegacyCtx";
 import { loadBillingView } from "@lib/tw-billing/billingView";
 import { passportConfigFromEnv } from "@lib/tw-billing/entitlement";
@@ -24,13 +25,13 @@ export const generateMetadata = async () =>
 
 const Page = async () => {
   const session = await getServerSession({ req: buildLegacyRequest(await headers(), await cookies()) });
-  const view = await loadBillingView(session?.user?.id, {
+  const view = await loadBillingView(session?.user?.id, twOrgIdOf(session?.user), {
     listAdminOrgIds: (userId) => new CustomHostnameRepository(prisma).listAdminOrgIds(userId),
-    findMemberOrgId: async (userId) => {
-      const m = await withTwPlatform(prisma, "tw-billing: session user's org membership", (tx) =>
-        tx.organizationMember.findFirst({ where: { userId }, select: { orgId: true } })
+    isMemberOfOrg: async (userId, orgId) => {
+      const m = await withTwOrg(prisma, orgId, (tx) =>
+        tx.organizationMember.findFirst({ where: { userId, orgId }, select: { orgId: true } })
       );
-      return m?.orgId ?? null;
+      return !!m;
     },
     getExternalRef: async (orgId) => {
       const o = await withTwOrg(prisma, orgId, (tx) =>

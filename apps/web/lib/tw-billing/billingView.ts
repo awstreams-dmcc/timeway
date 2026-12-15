@@ -9,19 +9,28 @@ export type BillingView =
 export type BillingDeps = {
   /** CustomHostnameRepository.listAdminOrgIds: orgs where the user is owner or admin. */
   listAdminOrgIds: (userId: number) => Promise<string[]>;
-  /** Any org the user belongs to (first), for members. */
-  findMemberOrgId: (userId: number) => Promise<string | null>;
+  /** Membership of the user in the session org, read inside withTwOrg(sessionOrgId). */
+  isMemberOfOrg: (userId: number, orgId: string) => Promise<boolean>;
   /** Organization.externalRef (Passport org id) read inside withTwOrg. */
   getExternalRef: (orgId: string) => Promise<string | null>;
   passport: PassportConfig | null;
 };
 
-export async function loadBillingView(userId: number | undefined, deps: BillingDeps): Promise<BillingView> {
+/**
+ * `sessionOrgId` is the signed session's twOrgId (CC-13), never a request value.
+ * Role and plan are both resolved for that one org, so a user in several orgs sees
+ * the org they are signed into.
+ */
+export async function loadBillingView(
+  userId: number | undefined,
+  sessionOrgId: string | null | undefined,
+  deps: BillingDeps
+): Promise<BillingView> {
   if (!userId) return { kind: "login" };
-  const [adminOrg] = await deps.listAdminOrgIds(userId);
-  const orgId = adminOrg ?? (await deps.findMemberOrgId(userId));
-  if (!orgId) return { kind: "notFound" };
-  const ref = await deps.getExternalRef(orgId);
+  if (!sessionOrgId) return { kind: "notFound" };
+  const isAdmin = (await deps.listAdminOrgIds(userId)).includes(sessionOrgId);
+  if (!isAdmin && !(await deps.isMemberOfOrg(userId, sessionOrgId))) return { kind: "notFound" };
+  const ref = await deps.getExternalRef(sessionOrgId);
   const plan: PlanView = ref ? await fetchPlan(ref, deps.passport) : { state: "unreachable" };
-  return { kind: "page", role: adminOrg ? "admin" : "member", plan, orgId };
+  return { kind: "page", role: isAdmin ? "admin" : "member", plan, orgId: sessionOrgId };
 }
