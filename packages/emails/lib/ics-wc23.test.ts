@@ -79,9 +79,9 @@ describe("ICS per WC.2.3", () => {
     expect(getICalSequenceForBooking({ iCalSequence: 0 })).toBe(1);
   });
 
-  it("4: ORGANIZER is the sending address with host CN; host is CHAIR attendee; env override wins", () => {
+  it("4: ORGANIZER is the sending address with CN Timeway; host is CHAIR attendee; env override wins", () => {
     let ics = unfold(generateIcsString({ event: baseEvent(), status: "CONFIRMED" })!);
-    expect(ics).toContain("ORGANIZER;CN=Host Person:mailto:bookings@notify.timeway.co");
+    expect(ics).toContain("ORGANIZER;CN=Timeway:mailto:bookings@notify.timeway.co");
     expect(ics).toContain(
       "ATTENDEE;RSVP=FALSE;ROLE=CHAIR;PARTSTAT=ACCEPTED;CN=Host Person:mailto:host@example.com"
     );
@@ -89,7 +89,7 @@ describe("ICS per WC.2.3", () => {
     process.env.ICS_ORGANIZER_EMAIL = "invites@notify.timeway.co";
     expect(getIcsOrganizerEmail()).toBe("invites@notify.timeway.co");
     ics = unfold(generateIcsString({ event: baseEvent({ hideOrganizerEmail: true }), status: "CONFIRMED" })!);
-    expect(ics).toContain("ORGANIZER;CN=Host Person:mailto:invites@notify.timeway.co");
+    expect(ics).toContain("ORGANIZER;CN=Timeway:mailto:invites@notify.timeway.co");
     expect(ics).not.toContain("host@example.com");
     expect(ics).not.toContain("cal.com");
   });
