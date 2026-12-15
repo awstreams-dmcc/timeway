@@ -3,7 +3,7 @@ import type { Attendee, DateArray, ParticipationRole, EventStatus, Participation
 import { createEvent } from "ics";
 import { RRule } from "rrule";
 
-import { camvRoomUrlForBooking } from "@calcom/app-store/livekitvideo/lib/VideoApiAdapter";
+import { camvRoomUrlForBooking } from "@calcom/lib/camvRoomUrl";
 import { metadata as camvMetadata } from "@calcom/app-store/livekitvideo/_metadata";
 import { getRichDescription } from "@calcom/lib/CalEventParser";
 import { getProviderName, getVideoCallUrlFromCalEvent } from "@calcom/lib/CalEventParser";
@@ -57,9 +57,9 @@ export type IcsLocationEvent = Pick<CalendarEvent, "uid" | "location" | "videoCa
 
 export const resolveIcsLocation = (event: IcsLocationEvent): string | undefined => {
   if (event.location === CAMV_LOCATION_TYPE) {
+    if (event.uid) return camvRoomUrlForBooking(event.uid);
     const v = event.videoCallData;
     if (v?.type === CAMV_VIDEO_TYPE && v.url) return v.url;
-    if (event.uid) return camvRoomUrlForBooking(event.uid);
   }
   const videoUrl = getVideoCallUrlFromCalEvent(event);
   if (videoUrl) return videoUrl;

@@ -283,7 +283,7 @@ describe("generateIcsString", () => {
         videoCallData: undefined,
       });
       const icsString = assertHasIcsString(generateIcsString({ event, status: "CONFIRMED" }));
-      expect(unfoldedLocation(icsString)).toBe(`LOCATION:${WEBAPP_URL}/video/abc123XYZ`);
+      expect(unfoldedLocation(icsString)).toBe("LOCATION:https://camv.co/rooms/tw-abc123XYZ?hq=true");
     });
 
     test("camv booking with livekit_video videoCallData -> that URL", () => {
@@ -298,7 +298,7 @@ describe("generateIcsString", () => {
         }),
       });
       const icsString = assertHasIcsString(generateIcsString({ event, status: "CONFIRMED" }));
-      expect(unfoldedLocation(icsString)).toBe(`LOCATION:${WEBAPP_URL}/video/abc123XYZ`);
+      expect(unfoldedLocation(icsString)).toBe("LOCATION:https://camv.co/rooms/tw-abc123XYZ?hq=true");
     });
 
     test("other integration key without a URL -> provider label, not the key", () => {

@@ -9,6 +9,7 @@ import { Fragment, useEffect, useState } from "react";
 import { Toaster } from "sonner";
 import { z } from "zod";
 
+import { successPageMeetingUrl } from "@calcom/lib/camvRoomUrl";
 import BookingPageTagManager from "@calcom/app-store/BookingPageTagManager";
 import type { getEventLocationValue } from "@calcom/app-store/locations";
 import { getSuccessPageLocationMessage, guessEventLocationType } from "@calcom/app-store/locations";
@@ -167,8 +168,11 @@ function SuccessInner(props: PageProps) {
   };
   // J3-3: a Camv booking always has a public room URL, even before metadata.videoCallUrl is written.
   const locationVideoCallUrl =
-    bookingWithParsedMetadata.metadata?.videoCallUrl ||
-    (location === "integrations:camv" && bookingInfo.uid ? `${WEBAPP_URL}/video/${bookingInfo.uid}` : undefined);
+    successPageMeetingUrl({
+      location,
+      uid: bookingInfo.uid,
+      storedVideoCallUrl: bookingWithParsedMetadata.metadata?.videoCallUrl,
+    });
 
   const status = bookingInfo?.status;
   const reschedule = bookingInfo.status === BookingStatus.ACCEPTED;
