@@ -114,19 +114,37 @@ export function CreateEventTypeDialog({ profileOptions }: { profileOptions: Prof
         enableOverflow
         title={teamId ? t("add_new_team_event_type") : t("add_new_event_type")}
         description={t("new_event_type_to_book_description")}>
-        {teamId ? null : (
-          <CreateEventTypeForm
-            urlPrefix={urlPrefix}
-            isPending={createMutation.isPending}
-            form={form}
-            isManagedEventType={isManagedEventType}
-            handleSubmit={(values) => {
-              createMutation.mutate(values);
-            }}
-            SubmitButton={SubmitButton}
-            pageSlug={pageSlug}
-          />
-        )}
+        {teamId ? (
+          <div className="mt-3">
+            <label htmlFor="tw-team-scheduling-type" className="text-emphasis mb-2 block text-sm font-medium">
+              {t("scheduling_type")}
+            </label>
+            <select
+              id="tw-team-scheduling-type"
+              data-testid="team-scheduling-type"
+              className="border-default bg-default text-emphasis mb-2 block w-full rounded-md border px-3 py-2 text-sm"
+              value={form.watch("schedulingType") ?? SchedulingType.ROUND_ROBIN}
+              onChange={(e) => form.setValue("schedulingType", e.target.value as SchedulingType)}>
+              <option value={SchedulingType.ROUND_ROBIN}>{t("round_robin")}</option>
+              <option value={SchedulingType.COLLECTIVE}>{t("collective")}</option>
+            </select>
+          </div>
+        ) : null}
+        <CreateEventTypeForm
+          urlPrefix={urlPrefix}
+          isPending={createMutation.isPending}
+          form={form}
+          isManagedEventType={isManagedEventType}
+          handleSubmit={(values) => {
+            createMutation.mutate(
+              teamId
+                ? { ...values, teamId, schedulingType: values.schedulingType ?? SchedulingType.ROUND_ROBIN }
+                : values
+            );
+          }}
+          SubmitButton={SubmitButton}
+          pageSlug={pageSlug}
+        />
       </DialogContent>
     </Dialog>
   );
