@@ -297,12 +297,13 @@ const useTabs = ({
         };
       } else if (tab.href === "/settings/organizations") {
         // TW-T9 orgs live in tw_organization_member, not legacy cal orgs, so without orgBranding
-        // the section carries only the custom-domain page.
+        // the section carries the profile page (create-organisation entry) and the custom-domain page.
         if (!orgBranding) {
           return {
             ...tab,
             children: (tab.children ?? []).filter(
-              (child) => child.name === "custom_domain" && permissions?.canManageCustomDomain
+              (child) =>
+                child.name === "profile" || (child.name === "custom_domain" && permissions?.canManageCustomDomain)
             ),
             name: "organization",
             avatar: getPlaceholderAvatar(null, undefined),
