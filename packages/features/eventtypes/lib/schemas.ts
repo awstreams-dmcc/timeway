@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { eventTypeLocations, eventTypeSlug } from "@calcom/lib/zod/eventType";
 import { SchedulingType } from "@calcom/prisma/enums";
-import { EventTypeMetaDataSchema } from "@calcom/prisma/zod-utils";
+import { EventTypeMetaDataSchema, eventTypeBookingFields } from "@calcom/prisma/zod-utils";
 
 type CalVideoSettings =
   | {
@@ -82,6 +82,7 @@ export type TCreateEventTypeInput = {
   afterEventBuffer?: number;
   scheduleId?: number;
   calVideoSettings?: CalVideoSettings;
+  bookingFields?: z.infer<typeof eventTypeBookingFields>;
 };
 
 export const createEventTypeInput: z.ZodType<TCreateEventTypeInput> = z
@@ -102,6 +103,7 @@ export const createEventTypeInput: z.ZodType<TCreateEventTypeInput> = z
     afterEventBuffer: z.number().int().min(0).optional(),
     scheduleId: z.number().int().optional(),
     calVideoSettings: calVideoSettingsSchema,
+    bookingFields: eventTypeBookingFields.optional(),
   })
   .partial({ hidden: true, locations: true })
   .refine((data) => (data.teamId ? data.teamId && data.schedulingType : true), {
