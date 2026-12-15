@@ -310,6 +310,28 @@ jobs:
         with:
           skip-install-if-cache-hit: "true"
 
+  i18n-parity:
+    # t_da07a811: en->ar key parity for common.json. Runs on every trusted PR, including locale-only ones that
+    # `prepare` filters out of the full suite. Node only, no install; the script reads two JSON files.
+    name: i18n en/ar parity
+    needs: [trust-check]
+    if: needs.trust-check.outputs.is-trusted == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          sparse-checkout: |
+            scripts/i18n
+            packages/i18n/locales/en
+            packages/i18n/locales/ar
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check ar has every en key
+        run: node scripts/i18n/check-ar-en-parity.mjs
+
   type-check:
     name: Type Checks
     needs: [prepare]
@@ -454,6 +476,7 @@ jobs:
       [
         trust-check,
         prepare,
+        i18n-parity,
         lint,
         type-check,
         unit-test,
@@ -497,6 +520,11 @@ jobs:
           echo "::error::CC-13 result: ${{ needs.cc13.result }}"
           exit 1
         if: needs.trust-check.outputs.is-trusted == 'true' && github.event.pull_request.draft != true && needs.cc13.result != 'success'
+      - name: Fail if i18n en/ar parity did not succeed (skipped does not count)
+        run: |
+          echo "::error::i18n-parity result: ${{ needs.i18n-parity.result }}"
+          exit 1
+        if: needs.trust-check.outputs.is-trusted == 'true' && needs.i18n-parity.result != 'success'
       - name: Fail if conditional jobs failed
         run: exit 1
         # e2e/build/integration jobs only run when the PR carries 'ready-for-e2e' (prepare.run-e2e).
