@@ -6,10 +6,12 @@ import { runWithTwPlatform } from "@calcom/prisma/tw-org-context";
 import { CreationSource, MembershipRole } from "@calcom/prisma/enums";
 import { userMetadata } from "@calcom/prisma/zod-utils";
 import type { NextApiRequest, NextApiResponse } from "next";
+import { joinInvitedOrg } from "@lib/tw-invite";
 import { z } from "zod";
 
 const verifySchema = z.object({
   token: z.string(),
+  inviteToken: z.string().optional(),
 });
 
 const USER_ALREADY_EXISTING_MESSAGE = "A User already exists with this email";
@@ -33,7 +35,7 @@ export async function handler(req: NextApiRequest, res: NextApiResponse) {
 }
 
 async function verifyEmailHandler(req: NextApiRequest, res: NextApiResponse) {
-  const { token } = verifySchema.parse(req.query);
+  const { token, inviteToken } = verifySchema.parse(req.query);
 
   const foundToken = await prisma.verificationToken.findFirst({
     where: {
@@ -158,6 +160,13 @@ async function verifyEmailHandler(req: NextApiRequest, res: NextApiResponse) {
       emailVerified: new Date(),
     },
   });
+
+  // Org member invite carried through sign-up: join the inviting org with the invited role, then land in it.
+  if (inviteToken) {
+    const joined = await joinInvitedOrg({ token: inviteToken, userId: user.id, email: user.email });
+    await cleanUpVerificationTokens(foundToken.id);
+    if (joined) return res.redirect(`${WEBAPP_URL}/members`);
+  }
 
   const hasCompletedOnboarding = user.completedOnboarding;
 

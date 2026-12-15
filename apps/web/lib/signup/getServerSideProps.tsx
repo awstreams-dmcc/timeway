@@ -9,6 +9,7 @@ import { runWithTwPlatform } from "@calcom/prisma/tw-org-context";
 import { teamMetadataSchema } from "@calcom/prisma/zod-utils";
 import { IS_GOOGLE_LOGIN_ENABLED } from "@server/lib/constants";
 import type { GetServerSidePropsContext } from "next";
+import { previewInviteByToken } from "@lib/tw-invite";
 import { z } from "zod";
 
 const checkValidEmail = (email: string) => emailSchema.safeParse(email).success;
@@ -34,6 +35,7 @@ const getSignupProps = async (ctx: GetServerSidePropsContext) => {
   const onboardingV3Enabled = await featuresRepository.checkIfFeatureIsEnabledGlobally("onboarding-v3");
 
   const token = z.string().optional().parse(ctx.query.token);
+  const inviteToken = z.string().optional().safeParse(ctx.query.inviteToken).data;
   const redirectUrlData = z
     .string()
     .refine((value) => value.startsWith(WEBAPP_URL), {
@@ -58,8 +60,11 @@ const getSignupProps = async (ctx: GetServerSidePropsContext) => {
     } as const;
   }
 
+  const invite = inviteToken ? await previewInviteByToken(inviteToken) : null;
   const props = {
     redirectUrl,
+    inviteToken: invite ? (inviteToken as string) : null,
+    inviteOrgName: invite?.orgName ?? null,
     isGoogleLoginEnabled: IS_GOOGLE_LOGIN_ENABLED,
 
     prepopulateFormValues: undefined,
@@ -67,13 +72,25 @@ const getSignupProps = async (ctx: GetServerSidePropsContext) => {
     onboardingV3Enabled,
   };
 
-  if ((process.env.NEXT_PUBLIC_DISABLE_SIGNUP === "true" && !token) || signupDisabled) {
+  if ((process.env.NEXT_PUBLIC_DISABLE_SIGNUP === "true" && !token && !invite) || (signupDisabled && !invite)) {
     return {
       redirect: {
         permanent: false,
         destination: `/auth/error?error=Signup is disabled in this instance`,
       },
     } as const;
+  }
+
+  // Org member invite: signup is allowed, the email is the invited one and cannot be changed.
+  if (invite) {
+    return {
+      props: JSON.parse(
+        JSON.stringify({
+          ...props,
+          prepopulateFormValues: { username: null, email: invite.email },
+        })
+      ),
+    };
   }
 
   // no token given, treat as a normal signup without verification token

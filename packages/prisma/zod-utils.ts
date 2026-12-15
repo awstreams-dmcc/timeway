@@ -838,6 +838,8 @@ export const signupSchema = z.object({
   }),
   language: z.string().optional(),
   token: z.string().optional(),
+  // Org member invite token (tw-members); distinct from the team `token` above.
+  inviteToken: z.string().optional(),
 });
 
 export const ZVerifyCodeInputSchema = z.object({

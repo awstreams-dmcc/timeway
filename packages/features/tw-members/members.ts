@@ -61,6 +61,7 @@ export interface MembersDb {
       role: OrgRole;
       expiresAt: Date;
       acceptedAt: Date | null;
+      org?: { name: string } | null;
     } | null>;
     upsert(args: Row): Promise<{ id: string }>;
     update(args: Row): Promise<unknown>;
@@ -189,4 +190,23 @@ export async function acceptInvite(
     data: { acceptedAt: a.now ?? new Date() },
   });
   return { orgId: inv.orgId, role: existing?.role ?? inv.role };
+}
+
+export type InvitePreview = { email: string; orgName: string; role: OrgRole };
+
+/**
+ * Read-only look at an invite link (platform scope, token is the credential): the invited email and org name
+ * for the sign-up screen. Returns null when the token is unknown, used or expired.
+ */
+export async function previewInvite(
+  db: MembersDb,
+  a: { token: string; now?: Date }
+): Promise<InvitePreview | null> {
+  const inv = await db.organizationInvite.findUnique({
+    where: { tokenHash: hashInviteToken(a.token) },
+    include: { org: { select: { name: true } } },
+  });
+  if (!inv || inv.acceptedAt) return null;
+  if (inv.expiresAt.getTime() < (a.now ?? new Date()).getTime()) return null;
+  return { email: normalizeEmail(inv.email), orgName: inv.org?.name ?? "", role: inv.role };
 }
