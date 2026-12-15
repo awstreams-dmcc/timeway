@@ -1,0 +1,25 @@
+/** @vitest-environment jsdom */
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import BillingPlan from "./billing-plan";
+
+describe("BillingPlan", () => {
+  it("admin sees plan and status", () => {
+    render(<BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} />);
+    expect(screen.getByTestId("billing-plan-line").textContent).toBe("Current plan: Pro");
+    expect(screen.getByTestId("billing-admin")).toBeTruthy();
+  });
+  it("member sees only the plan line, no controls", () => {
+    const { container } = render(
+      <BillingPlan role="member" plan={{ state: "ok", planCode: "free", status: "ACTIVE" }} />
+    );
+    expect(screen.getByTestId("billing-plan-line").textContent).toBe("Current plan: Free");
+    expect(container.querySelector("button, a, input")).toBeNull();
+    expect(screen.queryByTestId("billing-admin")).toBeNull();
+  });
+  it("unreachable shows an error, not a plan", () => {
+    render(<BillingPlan role="admin" plan={{ state: "unreachable" }} />);
+    expect(screen.getByTestId("billing-error")).toBeTruthy();
+    expect(screen.queryByTestId("billing-plan-line")).toBeNull();
+  });
+});

@@ -1,0 +1,54 @@
+import { getServerSession } from "@calcom/features/auth/lib/getServerSession";
+import { CustomHostnameRepository } from "@calcom/features/customHostnames/repositories/CustomHostnameRepository";
+import SettingsHeader from "@calcom/features/settings/appDir/SettingsHeader";
+import { prisma } from "@calcom/prisma";
+import { withTwOrg, withTwPlatform } from "@calcom/prisma/tw-org-context";
+import { buildLegacyRequest } from "@lib/buildLegacyCtx";
+import { loadBillingView } from "@lib/tw-billing/billingView";
+import { passportConfigFromEnv } from "@lib/tw-billing/entitlement";
+import { _generateMetadata, getTranslate } from "app/_utils";
+import { cookies, headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import BillingPlan from "~/settings/billing/billing-plan";
+
+export const dynamic = "force-dynamic";
+
+export const generateMetadata = async () =>
+  await _generateMetadata(
+    (t) => t("billing"),
+    () => "Your current plan.",
+    undefined,
+    undefined,
+    "/settings/billing"
+  );
+
+const Page = async () => {
+  const session = await getServerSession({ req: buildLegacyRequest(await headers(), await cookies()) });
+  const view = await loadBillingView(session?.user?.id, {
+    listAdminOrgIds: (userId) => new CustomHostnameRepository(prisma).listAdminOrgIds(userId),
+    findMemberOrgId: async (userId) => {
+      const m = await withTwPlatform(prisma, "tw-billing: session user's org membership", (tx) =>
+        tx.organizationMember.findFirst({ where: { userId }, select: { orgId: true } })
+      );
+      return m?.orgId ?? null;
+    },
+    getExternalRef: async (orgId) => {
+      const o = await withTwOrg(prisma, orgId, (tx) =>
+        tx.organization.findUnique({ where: { id: orgId }, select: { externalRef: true } })
+      );
+      return o?.externalRef ?? null;
+    },
+    passport: passportConfigFromEnv(),
+  });
+  if (view.kind === "login") redirect("/auth/login");
+  if (view.kind === "notFound") notFound();
+
+  const t = await getTranslate();
+  return (
+    <SettingsHeader title={t("billing")} description="Your current plan." borderInShellHeader={true}>
+      <BillingPlan role={view.role} plan={view.plan} />
+    </SettingsHeader>
+  );
+};
+
+export default Page;
