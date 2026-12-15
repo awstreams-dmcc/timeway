@@ -6,6 +6,7 @@ import { Badge } from "@calcom/ui/components/badge";
 import { Button } from "@calcom/ui/components/button";
 import type { IconName } from "@calcom/ui/components/icon";
 import { RadioAreaGroup } from "@calcom/ui/components/radio";
+import { trpc } from "@calcom/trpc/react";
 import { AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
@@ -26,6 +27,7 @@ export const OnboardingView = ({ userEmail }: OnboardingViewProps) => {
   const { selectedPlan, setSelectedPlan, resetOnboardingPreservingPlan } = useOnboardingStore();
   const previousPlanRef = useRef<PlanType | null>(null);
   const [isPending, startTransition] = useTransition();
+  const selectPlan = trpc.viewer.me.selectPlan.useMutation();
   const hasTeamMembership = false;
   const isPendingMembership = false;
 
@@ -75,15 +77,22 @@ export const OnboardingView = ({ userEmail }: OnboardingViewProps) => {
         plan_type: selectedPlan,
       });
     }
-    startTransition(() => {
-      if (selectedPlan === "organization") {
-        router.push("/onboarding/organization/details");
-      } else if (selectedPlan === "team") {
-        router.push("/onboarding/teams/details");
-      } else if (selectedPlan === "personal" || selectedPlan === "pro") {
-        router.push("/onboarding/personal/settings");
+    if (!selectedPlan) return;
+    const choice = selectedPlan === "personal" ? "free" : selectedPlan === "organization" ? "team" : selectedPlan;
+    // One mutation persists the choice; navigation only after it succeeds.
+    selectPlan.mutate(
+      { plan: choice },
+      {
+        onSuccess: () => {
+          startTransition(() => {
+            // Team (and org) go to the organization onboarding screen; Free and Pro go to personal settings.
+            router.push(
+              choice === "team" ? "/onboarding/organization/about" : "/onboarding/personal/settings"
+            );
+          });
+        },
       }
-    });
+    );
   };
 
   const planIconByType: Record<PlanType, IconName> = {
@@ -146,8 +155,8 @@ export const OnboardingView = ({ userEmail }: OnboardingViewProps) => {
                 color="primary"
                 className="rounded-[10px]"
                 onClick={handleContinue}
-                disabled={isPending}>
-                {isPending ? t("loading") : t("continue")}
+                disabled={isPending || selectPlan.isPending || !selectedPlan}>
+                {isPending || selectPlan.isPending ? t("loading") : t("continue")}
               </Button>
             </div>
           }>

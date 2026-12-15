@@ -365,6 +365,11 @@ export const userMetadata = z
     stripeCustomerId: z.string().optional(),
     vitalSettings: vitalSettingsUpdateSchema.optional(),
     isPremium: z.boolean().optional(),
+    /** J1/J8: plan chosen on /onboarding/getting-started. Intent only; entitlement stays Passport's. */
+    selectedPlan: z.enum(["free", "pro", "team"]).optional(),
+    /** ISO timestamps; a Pro choice records a 14-day trial (no checkout, no Stripe write). */
+    planTrialStartedAt: z.string().optional(),
+    planTrialEndsAt: z.string().optional(),
     sessionTimeout: z.number().optional(), // Minutes
     defaultConferencingApp: schemaDefaultConferencingApp.optional(),
     defaultBookerLayouts: bookerLayouts.optional(),

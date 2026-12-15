@@ -3,6 +3,7 @@ import { CustomHostnameRepository } from "@calcom/features/customHostnames/repos
 import SettingsHeader from "@calcom/features/settings/appDir/SettingsHeader";
 import { twOrgIdOf } from "@calcom/lib/server/tw-org-scope/session";
 import { prisma } from "@calcom/prisma";
+import { userMetadata } from "@calcom/prisma/zod-utils";
 import { withTwOrg } from "@calcom/prisma/tw-org-context";
 import { buildLegacyRequest } from "@lib/buildLegacyCtx";
 import { loadBillingView } from "@lib/tw-billing/billingView";
@@ -44,10 +45,14 @@ const Page = async () => {
   if (view.kind === "login") redirect("/auth/login");
   if (view.kind === "notFound") notFound();
 
+  const me = await prisma.user.findUnique({ where: { id: session?.user?.id }, select: { metadata: true } });
+  const meta = userMetadata.safeParse(me?.metadata);
+  const trialEndsAt = meta.success ? (meta.data?.planTrialEndsAt ?? null) : null;
+
   const t = await getTranslate();
   return (
     <SettingsHeader title={t("billing")} description="Your current plan." borderInShellHeader={true}>
-      <BillingPlan role={view.role} plan={view.plan} />
+      <BillingPlan role={view.role} plan={view.plan} trialEndsAt={trialEndsAt} />
     </SettingsHeader>
   );
 };

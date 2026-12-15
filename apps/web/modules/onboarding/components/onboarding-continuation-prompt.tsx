@@ -53,7 +53,7 @@ export const OnboardingContinuationPrompt = () => {
       router.push("/onboarding/organization/brand");
     } else if (entityType === "team") {
       // Team flow: details -> invite
-      router.push("/onboarding/teams/invite");
+      router.push("/onboarding/organization/about");
     }
   };
 

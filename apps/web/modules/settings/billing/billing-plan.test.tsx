@@ -22,4 +22,14 @@ describe("BillingPlan", () => {
     expect(screen.getByTestId("billing-error")).toBeTruthy();
     expect(screen.queryByTestId("billing-plan-line")).toBeNull();
   });
+  it("shows the recorded Pro trial end to an admin", () => {
+    render(
+      <BillingPlan
+        role="admin"
+        plan={{ state: "ok", planCode: null, status: "NONE" }}
+        trialEndsAt="2026-12-30T00:00:00.000Z"
+      />
+    );
+    expect(screen.getByTestId("billing-trial").textContent).toBe("Pro trial until 2026-12-30");
+  });
 });
