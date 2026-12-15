@@ -4,6 +4,8 @@ import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { trpc } from "@calcom/trpc/react";
 import { showToast } from "@calcom/ui/components/toast";
 
+import { getCurrentOnboardingReturnTo } from "../../lib/getOnboardingReturnTo";
+
 type InstallSuccessCallback = (appSlug: string) => void;
 
 export const useAppInstallation = () => {
@@ -13,6 +15,8 @@ export const useAppInstallation = () => {
 
   const createInstallHandlers = (appSlug: string, onSuccess?: InstallSuccessCallback) => {
     return {
+      // J4-1: OAuth callback returns to the onboarding step the user left.
+      returnTo: getCurrentOnboardingReturnTo(),
       onSuccess: () => {
         setInstallingAppSlug(null);
         utils.viewer.apps.integrations.invalidate();
