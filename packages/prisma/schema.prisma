@@ -2945,6 +2945,7 @@ model Organization {
   waSenderVerifiedAt    DateTime?
 
   members          OrganizationMember[]
+  invites          OrganizationInvite[]
   apiKeys          OrgApiKey[]
   customHostname   TwCustomHostname?
   activationEvents ActivationEvent[]
@@ -2996,6 +2997,24 @@ model OrganizationMember {
   @@unique([orgId, userId])
   @@index([userId])
   @@map("tw_organization_member")
+}
+
+/// TW-MEMBERS: pending invite to an organization. The token is only ever stored hashed (sha256 hex).
+model OrganizationInvite {
+  id          String                 @id @default(uuid()) @db.Uuid
+  orgId       String                 @db.Uuid
+  org         Organization           @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  email       String
+  role        OrganizationMemberRole @default(member)
+  tokenHash   String                 @unique
+  invitedById Int
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  lastSentAt  DateTime               @default(now())
+  createdAt   DateTime               @default(now())
+
+  @@unique([orgId, email])
+  @@map("tw_organization_invite")
 }
 
 model OrgApiKey {

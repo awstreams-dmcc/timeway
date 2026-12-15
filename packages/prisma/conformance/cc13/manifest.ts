@@ -309,6 +309,17 @@ export const manifest: Record<string, ModelCoverage> = {
       none: "/[user]/[type] and /team/[slug]/[type] loaders do not read OrganizationBilling (accessor scan, 2026-11-07)",
     },
   }),
+  OrganizationInvite: pending({
+    pages: {
+      none: "the /members page reads OrganizationInvite only through the owner/admin server actions in members/actions.ts and tw-members, all scoped to the session's org; no public page loader reads it (TW-MEMBERS)",
+    },
+    trpc: {
+      none: "no router under packages/trpc/server/routers/{viewer,loggedInViewer,publicViewer} reads OrganizationInvite (invites are server actions, TW-MEMBERS)",
+    },
+    publicSlug: {
+      none: "/[user]/[type] and /team/[slug]/[type] loaders do not read OrganizationInvite (TW-MEMBERS)",
+    },
+  }),
   OrganizationMember: pending({
     pages: {
       none: "no page loader under apps/web/{app,modules,lib,server/lib,pages} reads OrganizationMember (accessor scan, 2026-11-07)",

@@ -4,7 +4,7 @@
     "tenantFields": ["organizationId", "teamId", "orgId", "twOrgId"],
     "roots": ["Organization", "Team"]
   },
-  "count": 46,
+  "count": 47,
   "models": [
     {
       "model": "AccessCode",
@@ -361,6 +361,19 @@
         {
           "name": "teamId",
           "type": "Int",
+          "nullable": false
+        }
+      ],
+      "nullable": false
+    },
+    {
+      "model": "OrganizationInvite",
+      "table": "tw_organization_invite",
+      "root": false,
+      "tenantFields": [
+        {
+          "name": "orgId",
+          "type": "String",
           "nullable": false
         }
       ],
