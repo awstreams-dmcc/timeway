@@ -1,8 +1,10 @@
 import dayjs from "@calcom/dayjs";
 import prisma from "@calcom/prisma";
+import { Prisma } from "@calcom/prisma/client";
 import { BookingStatus, ReminderType } from "@calcom/prisma/enums";
 
 import { reminderWindowsFromEnv, sendWhatsappReminder, whatsaffConfigFromEnv } from "./sender";
+import { shouldSendAtWindow } from "./settings";
 import { configForOrg, loadOrgSender, type OrgWaSender } from "./senderResolver";
 
 // WC-TW-10a: WhatsApp leg of the TW-WF-1 reminder cron. Same claim table as the email leg; the WhatsApp
@@ -27,7 +29,24 @@ export async function runWhatsappReminders(
     return senders.get(twOrgId) ?? null;
   };
 
-  for (const windowMin of reminderWindowsFromEnv()) {
+  // J6: windows chosen per event type on the settings screen join the env windows; the loop body is unchanged.
+  const envWindows = reminderWindowsFromEnv();
+  const windows = new Set(envWindows);
+  try {
+    const typed = await prisma.eventType.findMany({
+      where: { metadata: { path: ["twWhatsapp"], not: Prisma.JsonNull } },
+      select: { metadata: true },
+    });
+    for (const t of typed) {
+      const w = (t.metadata as { twWhatsapp?: { enabled?: unknown; reminderWindows?: unknown } } | null)?.twWhatsapp;
+      if (w?.enabled === false || !Array.isArray(w?.reminderWindows)) continue;
+      for (const m of w.reminderWindows) if (Number.isInteger(m) && m > 0) windows.add(m as number);
+    }
+  } catch (e) {
+    console.error("whatsapp reminder windows lookup failed", e instanceof Error ? e.message : "error");
+  }
+
+  for (const windowMin of Array.from(windows).sort((a, b) => b - a)) {
     const bookings = await prisma.booking.findMany({
       where: {
         status: BookingStatus.ACCEPTED,
@@ -40,6 +59,7 @@ export async function runWhatsappReminders(
         title: true,
         startTime: true,
         createdAt: true,
+        eventType: { select: { metadata: true } },
         responses: true,
         attendees: {
           select: { name: true, phoneNumber: true, locale: true, timeZone: true },
@@ -62,6 +82,9 @@ export async function runWhatsappReminders(
 
     for (const b of bookings) {
       if (doneIds.has(b.id)) continue;
+      // J6: the per-event-type screen writes metadata.twWhatsapp; honour on/off and the chosen windows.
+      // No stored windows = only the env windows apply (never another org's windows). Filter only; send path unchanged.
+      if (!shouldSendAtWindow(b.eventType?.metadata, windowMin, envWindows)) continue;
       if (dayjs(b.createdAt).isAfter(dayjs(b.startTime).subtract(windowMin, "minute"))) continue;
       const a = b.attendees[0];
       if (!a) continue;
