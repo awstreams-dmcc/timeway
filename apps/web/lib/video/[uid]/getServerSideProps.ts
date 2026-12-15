@@ -3,7 +3,7 @@ import {
   setEnableRecordingUIAndUserIdForOrganizer,
   updateMeetingTokenIfExpired,
 } from "@calcom/app-store/dailyvideo/lib/VideoApiAdapter";
-import { camvDirectRoomUrlForBooking } from "@calcom/app-store/livekitvideo/lib/VideoApiAdapter";
+import { CAMV_LOCATION_TYPE, CAMV_VIDEO_TYPE, camvRoomUrlForBooking } from "@calcom/lib/camvRoomUrl";
 import { getServerSession } from "@calcom/features/auth/lib/getServerSession";
 import { BookingRepository } from "@calcom/features/bookings/repositories/BookingRepository";
 import { EventTypeRepository } from "@calcom/features/eventtypes/repositories/eventTypeRepository";
@@ -135,11 +135,15 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
   }
   // ENDS--------------------------------------------------------------------------------
 
-  // J3-3: /video/<uid> is the public Camv link in every email, ICS and the confirmation page. Camv
+  // CO.3-2: /video/<uid> is a legacy link (old emails, ICS, calendar events); every new surface carries the Camv room URL directly. Camv
   // rooms are not Daily rooms, so send the guest to the Camv room itself (it validates the booking
   // and the time window). Works even before a reference row exists.
-  if (booking && booking.location === "integrations:camv" && booking.uid) {
-    return { redirect: { destination: camvDirectRoomUrlForBooking(booking.uid), permanent: false } };
+  if (
+    booking &&
+    booking.uid &&
+    (booking.location === CAMV_LOCATION_TYPE || booking.references.some((r) => r.type === CAMV_VIDEO_TYPE))
+  ) {
+    return { redirect: { destination: camvRoomUrlForBooking(booking.uid), permanent: false } };
   }
 
   if (!booking || booking.references.length === 0 || !booking.references[0].meetingUrl) {

@@ -48,12 +48,22 @@ describe("getLocation", () => {
   });
 });
 
-describe("Camv public room URL (J3-3)", () => {
+const CAMV_URL = "https://camv.co/rooms/tw-abc123XYZ?hq=true";
+
+describe("Camv public room URL (J3-3, CO.3-2)", () => {
+  it("ignores a stale stored /video/<uid> url on a livekit_video reference (reminders for old bookings)", () => {
+    const calEvent = buildCalendarEvent({
+      uid: "abc123XYZ",
+      location: "integrations:camv",
+      videoCallData: buildVideoCallData({ type: "livekit_video", url: "https://timeway.co/video/abc123XYZ" }),
+    });
+    expect(getVideoCallUrlFromCalEvent(calEvent)).toBe(CAMV_URL);
+  });
   it("is available before any videoCallData exists, so the first confirmation never shows a bare label", () => {
     const calEvent = buildCalendarEvent({ uid: "abc123XYZ", videoCallData: undefined, location: "integrations:camv" });
-    expect(getVideoCallUrlFromCalEvent(calEvent)).toBe(getPublicVideoCallUrl("abc123XYZ"));
-    expect(getLocation(calEvent)).toBe(getPublicVideoCallUrl("abc123XYZ"));
-    expect(getLocation(calEvent)).toMatch(/\/video\/abc123XYZ$/);
+    expect(getVideoCallUrlFromCalEvent(calEvent)).toBe(CAMV_URL);
+    expect(getLocation(calEvent)).toBe(CAMV_URL);
+    expect(CAMV_URL).toBe("https://camv.co/rooms/tw-abc123XYZ?hq=true");
   });
   it("falls back to the public URL when the video reference has an empty url", () => {
     const calEvent = buildCalendarEvent({
@@ -61,7 +71,7 @@ describe("Camv public room URL (J3-3)", () => {
       location: "integrations:camv",
       videoCallData: buildVideoCallData({ type: "livekit_video", url: "" }),
     });
-    expect(getVideoCallUrlFromCalEvent(calEvent)).toBe(getPublicVideoCallUrl("abc123XYZ"));
+    expect(getVideoCallUrlFromCalEvent(calEvent)).toBe(CAMV_URL);
   });
   it("keeps the same URL after reschedule (derived from the booking uid, not the slot)", () => {
     const first = buildCalendarEvent({ uid: "abc123XYZ", location: "integrations:camv", videoCallData: undefined });

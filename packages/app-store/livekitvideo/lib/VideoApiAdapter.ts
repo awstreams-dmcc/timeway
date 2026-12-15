@@ -3,6 +3,7 @@ import type { CalendarEvent } from "@calcom/types/Calendar";
 import type { PartialReference } from "@calcom/types/EventManager";
 import type { VideoApiAdapter, VideoCallData } from "@calcom/types/VideoApiAdapter";
 import { WEBAPP_URL } from "@calcom/lib/constants";
+import { camvRoomUrlForBooking, roomNameForBooking } from "@calcom/lib/camvRoomUrl";
 import { metadata } from "../_metadata";
 
 /**
@@ -17,31 +18,7 @@ import { metadata } from "../_metadata";
  * the time window (±grace) before issuing a token — this adapter never
  * handles API keys/secrets directly.
  */
-const CAMV_BASE_URL: string = process.env.CAMV_BASE_URL || "https://camv.co";
-
-export function roomNameForBooking(bookingUid: string): string {
-  return `tw-${bookingUid}`;
-}
-
-/**
- * Public room URL handed to guests, emails, ICS and the confirmation page (J3-3):
- * <app>/video/<bookingUid>. That page redirects to the Camv room (camvDirectRoomUrlForBooking),
- * so the URL is stable and branded Camv; moving to camv.co URLs later only changes this function.
- */
-export function camvRoomUrlForBooking(bookingUid: string): string {
-  return `${WEBAPP_URL}/video/${bookingUid}`;
-}
-
-/**
- * Direct Camv room URL for a booking. hq=true: real bookings default to
- * the higher-quality video preset (up to 1080p simulcast / 4K capture) rather
- * than the demo page's conservative default (720p capture / 540p-216p
- * simulcast). Per Ahmed: "screen resolution is not good" on real calls.
- * Used by the /video/<uid> redirect only.
- */
-export function camvDirectRoomUrlForBooking(bookingUid: string): string {
-  return `${CAMV_BASE_URL}/rooms/${roomNameForBooking(bookingUid)}?hq=true`;
-}
+export { camvRoomUrlForBooking, roomNameForBooking };
 
 const LiveKitVideoApiAdapter = (): VideoApiAdapter => {
   return {

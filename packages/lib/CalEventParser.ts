@@ -13,6 +13,7 @@ import type {
   VideoCallData,
 } from "@calcom/types/Calendar";
 
+import { CAMV_LOCATION_TYPE, CAMV_VIDEO_TYPE, camvRoomUrlForBooking } from "./camvRoomUrl";
 import { WEBAPP_URL } from "./constants";
 import isSmsCalEmail from "./isSmsCalEmail";
 import {
@@ -634,6 +635,9 @@ export const getVideoCallUrlFromCalEvent = (calEvent: {
     if (calEvent.videoCallData.type === "daily_video") {
       return getPublicVideoCallUrl(calEvent.uid);
     }
+    if (calEvent.videoCallData.type === CAMV_VIDEO_TYPE && calEvent.uid) {
+      return camvRoomUrlForBooking(calEvent.uid);
+    }
     return calEvent.videoCallData.url || camvPublicUrlFromCalEvent(calEvent);
   }
   if (calEvent.additionalInformation?.hangoutLink) {
@@ -649,9 +653,8 @@ export const getVideoCallUrlFromCalEvent = (calEvent: {
  * Camv bookings always have a public room URL derivable from the booking uid, so the first
  * confirmation never falls back to the bare "Camv Video" label (J3-3).
  */
-const CAMV_LOCATION_TYPE = "integrations:camv";
 const camvPublicUrlFromCalEvent = (calEvent: { location?: string | null; uid?: string | null }): string =>
-  calEvent.location === CAMV_LOCATION_TYPE && calEvent.uid ? getPublicVideoCallUrl(calEvent.uid) : "";
+  calEvent.location === CAMV_LOCATION_TYPE && calEvent.uid ? camvRoomUrlForBooking(calEvent.uid) : "";
 
 export const getVideoCallPassword = (videoCallData?: VideoCallData): string => {
   return isDailyVideoCall(videoCallData) ? "" : (videoCallData?.password ?? "");
