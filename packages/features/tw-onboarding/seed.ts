@@ -1,3 +1,7 @@
+import type { z } from "zod";
+
+import type { eventTypeBookingFields } from "@calcom/prisma/zod-utils";
+
 /**
  * WC-DX-10c: Timeway onboarding seed (Bible WC-36 WC-DX-10 step 1: public page with
  * 2 event types + a "book yourself" link).
@@ -28,7 +32,7 @@ export interface SeedEventTypeInput {
   title: string;
   slug: string;
   length: number;
-  bookingFields: Record<string, unknown>[];
+  bookingFields: z.infer<typeof eventTypeBookingFields>;
   metadata: { twWhatsapp: { enabled: boolean; confirmation: boolean; reminderWindows: number[] } };
 }
 
