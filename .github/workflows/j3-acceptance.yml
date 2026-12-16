@@ -91,7 +91,7 @@ jobs:
       - uses: ./.github/actions/cache-db
       - uses: ./.github/actions/cache-build
       - name: Run J3
-        run: yarn e2e apps/web/playwright/j3-book.e2e.ts --workers=1
+        run: yarn e2e j3-probe.e2e.ts j3-book.e2e.ts --workers=1 --retries=0
       - name: Upload Test Results
         uses: actions/upload-artifact@v4
         if: always()
