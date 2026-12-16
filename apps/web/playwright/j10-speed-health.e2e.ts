@@ -21,14 +21,12 @@ const FOUR_G = { offline: false, latency: 150, downloadThroughput: (9 * 1024 * 1
 const TLS_HOSTS = (process.env.J10_TLS_HOSTS || "").split(",").map((h) => h.trim()).filter(Boolean);
 const MIN_CERT_DAYS = Number(process.env.J10_MIN_CERT_DAYS || 7);
 
-function certDaysLeft(host: string): Promise<{ daysLeft: number; authorized: boolean; authError?: string }> {
+function certDaysLeft(host: string): Promise<{ daysLeft: number }> {
   return new Promise((resolve, reject) => {
-    const s = connect({ host, port: 443, servername: host, rejectUnauthorized: false, timeout: 15000 }, () => {
+    const s = connect({ host, port: 443, servername: host, timeout: 15000 }, () => {
       const cert = s.getPeerCertificate();
       const out = {
         daysLeft: (new Date(cert.valid_to).getTime() - Date.now()) / 86_400_000,
-        authorized: s.authorized,
-        authError: s.authorizationError ? String(s.authorizationError) : undefined,
       };
       s.end();
       resolve(out);
@@ -37,7 +35,8 @@ function certDaysLeft(host: string): Promise<{ daysLeft: number; authorized: boo
       s.destroy();
       reject(new Error(`TLS handshake to ${host} timed out`));
     });
-    s.once("error", reject);
+    // Default verification stays on: an untrusted or expired cert fails the handshake and rejects here.
+    s.once("error", (e) => reject(new Error(`${host} certificate not trusted: ${e.message}`)));
   });
 }
 
@@ -99,7 +98,6 @@ test.describe("J10 acceptance: speed & health", () => {
     // 3. HTTPS valid on the public host(s) and every configured custom domain (J10_TLS_HOSTS, comma separated).
     for (const h of TLS_HOSTS) {
       const c = await certDaysLeft(h);
-      expect(c.authorized, `${h} certificate trusted (${c.authError ?? "ok"})`).toBe(true);
       expect(c.daysLeft, `${h} certificate days left`).toBeGreaterThan(MIN_CERT_DAYS);
     }
   });
