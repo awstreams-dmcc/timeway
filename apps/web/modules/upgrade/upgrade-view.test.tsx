@@ -2,8 +2,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MARKETING_PLANS } from "~/marketing/plans";
+import { showToast } from "@calcom/ui/components/toast";
 import { UpgradePicker } from "./upgrade-view";
 
+vi.mock("@calcom/ui/components/toast", () => ({ showToast: vi.fn() }));
 vi.mock("~/shell/Shell", () => ({ default: ({ children }: { children: unknown }) => children }));
 
 describe("UpgradePicker", () => {
@@ -25,5 +27,6 @@ describe("UpgradePicker", () => {
     fireEvent.click(screen.getByTestId("choose-team"));
     await waitFor(() => expect(screen.getByTestId("upgrade-error")).toBeTruthy());
     expect(go).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith(expect.stringContaining("could not start checkout"), "error");
   });
 });

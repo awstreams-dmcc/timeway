@@ -1,5 +1,6 @@
 "use client";
 
+import { showToast } from "@calcom/ui/components/toast";
 import { useState } from "react";
 
 export async function postForUrl(
@@ -39,7 +40,10 @@ export function ManagePlanButton({
           setState("busy");
           const url = await postForUrl("/api/tw-billing/portal");
           if (url) window.location.assign(url);
-          else setState("error");
+          else {
+            setState("error");
+            showToast(labels.error, "error");
+          }
         }}>
         {labels.manage}
       </button>
