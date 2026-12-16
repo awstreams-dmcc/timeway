@@ -48,6 +48,11 @@ Anything else must be listed in `scripts/tw-t9/entrypoint-allowlist.json` with a
 | 22 | `apps/web/app/api/camv/booking-window/[uid]/route.ts` (Camv server-to-server, shared-secret header) | public | resolver fn `tw_resolve_org_for_booking_uid` (added by this card; it was unscoped) |
 | 23 | `apps/web/app/api/cron/bookingReminder/route.ts` | unattended | platform:'bookingReminder' |
 | 23a | `apps/web/app/api/cron/sendBookingReminders/route.ts` | unattended | platform:'sendBookingReminders' |
+| 23b | `apps/web/app/api/cron/calendar-subscriptions-reconcile/route.ts` | unattended | platform:'calendar-subscriptions-reconcile' (t_e15a3c7a) |
+| 23c | `apps/web/app/api/cron/custom-hostnames-cleanup/route.ts` | unattended | platform:'custom-hostnames-cleanup' (t_e15a3c7a) |
+| 23d | `apps/web/app/api/whatsapp/buttons/route.ts` (signed Whatsaff webhook) | unattended | platform:'whatsapp-buttons-webhook' (t_e15a3c7a) |
+| 23e | `apps/web/app/api/recorded-daily-video/route.ts` (Daily webhook) | unattended | platform:'daily-recording-webhook' (t_e15a3c7a) |
+| 23f | `apps/web/app/api/sync/helpscout/route.ts` (Helpscout sync webhook) | unattended | platform:'helpscout-sync-webhook' (t_e15a3c7a) |
 | 24 | `apps/web/app/api/cron/calendar-subscriptions/route.ts` | unattended | platform:'calendar-subscriptions' |
 | 25 | `apps/web/app/api/cron/calendar-subscriptions-cleanup/route.ts` | unattended | platform:'calendar-subscriptions-cleanup' |
 | 26 | `apps/web/app/api/cron/changeTimeZone/route.ts` | unattended | platform:'changeTimeZone' |

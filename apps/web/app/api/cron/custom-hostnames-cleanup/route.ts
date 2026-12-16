@@ -1,6 +1,7 @@
 import { CustomHostnameRepository } from "@calcom/features/customHostnames/repositories/CustomHostnameRepository";
 import { cleanupStaleHostnames } from "@calcom/lib/domainManager/customHostnames/service";
 import { isCronAuthorized } from "@calcom/lib/server/cronAuth";
+import { withTwPlatformJob } from "@calcom/lib/server/tw-org-scope/unattended";
 import { prisma } from "@calcom/prisma";
 import { defaultResponderForAppDir } from "@calcom/web/app/api/defaultResponderForAppDir";
 import type { NextRequest } from "next/server";
@@ -27,4 +28,4 @@ async function getHandler(request: NextRequest) {
   }
 }
 
-export const GET = defaultResponderForAppDir(getHandler);
+export const GET = defaultResponderForAppDir(withTwPlatformJob("custom-hostnames-cleanup", getHandler));

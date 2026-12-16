@@ -8,6 +8,7 @@ import getRawBody from "raw-body";
 import z from "zod";
 
 import { emailSchema } from "@calcom/lib/emailSchema";
+import { withTwPlatformJob } from "@calcom/lib/server/tw-org-scope/unattended";
 import { default as webPrisma } from "@calcom/prisma";
 
 import { buildLegacyRequest } from "@lib/buildLegacyCtx";
@@ -96,4 +97,4 @@ async function postHandler(request: NextRequest) {
   }
 }
 
-export const POST = defaultResponderForAppDir(postHandler);
+export const POST = defaultResponderForAppDir(withTwPlatformJob("helpscout-sync-webhook", postHandler));
