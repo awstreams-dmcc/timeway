@@ -132,6 +132,7 @@ test.describe("J6 acceptance: WhatsApp reminder + buttons", () => {
         await prisma.booking.create({
           data: {
             uid: `j6-${g.lang}-${Date.now()}`,
+            idempotencyKey: `j6-${g.lang}-${Date.now()}`, // same host+slot would otherwise collide on the derived key
             title: "30-min intro",
             startTime: start,
             endTime: new Date(start.getTime() + 30 * 60_000),
