@@ -185,6 +185,8 @@ main().catch((err) => {
   record.measured_at = new Date().toISOString();
   record.error = err.message;
   writeRecord();
-  console.error(`::error::${err.message}`);
-  process.exit(1);
+  // Provider-side failures (e.g. Globalping 403 from a shared runner IP) must not fail an
+  // advisory run; only an enforcing run (workflow_dispatch) fails on them.
+  console.error(`::${enforce ? "error" : "warning"}::${err.message}`);
+  if (enforce) process.exit(1);
 });
