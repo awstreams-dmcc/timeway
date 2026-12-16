@@ -167,7 +167,8 @@ test.describe("J6 acceptance: WhatsApp reminder + buttons", () => {
       expect(body.biz_opaque_callback_data).toBe(`tw:${bookings[i].uid}`);
       const bodyParams = (body.templateComponents as any[]).find((c) => c.type === "body").parameters.map((p: any) => p.text);
       expect(bodyParams[0]).toBe(g.name);
-      expect(bodyParams[1]).toBe("30-min intro");
+      // {{2}} names the host: "<title> with <host>" (AR: "مع"), t_04e09502.
+      expect(bodyParams[1]).toBe(g.lang === "ar" ? "30-min intro مع J6 Host" : "30-min intro with J6 Host");
       if (g.lang === "ar") expect(bodyParams[2]).toMatch(/[\u0600-\u06FF]/); // Arabic date text
       else expect(bodyParams[2]).not.toMatch(/[\u0600-\u06FF]/);
       const buttons = (body.templateComponents as any[]).filter((c) => c.type === "button");
