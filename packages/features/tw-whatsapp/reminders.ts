@@ -16,7 +16,13 @@ export async function runWhatsappReminders(
 ): Promise<{ sent: number; skipped: number; failures: string[] }> {
   const cfg = whatsaffConfigFromEnv();
   const out = { sent: 0, skipped: 0, failures: [] as string[] };
-  if (!cfg) return out;
+  // J6 (t_070ca8c9): one line per outcome so a missing send is visible in the container log. No phone numbers, no secrets.
+  const log = (event: string, data: Record<string, unknown> = {}) =>
+    console.log(`tw-wa-reminder ${event} ${JSON.stringify(data)}`);
+  if (!cfg) {
+    log("config_missing", { hint: "WHATSAFF_API_URL/KEY/SENDER_PHONE_NUMBER_ID or TW_WA_PAYLOAD_SECRET unset or empty" });
+    return out;
+  }
   // WC-TW-10b: one sender lookup per org per run.
   const senders = new Map<string, OrgWaSender | null>();
   const senderFor = async (twOrgId: string | null) => {
@@ -46,6 +52,7 @@ export async function runWhatsappReminders(
     console.error("whatsapp reminder windows lookup failed", e instanceof Error ? e.message : "error");
   }
 
+  log("run", { windows: Array.from(windows).sort((a, b) => b - a), envWindows });
   for (const windowMin of Array.from(windows).sort((a, b) => b - a)) {
     const bookings = await prisma.booking.findMany({
       where: {
@@ -68,6 +75,7 @@ export async function runWhatsappReminders(
         },
       },
     });
+    log("candidates", { windowMin, bookings: bookings.length });
     if (bookings.length === 0) continue;
 
     const done = await prisma.reminderMail.findMany({
@@ -81,13 +89,25 @@ export async function runWhatsappReminders(
     const doneIds = new Set(done.map((d) => d.referenceId));
 
     for (const b of bookings) {
-      if (doneIds.has(b.id)) continue;
+      if (doneIds.has(b.id)) {
+        log("skip_already_claimed", { bookingId: b.id, windowMin });
+        continue;
+      }
       // J6: the per-event-type screen writes metadata.twWhatsapp; honour on/off and the chosen windows.
       // No stored windows = only the env windows apply (never another org's windows). Filter only; send path unchanged.
-      if (!shouldSendAtWindow(b.eventType?.metadata, windowMin, envWindows)) continue;
-      if (dayjs(b.createdAt).isAfter(dayjs(b.startTime).subtract(windowMin, "minute"))) continue;
+      if (!shouldSendAtWindow(b.eventType?.metadata, windowMin, envWindows)) {
+        log("skip_event_type_window", { bookingId: b.id, windowMin });
+        continue;
+      }
+      if (dayjs(b.createdAt).isAfter(dayjs(b.startTime).subtract(windowMin, "minute"))) {
+        log("skip_booked_inside_window", { bookingId: b.id, windowMin });
+        continue;
+      }
       const a = b.attendees[0];
-      if (!a) continue;
+      if (!a) {
+        log("skip_no_attendee", { bookingId: b.id, windowMin });
+        continue;
+      }
       const responses = (b.responses ?? {}) as Record<string, unknown>;
       const phone =
         a.phoneNumber ??
@@ -109,6 +129,7 @@ export async function runWhatsappReminders(
           },
           configForOrg(cfg, await senderFor(b.twOrgId))
         );
+        log(r, { bookingId: b.id, windowMin, hasPhone: Boolean(phone) });
         if (r === "sent") out.sent++;
         else if (r === "skipped") out.skipped++;
         else out.failures.push(`${b.uid}:wa:${windowMin}`);

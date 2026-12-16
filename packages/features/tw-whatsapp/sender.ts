@@ -112,7 +112,13 @@ export async function sendWhatsappReminder(
 ): Promise<"sent" | "skipped" | "failed"> {
   if (!cfg) return "skipped";
   const body = buildReminderSend(b, cfg.payloadSecret);
-  if (!body) return "skipped";
+  if (!body) {
+    console.log(`tw-wa-reminder send_skipped ${JSON.stringify({ reason: "no_usable_phone" })}`);
+    return "skipped";
+  }
   const res = await whatsaffSend(cfg, body, fetchImpl);
+  console.log(
+    `tw-wa-reminder whatsaff_response ${JSON.stringify({ status: res.status, ok: res.ok, messageId: res.messageId ?? null, sender: cfg.senderId })}`
+  );
   return res.ok ? "sent" : "failed";
 }
