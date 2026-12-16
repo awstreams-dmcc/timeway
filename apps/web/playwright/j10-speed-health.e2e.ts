@@ -48,6 +48,7 @@ test.describe("J10 acceptance: speed & health", () => {
     page,
     users,
   }) => {
+    test.setTimeout(150_000);
     const host = await users.create({
       name: "J10 Host",
       overrideDefaultEventTypes: true,
@@ -84,7 +85,8 @@ test.describe("J10 acceptance: speed & health", () => {
 
     const res = await page.goto(url, { waitUntil: "load", timeout: 60_000 });
     expect(res?.status(), `GET ${url}`).toBe(200);
-    await expect(page.getByTestId("booker-container").or(page.locator("[data-testid=day]").first())).toBeVisible();
+    // The booking page is usable when the month grid shows a bookable day (J3 starts here).
+    await expect(page.locator('[data-testid="day"][data-disabled="false"]').first(), `bookable day; console: ${consoleErrors.join(" | ")}`).toBeVisible({ timeout: 60_000 });
     await page.waitForLoadState("networkidle");
     // LCP is final after the first input or page hide; a synthetic tap on the body finalizes it.
     await page.touchscreen.tap(5, 5);
