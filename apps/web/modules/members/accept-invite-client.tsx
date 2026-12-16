@@ -3,12 +3,14 @@
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { Button } from "@calcom/ui/components/button";
 import { acceptInviteAction } from "app/(use-page-wrapper)/(main-nav)/members/actions";
+import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export function AcceptInviteClient({ token }: { token: string }) {
   const { t } = useLocale();
   const router = useRouter();
+  const { update } = useSession();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
@@ -22,6 +24,8 @@ export function AcceptInviteClient({ token }: { token: string }) {
           setBusy(true);
           const r = await acceptInviteAction(token);
           if (r.ok) {
+            // The session JWT still carries the old twOrgId; re-issue it before leaving this page.
+            await update();
             router.push("/event-types");
             router.refresh();
           } else {
