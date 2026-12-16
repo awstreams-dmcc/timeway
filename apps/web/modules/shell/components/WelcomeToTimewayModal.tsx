@@ -11,15 +11,16 @@ import { CheckIcon, UserIcon } from "@coss/ui/icons";
 
 import { useWelcomeToTimewayModal } from "../hooks/useWelcomeToTimewayModal";
 
-const features = [
+export const WELCOME_FEATURES = [
   "unlimited_calendars",
   "unlimited_event_types",
   "integrate_with_favorite_apps",
   "accept_payments_via_stripe",
   "html_react_embed",
-  "timeway_phone_agent",
   "timeway_video",
-];
+] as const;
+
+const features = WELCOME_FEATURES;
 
 export function WelcomeToTimewayModal() {
   const { t } = useLocale();

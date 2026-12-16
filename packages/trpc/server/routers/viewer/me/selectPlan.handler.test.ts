@@ -21,4 +21,15 @@ describe("applyPlanChoice", () => {
     const again = applyPlanChoice(first, "pro", new Date("2027-01-10T00:00:00.000Z"));
     expect(again.planTrialEndsAt).toBe("2026-12-30T00:00:00.000Z");
   });
+  it("Pro -> Free clears the trial dates and keeps other metadata", () => {
+    const pro = applyPlanChoice({ isPremium: true }, "pro", now);
+    const free = applyPlanChoice(pro, "free", now);
+    expect(free).toEqual({ isPremium: true, selectedPlan: "free" });
+    expect("planTrialEndsAt" in free).toBe(false);
+    expect("planTrialStartedAt" in free).toBe(false);
+  });
+  it("Pro -> Team keeps the trial record", () => {
+    const pro = applyPlanChoice({}, "pro", now);
+    expect(applyPlanChoice(pro, "team", now).planTrialEndsAt).toBe("2026-12-30T00:00:00.000Z");
+  });
 });
