@@ -296,14 +296,15 @@ function BookingListItem(booking: BookingItemProps) {
               <div className="cursor-pointer py-4">
                 <div className="text-emphasis text-sm leading-6">{startTime}</div>
                 <div className="text-subtle text-sm">
-                  {formatTime(booking.startTime, userTimeFormat, userTimeZone)} -{" "}
-                  {formatTime(booking.endTime, userTimeFormat, userTimeZone)}
+                  {formatTime(booking.startTime, userTimeFormat, userTimeZone, language)} -{" "}
+                  {formatTime(booking.endTime, userTimeFormat, userTimeZone, language)}
                   <MeetingTimeInTimezones
                     timeFormat={userTimeFormat}
                     userTimezone={userTimeZone}
                     startTime={booking.startTime}
                     endTime={booking.endTime}
                     attendees={booking.attendees}
+                    locale={language}
                   />
                 </div>
                 {!isPending && (
@@ -350,14 +351,15 @@ function BookingListItem(booking: BookingItemProps) {
               <div className="flex w-full items-center justify-between sm:hidden">
                 <div className="text-emphasis text-sm leading-6">{startTime}</div>
                 <div className="text-subtle pr-2 text-sm">
-                  {formatTime(booking.startTime, userTimeFormat, userTimeZone)} -{" "}
-                  {formatTime(booking.endTime, userTimeFormat, userTimeZone)}
+                  {formatTime(booking.startTime, userTimeFormat, userTimeZone, language)} -{" "}
+                  {formatTime(booking.endTime, userTimeFormat, userTimeZone, language)}
                   <MeetingTimeInTimezones
                     timeFormat={userTimeFormat}
                     userTimezone={userTimeZone}
                     startTime={booking.startTime}
                     endTime={booking.endTime}
                     attendees={booking.attendees}
+                    locale={language}
                   />
                 </div>
               </div>
@@ -679,7 +681,7 @@ const RecurringBookingsTooltip = ({
                     .includes(aDate.toString());
                 return (
                   <p key={key} className={classNames(pastOrCancelled && "line-through")}>
-                    {formatTime(aDate, userTimeFormat, userTimeZone)}
+                    {formatTime(aDate, userTimeFormat, userTimeZone, language)}
                     {" - "}
                     {dayjs(aDate).locale(language).format("D MMMM YYYY")}
                   </p>

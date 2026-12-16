@@ -4924,5 +4924,7 @@
   "tw_err_team_not_found": "Team not found",
   "tw_err_team_admins": "Only team admins can manage members",
   "tw_err_team_org_only": "Only members of your organization can be added",
-  "ADD_NEW_STRINGS_ABOVE_THIS_LINE_TO_PREVENT_MERGE_CONFLICTS": "↑↑↑↑↑↑↑↑↑↑↑↑↑ Add your new strings above here ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑"
+  "ADD_NEW_STRINGS_ABOVE_THIS_LINE_TO_PREVENT_MERGE_CONFLICTS": "↑↑↑↑↑↑↑↑↑↑↑↑↑ Add your new strings above here ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑",
+  "connect_calendar": "Connect your calendar",
+  "meeting_rerouted": "This meeting has been rerouted"
 }

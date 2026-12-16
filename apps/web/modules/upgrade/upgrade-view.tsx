@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { MARKETING_PLANS, type MarketingPlan, TAX_NOTICE } from "~/marketing/plans";
+import { useLocale } from "@calcom/lib/hooks/useLocale";
+
+import { ft, toFrontLocale } from "~/marketing/i18n";
+import { type MarketingPlan, marketingPlans, taxNotice } from "~/marketing/plans";
 import { postForUrl } from "~/settings/billing/billing-actions";
 import Shell from "~/shell/Shell";
 
@@ -9,7 +12,7 @@ type Paid = Exclude<MarketingPlan["id"], "free">;
 
 /** Plan picker for /upgrade (t_0cb590a9). Prices come from plans.ts (price-map.md, tax inclusive); Checkout is Passport's. */
 export function UpgradePicker({
-  plans = MARKETING_PLANS,
+  plans,
   post = postForUrl,
   go = (url: string) => window.location.assign(url),
 }: {
@@ -17,10 +20,15 @@ export function UpgradePicker({
   post?: typeof postForUrl;
   go?: (url: string) => void;
 }) {
+  const {
+    i18n: { language },
+  } = useLocale();
+  const l = toFrontLocale(language);
+  const rtl = l === "ar";
   const [interval, setInterval] = useState<"month" | "year">("month");
   const [busy, setBusy] = useState<Paid | null>(null);
   const [error, setError] = useState(false);
-  const paid = plans.filter((p) => p.id !== "free");
+  const paid = (plans ?? marketingPlans(l)).filter((p) => p.id !== "free");
 
   const choose = async (planCode: Paid) => {
     setBusy(planCode);
@@ -34,21 +42,21 @@ export function UpgradePicker({
   };
 
   return (
-    <div className="max-w-(--breakpoint-lg)">
-      <div role="group" aria-label="Billing interval" className="mb-4 flex gap-2">
+    <div className="max-w-(--breakpoint-lg)" dir={rtl ? "rtl" : "ltr"}>
+      <div role="group" aria-label={ft(l, "billingInterval")} className="mb-4 flex gap-2">
         <button
           type="button"
           data-testid="interval-month"
           aria-pressed={interval === "month"}
           onClick={() => setInterval("month")}>
-          Monthly
+          {ft(l, "monthly")}
         </button>
         <button
           type="button"
           data-testid="interval-year"
           aria-pressed={interval === "year"}
           onClick={() => setInterval("year")}>
-          Yearly
+          {ft(l, "yearly")}
         </button>
       </div>
       <ul className="grid gap-4 md:grid-cols-3">
@@ -56,7 +64,9 @@ export function UpgradePicker({
           <li key={p.id} data-testid={`plan-${p.id}`} className="rounded-md border p-4">
             <h2 className="font-semibold">{p.name}</h2>
             <p data-testid={`price-${p.id}`}>
-              {interval === "month" ? p.monthly : p.yearly} / {interval === "month" ? "month" : "year"}
+              <bdi dir="ltr">{interval === "month" ? p.monthly : p.yearly}</bdi>
+              {" / "}
+              {ft(l, interval === "month" ? "perMonth" : "perYear")}
             </p>
             <p className="text-sm">{p.unit}</p>
             <button
@@ -69,11 +79,10 @@ export function UpgradePicker({
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-sm">{TAX_NOTICE}</p>
+      <p className="mt-3 text-sm">{taxNotice(l)}</p>
       {error && (
         <p role="alert" data-testid="upgrade-error">
-          We could not start checkout. Only organization owners and admins can change the plan; otherwise try
-          again shortly.
+          {ft(l, "checkoutError")}
         </p>
       )}
     </div>

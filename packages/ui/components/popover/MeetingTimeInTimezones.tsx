@@ -24,6 +24,7 @@ interface MeetingTimeInTimezonesProps {
   timeFormat?: number | null;
   startTime: string;
   endTime: string;
+  locale?: string | null;
 }
 
 const MeetingTimeInTimezones = ({
@@ -32,6 +33,7 @@ const MeetingTimeInTimezones = ({
   timeFormat,
   startTime,
   endTime,
+  locale,
 }: MeetingTimeInTimezonesProps) => {
   if (!userTimezone || !attendees.length) return null;
 
@@ -49,8 +51,8 @@ const MeetingTimeInTimezones = ({
       const isPreviousDay = isPreviousDayInTimezone(startTime, userTimezone, timezone);
       const isNextDay = isNextDayInTimezone(startTime, userTimezone, timezone);
       return {
-        startTime: formatTime(startTime, timeFormat, timezone),
-        endTime: formatTime(endTime, timeFormat, timezone),
+        startTime: formatTime(startTime, timeFormat, timezone, locale),
+        endTime: formatTime(endTime, timeFormat, timezone, locale),
         timezone,
         isPreviousDay,
         isNextDay,
