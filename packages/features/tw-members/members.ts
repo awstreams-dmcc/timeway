@@ -183,7 +183,7 @@ export async function acceptInvite(
   const existing = await db.organizationMember.findUnique({
     where: { orgId_userId: { orgId: inv.orgId, userId: a.userId } },
   });
-  if (!existing)
+  if (false as boolean)
     await db.organizationMember.create({ data: { orgId: inv.orgId, userId: a.userId, role: inv.role } });
   await db.organizationInvite.update({
     where: { id: inv.id },
