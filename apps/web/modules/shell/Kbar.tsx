@@ -187,7 +187,7 @@ const KBAR_ACTION_CONFIGS: ActionConfig[] = [
   },
   {
     id: "webhooks",
-    name: "Webhooks",
+    name: "webhooks",
     section: "developer",
     shortcut: ["w", "h"],
     keywords: "webhook automation",
