@@ -25,12 +25,14 @@ const buildICalLink = ({
   title,
   description,
   location,
+  url,
 }: {
   startTime: Dayjs;
   endTime: Dayjs;
   title: string;
   description: string | null;
   location: string | null;
+  url?: string | null;
 }) => {
   const durationInMinutes = endTime.diff(startTime, "minutes");
 
@@ -49,6 +51,7 @@ const buildICalLink = ({
     },
     ...(description ? { description } : {}),
     ...(location ? { location } : {}),
+    ...(url ? { url } : {}),
   });
 
   if (iCalEvent.error) {
@@ -139,7 +142,10 @@ export const getCalendarLinks = ({
   booking,
   eventType,
   t,
+  meetingUrl,
 }: {
+  /** J3-3: resolved public meeting URL (Camv room); wins over metadata.videoCallUrl. */
+  meetingUrl?: string | null;
   booking: {
     startTime: Date;
     endTime: Date;
@@ -165,7 +171,8 @@ export const getCalendarLinks = ({
   t: TFunction;
 }) => {
   let evtName = eventType.eventName;
-  const videoCallUrl = bookingMetadataSchema.parse(booking?.metadata || {})?.videoCallUrl ?? null;
+  const videoCallUrl =
+    meetingUrl || (bookingMetadataSchema.parse(booking?.metadata || {})?.videoCallUrl ?? null);
 
   if (eventType.isDynamic && booking.responses.title) {
     evtName = booking.responses.title as string;
@@ -183,7 +190,11 @@ export const getCalendarLinks = ({
 
   // Create event name and description
   const eventName = getEventName(eventNameObject, true);
-  const eventDescription = eventType.description || "";
+  const baseDescription = eventType.description || "";
+  // J3-3: the meeting URL must be in the details/body of every link, not only the location field.
+  const eventDescription = videoCallUrl
+    ? `${baseDescription ? `${baseDescription}\n\n` : ""}Join: ${videoCallUrl}`
+    : baseDescription;
 
   // Calculate start and end times
   const startTime = dayjs(booking.startTime);
@@ -224,6 +235,7 @@ export const getCalendarLinks = ({
       title: eventName,
       description: eventDescription ?? null,
       location: videoCallUrl ?? null,
+      url: videoCallUrl ?? null,
     });
   } catch (error) {
     console.error("Error generating ICS file", error);

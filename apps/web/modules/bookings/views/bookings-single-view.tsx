@@ -201,6 +201,7 @@ function SuccessInner(props: PageProps) {
     booking: bookingWithParsedMetadata,
     eventType: eventType,
     t,
+    meetingUrl: locationVideoCallUrl,
   });
 
   // TODO: We could transform the JSX to just iterate over calendarLinks and render a link for each type

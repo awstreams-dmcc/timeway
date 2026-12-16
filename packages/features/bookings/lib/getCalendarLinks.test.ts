@@ -134,6 +134,25 @@ describe("getCalendarLinks", () => {
     expect(microsoftOutlookLink?.link).toContain(`location=${encodeURIComponent(videoCallUrl)}`);
   });
 
+  it("J3-3: meetingUrl lands in Google details, location and the ICS LOCATION + URL", async () => {
+    const meetingUrl = "https://camv.co/rooms/tw-abc?hq=true";
+    const result = getCalendarLinks({
+      booking: baseMockBooking,
+      eventType: { ...baseMockEventType, description: "" },
+      t: mockT,
+      meetingUrl,
+    });
+    const google = result.find((l) => l.id === CalendarLinkType.GOOGLE_CALENDAR)?.link ?? "";
+    const params = new URL(google).searchParams;
+    expect(params.get("details")).toContain(meetingUrl);
+    expect(params.get("location")).toBe(meetingUrl);
+    const outlook = result.find((l) => l.id === CalendarLinkType.MICROSOFT_OUTLOOK)?.link ?? "";
+    expect(decodeURIComponent(outlook)).toContain(meetingUrl);
+    expect(createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ location: meetingUrl, url: meetingUrl, description: `Join: ${meetingUrl}` })
+    );
+  });
+
   it("should handle custom title from dynamic event", async () => {
     const customTitle = "Custom Dynamic Title";
     const booking = {
