@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const findToken = vi.fn();
-const findUser = vi.fn();
-const updateUser = vi.fn();
-const deleteToken = vi.fn();
-const joinInvitedOrg = vi.fn();
-const signIn = vi.fn();
+const { findToken, findUser, updateUser, deleteToken, joinInvitedOrg, signIn } = vi.hoisted(() => ({
+  findToken: vi.fn(),
+  findUser: vi.fn(),
+  updateUser: vi.fn(),
+  deleteToken: vi.fn(),
+  joinInvitedOrg: vi.fn(),
+  signIn: vi.fn(),
+}));
 
 vi.mock("@calcom/prisma", () => ({
   prisma: {
