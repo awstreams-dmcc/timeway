@@ -53,10 +53,10 @@ test.describe("J9 invite accept → membership", () => {
     // 1. A invites B from the UI.
     await owner.apiLogin();
     await page.goto("/members");
-    await page.getByTestId("invite-member").click();
+    await page.getByTestId("dashboard-shell").getByTestId("invite-member").click();
     await page.locator('input[name="invite-email"]').fill(invitee.email);
     await page.getByRole("button", { name: "Send invite" }).click();
-    await expect(page.getByTestId("invites-table")).toContainText(invitee.email);
+    await expect(page.getByTestId("dashboard-shell").getByTestId("invites-table")).toContainText(invitee.email);
 
     const received = await getEmailsReceivedByUser({ emails, userEmail: invitee.email });
     expect(received?.total).toBe(1);
@@ -98,14 +98,14 @@ test.describe("J9 invite accept → membership", () => {
     const [b2Context, b2Page] = await invitee.apiLoginOnNewBrowser(browser);
     try {
       await b2Page.goto("/members");
-      await expect(b2Page.getByTestId("members-table")).toContainText(invitee.email);
+      await expect(b2Page.getByTestId("dashboard-shell").getByTestId("members-table")).toContainText(invitee.email);
     } finally {
       await b2Context.close();
     }
 
     // 4. A sees B as a member and no pending invite left.
     await page.goto("/members");
-    await expect(page.getByTestId("members-table")).toContainText(invitee.email);
-    await expect(page.getByTestId("invites-table")).toHaveCount(0);
+    await expect(page.getByTestId("dashboard-shell").getByTestId("members-table")).toContainText(invitee.email);
+    await expect(page.getByTestId("dashboard-shell").getByTestId("invites-table")).toHaveCount(0);
   });
 });
