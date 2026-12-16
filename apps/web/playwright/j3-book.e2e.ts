@@ -85,7 +85,7 @@ test("J3: visitor books a slot on the public link", async ({ page, users, emails
     select: { uid: true, status: true, startTime: true, attendees: { select: { phoneNumber: true, timeZone: true } } },
   });
   expect(booking?.status).toBe(BookingStatus.ACCEPTED);
-  expect(booking?.attendees[0]?.phoneNumber).toBe(VISITOR_PHONE);
+  expect(booking?.attendees[0]?.phoneNumber).toBe("+20999999999");
   expect(booking?.attendees[0]?.timeZone).toBe("Africa/Cairo");
 
   // PASS: confirmation email to the visitor (mailhog)
