@@ -27,4 +27,4 @@ jobs:
         with:
           name: context.json
           path: ./
-          retention-days: 7
+          retention-days: 3

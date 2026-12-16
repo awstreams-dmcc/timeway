@@ -77,7 +77,7 @@ jobs:
         with:
           name: bundle
           path: apps/web/.next/analyze/__bundle_analysis.json
-          retention-days: 7
+          retention-days: 3
 
       - name: Delete cached build
         continue-on-error: true
