@@ -125,14 +125,14 @@ test.describe("J6 acceptance: WhatsApp reminder + buttons", () => {
 
     // "Book a slot 2 h ahead": start inside the 120-min window, booked earlier than the window opened
     // (a booking made inside the window never gets that window's reminder, by design).
-    const start = new Date(Date.now() + (WINDOW_MIN - 1) * 60_000);
+    // Distinct start per guest: the DB derives a unique idempotency key from host+start+end.
     const bookings = [];
-    for (const g of guests) {
+    for (const [n, g] of guests.entries()) {
+      const start = new Date(Date.now() + (WINDOW_MIN - 1 - n * 31) * 60_000);
       bookings.push(
         await prisma.booking.create({
           data: {
             uid: `j6-${g.lang}-${Date.now()}`,
-            idempotencyKey: `j6-${g.lang}-${Date.now()}`, // same host+slot would otherwise collide on the derived key
             title: "30-min intro",
             startTime: start,
             endTime: new Date(start.getTime() + 30 * 60_000),
