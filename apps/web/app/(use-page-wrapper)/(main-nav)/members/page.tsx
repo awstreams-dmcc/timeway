@@ -3,7 +3,7 @@ import { canManageMembers, type OrgRole } from "@calcom/features/tw-members/memb
 import { prisma } from "@calcom/prisma";
 import { withTwOrg } from "@calcom/prisma/tw-org-context";
 import { buildLegacyRequest } from "@lib/buildLegacyCtx";
-import { _generateMetadata } from "app/_utils";
+import { _generateMetadata, getTranslate } from "app/_utils";
 import { ShellMainAppDir } from "app/(use-page-wrapper)/(main-nav)/ShellMainAppDir";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -13,8 +13,8 @@ export const dynamic = "force-dynamic";
 
 export const generateMetadata = async () =>
   await _generateMetadata(
-    () => "Members",
-    () => "Invite people and manage their roles",
+    (t) => t("tw_members_title"),
+    (t) => t("tw_members_subtitle"),
     undefined,
     undefined,
     "/members"
@@ -43,8 +43,9 @@ const Page = async () => {
   const me = members.find((m) => m.userId === userId);
   const myRole = (me?.role ?? null) as OrgRole | null;
 
+  const t = await getTranslate();
   return (
-    <ShellMainAppDir heading="Members" subtitle="Invite people and manage their roles">
+    <ShellMainAppDir heading={t("tw_members_title")} subtitle={t("tw_members_subtitle")}>
       <MembersClient
         canManage={canManageMembers(myRole)}
         myRole={myRole}

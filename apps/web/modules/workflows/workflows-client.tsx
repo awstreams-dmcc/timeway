@@ -1,6 +1,7 @@
 "use client";
 
 import type { WaEventSettings } from "@calcom/features/tw-whatsapp/settings";
+import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { Button } from "@calcom/ui/components/button";
 import { showToast } from "@calcom/ui/components/toast";
 import {
@@ -19,9 +20,12 @@ type Sender = {
   numbers: { id: string; display: string }[];
 };
 
-const toHours = (m: number) => (m % 60 === 0 ? `${m / 60} h` : `${m} min`);
+type T = ReturnType<typeof useLocale>["t"];
+const toHours = (t: T, m: number) =>
+  m % 60 === 0 ? t("tw_hours_short", { n: m / 60 }) : t("tw_minutes_short", { n: m });
 
 function SenderCard({ sender, isAdmin }: { sender: Sender; isAdmin: boolean }) {
+  const { t } = useLocale();
   const router = useRouter();
   const [, start] = useTransition();
   const [mode, setMode] = useState<"shared" | "own">(sender.mode);
@@ -33,15 +37,15 @@ function SenderCard({ sender, isAdmin }: { sender: Sender; isAdmin: boolean }) {
     const r = await saveOrgSenderAction(mode === "own" ? { mode, phoneNumberId: numberId } : { mode });
     setBusy(false);
     if (r.ok) {
-      showToast("Sender saved", "success");
+      showToast(t("tw_sender_saved"), "success");
       start(() => router.refresh());
     } else showToast(r.error, "error");
   };
 
   return (
     <section className="border-subtle rounded-xl border p-4 sm:p-6" data-testid="wa-sender">
-      <h2 className="text-emphasis text-base font-semibold">Sender number</h2>
-      <p className="text-subtle mb-4 text-sm">Which WhatsApp number your reminders come from.</p>
+      <h2 className="text-emphasis text-base font-semibold">{t("tw_sender_number")}</h2>
+      <p className="text-subtle mb-4 text-sm">{t("tw_sender_number_desc")}</p>
       <div className="stack-y-3">
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -52,7 +56,7 @@ function SenderCard({ sender, isAdmin }: { sender: Sender; isAdmin: boolean }) {
             disabled={!isAdmin}
             onChange={() => setMode("shared")}
           />
-          Shared Timeway number
+          {t("tw_sender_shared")}
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -63,7 +67,7 @@ function SenderCard({ sender, isAdmin }: { sender: Sender; isAdmin: boolean }) {
             disabled={!isAdmin || sender.numbers.length === 0}
             onChange={() => setMode("own")}
           />
-          My own verified Whatsaff number
+          {t("tw_sender_own")}
         </label>
         {mode === "own" && (
           <select
@@ -79,18 +83,23 @@ function SenderCard({ sender, isAdmin }: { sender: Sender; isAdmin: boolean }) {
             ))}
           </select>
         )}
-        {sender.numbers.length === 0 && (
-          <p className="text-subtle text-sm">No Whatsaff number is active on your account yet.</p>
-        )}
+        {sender.numbers.length === 0 && <p className="text-subtle text-sm">{t("tw_sender_none_active")}</p>}
         {sender.mode === "own" && sender.displayNumber && (
           <p className="text-subtle text-sm" dir="ltr">
-            Current: {sender.displayNumber} {sender.verified ? "(verified)" : "(not verified, using the shared number)"}
+            {t(sender.verified ? "tw_sender_current_verified" : "tw_sender_current_unverified", {
+              number: sender.displayNumber,
+              interpolation: { escapeValue: false },
+            })}
           </p>
         )}
-        {!isAdmin && <p className="text-subtle text-sm">Only an owner or admin can change the sender.</p>}
+        {!isAdmin && <p className="text-subtle text-sm">{t("tw_sender_admin_only")}</p>}
         {isAdmin && (
-          <Button data-testid="wa-sender-save" loading={busy} onClick={save} disabled={mode === "own" && !numberId}>
-            Save sender
+          <Button
+            data-testid="wa-sender-save"
+            loading={busy}
+            onClick={save}
+            disabled={mode === "own" && !numberId}>
+            {t("tw_save_sender")}
           </Button>
         )}
       </div>
@@ -99,6 +108,7 @@ function SenderCard({ sender, isAdmin }: { sender: Sender; isAdmin: boolean }) {
 }
 
 function EventCard({ row }: { row: EventRow }) {
+  const { t, i18n } = useLocale();
   const router = useRouter();
   const [, start] = useTransition();
   const [s, setS] = useState<WaEventSettings>(row.settings);
@@ -115,7 +125,7 @@ function EventCard({ row }: { row: EventRow }) {
     const r = await saveEventWhatsappSettingsAction(row.id, { ...s, reminderWindows: windows });
     setBusy(false);
     if (r.ok) {
-      showToast("Saved", "success");
+      showToast(t("tw_saved"), "success");
       start(() => router.refresh());
     } else showToast(r.error, "error");
   };
@@ -134,7 +144,7 @@ function EventCard({ row }: { row: EventRow }) {
             checked={s.enabled}
             onChange={(e) => setS({ ...s, enabled: e.target.checked })}
           />
-          WhatsApp reminders on
+          {t("tw_wa_enabled")}
         </label>
         <label className="flex items-center gap-2">
           <input
@@ -143,7 +153,7 @@ function EventCard({ row }: { row: EventRow }) {
             checked={s.confirmation}
             onChange={(e) => setS({ ...s, confirmation: e.target.checked })}
           />
-          Ask the guest to confirm
+          {t("tw_wa_confirm")}
         </label>
         <label className="flex items-center gap-2">
           <input
@@ -152,10 +162,10 @@ function EventCard({ row }: { row: EventRow }) {
             checked={s.phoneRequired}
             onChange={(e) => setS({ ...s, phoneRequired: e.target.checked })}
           />
-          Phone number required when booking
+          {t("tw_wa_phone_required")}
         </label>
         <label className="block">
-          <span className="text-default">Reminder windows, minutes before the start (comma separated)</span>
+          <span className="text-default">{t("tw_wa_windows_label")}</span>
           <input
             className="border-default mt-1 block w-full max-w-sm rounded-md border px-2 py-1"
             data-testid="wa-windows"
@@ -165,11 +175,17 @@ function EventCard({ row }: { row: EventRow }) {
             placeholder="1440, 60"
           />
           <span className="text-subtle">
-            {s.reminderWindows.length > 0 ? `Now: ${s.reminderWindows.map(toHours).join(", ")} before` : "None"}
+            {s.reminderWindows.length > 0
+              ? t("tw_wa_windows_now", {
+                  list: new Intl.ListFormat(i18n.language, { type: "unit", style: "narrow" }).format(
+                    s.reminderWindows.map((w) => toHours(t, w))
+                  ),
+                })
+              : t("tw_none")}
           </span>
         </label>
         <Button data-testid="wa-save" loading={busy} onClick={save}>
-          Save
+          {t("save")}
         </Button>
       </div>
     </section>
@@ -177,11 +193,12 @@ function EventCard({ row }: { row: EventRow }) {
 }
 
 export function WorkflowsClient(props: { isAdmin: boolean; sender: Sender; eventTypes: EventRow[] }) {
+  const { t } = useLocale();
   return (
     <div className="stack-y-6" data-testid="wa-reminders">
       <SenderCard sender={props.sender} isAdmin={props.isAdmin} />
       {props.eventTypes.length === 0 ? (
-        <p className="text-subtle text-sm">No event types yet.</p>
+        <p className="text-subtle text-sm">{t("tw_no_event_types")}</p>
       ) : (
         props.eventTypes.map((e) => <EventCard key={`${e.id}-${JSON.stringify(e.settings)}`} row={e} />)
       )}

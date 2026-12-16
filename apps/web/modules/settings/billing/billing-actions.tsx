@@ -22,7 +22,11 @@ export async function postForUrl(
 }
 
 /** Opens the Passport-brokered Stripe customer portal: manage the plan, downgrade, update the card. */
-export function ManagePlanButton() {
+export function ManagePlanButton({
+  labels,
+}: {
+  labels: { manage: string; error: string };
+}) {
   const [state, setState] = useState<"idle" | "busy" | "error">("idle");
   return (
     <div>
@@ -37,11 +41,11 @@ export function ManagePlanButton() {
           if (url) window.location.assign(url);
           else setState("error");
         }}>
-        Manage or downgrade plan
+        {labels.manage}
       </button>
       {state === "error" && (
         <p role="alert" data-testid="billing-action-error">
-          Billing is unavailable right now. Try again in a few minutes.
+          {labels.error}
         </p>
       )}
     </div>

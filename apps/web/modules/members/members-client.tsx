@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { Button } from "@calcom/ui/components/button";
 import { showToast } from "@calcom/ui/components/toast";
 import {
@@ -24,10 +25,12 @@ export function MembersClient(props: {
   members: Member[];
   invites: Invite[];
 }) {
+  const { t } = useLocale();
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [inviting, setInviting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const roleLabel = (r: Role) => t(`tw_role_${r}`);
   const isOwner = props.myRole === "owner";
   const grantable: Role[] = isOwner ? ["owner", "admin", "member"] : ["admin", "member"];
 
@@ -46,7 +49,7 @@ export function MembersClient(props: {
       {props.canManage && (
         <div className="flex justify-end">
           <Button data-testid="invite-member" onClick={() => setInviting(true)}>
-            Invite member
+            {t("tw_invite_member")}
           </Button>
         </div>
       )}
@@ -58,13 +61,13 @@ export function MembersClient(props: {
         />
       )}
 
-      <table className="w-full text-left text-sm" data-testid="members-table">
+      <table className="w-full text-start text-sm" data-testid="members-table">
         <thead>
           <tr className="text-subtle border-subtle border-b">
-            <th className="py-2">Name</th>
-            <th>Email</th>
-            <th>Role</th>
-            {props.canManage && <th className="text-right">Actions</th>}
+            <th className="py-2">{t("name")}</th>
+            <th>{t("email")}</th>
+            <th>{t("role")}</th>
+            {props.canManage && <th className="text-end">{t("tw_actions")}</th>}
           </tr>
         </thead>
         <tbody>
@@ -78,37 +81,44 @@ export function MembersClient(props: {
                 <td>
                   {props.canManage && !locked ? (
                     <select
-                      aria-label={`Role for ${m.email}`}
+                      aria-label={t("tw_role_for", { email: m.email, interpolation: { escapeValue: false } })}
                       className="border-default rounded-md border px-2 py-1"
                       value={m.role}
                       disabled={busyId === m.id}
                       onChange={(e) =>
-                        act(m.id, () => changeMemberRoleAction(m.id, e.target.value), "Role updated")
+                        act(m.id, () => changeMemberRoleAction(m.id, e.target.value), t("tw_role_updated"))
                       }>
                       {(["owner", "admin", "member"] as Role[])
                         .filter((r) => grantable.includes(r) || r === m.role)
                         .map((r) => (
                           <option key={r} value={r} disabled={!grantable.includes(r)}>
-                            {r}
+                            {roleLabel(r)}
                           </option>
                         ))}
                     </select>
                   ) : (
-                    m.role
+                    roleLabel(m.role)
                   )}
                 </td>
                 {props.canManage && (
-                  <td className="text-right">
+                  <td className="text-end">
                     {!locked && (
                       <Button
                         color="destructive"
                         size="sm"
                         disabled={busyId === m.id}
                         onClick={() => {
-                          if (window.confirm(`Remove ${m.email} from the organization?`))
-                            act(m.id, () => removeMemberAction(m.id), "Member removed");
+                          if (
+                            window.confirm(
+                              t("tw_remove_member_confirm", {
+                                email: m.email,
+                                interpolation: { escapeValue: false },
+                              })
+                            )
+                          )
+                            act(m.id, () => removeMemberAction(m.id), t("tw_member_removed"));
                         }}>
-                        Remove
+                        {t("tw_remove")}
                       </Button>
                     )}
                   </td>
@@ -121,31 +131,33 @@ export function MembersClient(props: {
 
       {props.invites.length > 0 && (
         <section>
-          <h2 className="text-emphasis mb-2 text-base font-semibold">Pending invitations</h2>
-          <table className="w-full text-left text-sm" data-testid="invites-table">
+          <h2 className="text-emphasis mb-2 text-base font-semibold">{t("tw_pending_invitations")}</h2>
+          <table className="w-full text-start text-sm" data-testid="invites-table">
             <tbody>
               {props.invites.map((i) => (
                 <tr key={i.id} className="border-subtle border-b">
                   <td className="py-2">{i.email}</td>
-                  <td>{i.role}</td>
+                  <td>{roleLabel(i.role)}</td>
                   <td className="text-subtle">
-                    {new Date(i.expiresAt) < new Date() ? "expired" : `expires ${i.expiresAt.slice(0, 10)}`}
+                    {new Date(i.expiresAt) < new Date()
+                      ? t("tw_invite_expired")
+                      : t("tw_invite_expires", { date: i.expiresAt.slice(0, 10) })}
                   </td>
                   {props.canManage && (
-                    <td className="space-x-2 text-right">
+                    <td className="space-x-2 text-end">
                       <Button
                         color="secondary"
                         size="sm"
                         disabled={busyId === i.id || (!isOwner && i.role === "owner")}
-                        onClick={() => act(i.id, () => resendInviteAction(i.id), "Invitation resent")}>
-                        Resend
+                        onClick={() => act(i.id, () => resendInviteAction(i.id), t("tw_invitation_resent"))}>
+                        {t("tw_resend")}
                       </Button>
                       <Button
                         color="minimal"
                         size="sm"
                         disabled={busyId === i.id || (!isOwner && i.role === "owner")}
-                        onClick={() => act(i.id, () => revokeInviteAction(i.id), "Invitation revoked")}>
-                        Revoke
+                        onClick={() => act(i.id, () => revokeInviteAction(i.id), t("tw_invitation_revoked"))}>
+                        {t("tw_revoke")}
                       </Button>
                     </td>
                   )}

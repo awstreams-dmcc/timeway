@@ -1,18 +1,20 @@
 "use client";
 
+import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { Button } from "@calcom/ui/components/button";
 import { acceptInviteAction } from "app/(use-page-wrapper)/(main-nav)/members/actions";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export function AcceptInviteClient({ token }: { token: string }) {
+  const { t } = useLocale();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
     <div className="mx-auto max-w-md p-8 text-center">
-      <h1 className="text-emphasis mb-2 text-xl font-semibold">Join the organization</h1>
-      <p className="text-subtle mb-6 text-sm">Accept the invitation to become a member.</p>
+      <h1 className="text-emphasis mb-2 text-xl font-semibold">{t("tw_join_org_title")}</h1>
+      <p className="text-subtle mb-6 text-sm">{t("tw_join_org_subtitle")}</p>
       {error && <p className="text-error mb-4 text-sm">{error}</p>}
       <Button
         loading={busy}
@@ -27,7 +29,7 @@ export function AcceptInviteClient({ token }: { token: string }) {
             setBusy(false);
           }
         }}>
-        Accept invitation
+        {t("tw_accept_invitation")}
       </Button>
     </div>
   );

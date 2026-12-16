@@ -15,6 +15,7 @@ import {
 } from "@calcom/features/tw-members/members";
 import { WEBAPP_URL } from "@calcom/lib/constants";
 import { prisma } from "@calcom/prisma";
+import { translateTwErrorServer } from "@lib/tw-error-i18n.server";
 import { switchUserToOrg } from "@lib/tw-invite";
 import { withTwOrg, withTwPlatform } from "@calcom/prisma/tw-org-context";
 import { buildLegacyRequest } from "@lib/buildLegacyCtx";
@@ -48,9 +49,9 @@ async function run(fn: () => Promise<void>): Promise<MemberActionResult> {
     revalidatePath("/members");
     return { ok: true };
   } catch (e) {
-    if (e instanceof MembersError) return { ok: false, error: e.message };
+    if (e instanceof MembersError) return { ok: false, error: await translateTwErrorServer(e.message) };
     console.error("members action failed", e);
-    return { ok: false, error: "Something went wrong" };
+    return { ok: false, error: await translateTwErrorServer("Something went wrong") };
   }
 }
 

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { trpc } from "@calcom/trpc/react";
 import { Button } from "@calcom/ui/components/button";
+import { translateTwError } from "@lib/tw-error-i18n";
 import { showToast } from "@calcom/ui/components/toast";
 
 type Team = {
@@ -25,7 +26,7 @@ function AddMembers({ team, onDone }: { team: Team; onDone: () => void }) {
       setPicked([]);
       onDone();
     },
-    onError: (e) => showToast(e.message, "error"),
+    onError: (e) => showToast(translateTwError(t, e.message), "error"),
   });
   if (addable.isPending) return <p className="text-subtle text-sm">{t("loading")}</p>;
   if (!addable.data?.length) return <p className="text-subtle text-sm">{t("no_members_found")}</p>;
@@ -68,7 +69,7 @@ function TeamCard({ team, onChanged }: { team: Team; onChanged: () => void }) {
         <div>
           <h3 className="text-emphasis font-semibold">{team.name}</h3>
           <p className="text-subtle text-sm">
-            {team.members.length} {t("members").toLowerCase()}
+            {team.members.length} {t("members")}
           </p>
         </div>
         <div className="flex gap-2">
@@ -85,7 +86,10 @@ function TeamCard({ team, onChanged }: { team: Team; onChanged: () => void }) {
       <ul className="text-default mt-3 text-sm">
         {team.members.map((m) => (
           <li key={m.userId}>
-            {m.name || m.email} <span className="text-subtle">({m.role.toLowerCase()})</span>
+            {m.name || m.email}{" "}
+            <span className="text-subtle">
+              ({t(`tw_role_${m.role.toLowerCase()}`, { defaultValue: m.role.toLowerCase() })})
+            </span>
           </li>
         ))}
       </ul>
@@ -106,7 +110,7 @@ export function TeamsList() {
   const utils = trpc.useUtils();
   const teams = trpc.viewer.teams.list.useQuery();
   if (teams.isPending) return <p className="text-subtle text-sm">{t("loading")}</p>;
-  if (teams.error) return <p className="text-error text-sm">{teams.error.message}</p>;
+  if (teams.error) return <p className="text-error text-sm">{translateTwError(t, teams.error.message)}</p>;
   if (!teams.data.length) {
     return (
       <div className="border-subtle rounded-md border p-6 text-center" data-testid="teams-empty">
@@ -142,7 +146,7 @@ export function NewTeamForm() {
       await utils.viewer.teams.list.invalidate();
       window.location.assign("/teams");
     },
-    onError: (e) => showToast(e.message, "error"),
+    onError: (e) => showToast(translateTwError(t, e.message), "error"),
   });
   return (
     <form
@@ -162,7 +166,11 @@ export function NewTeamForm() {
         />
       </label>
       <div className="flex gap-2">
-        <Button type="submit" loading={create.isPending} disabled={!name.trim()} data-testid="create-team-submit">
+        <Button
+          type="submit"
+          loading={create.isPending}
+          disabled={!name.trim()}
+          data-testid="create-team-submit">
           {t("create_team")}
         </Button>
         <Button color="secondary" href="/teams">
