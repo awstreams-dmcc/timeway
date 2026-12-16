@@ -1307,6 +1307,8 @@ describe("Azure AD JWT callback", () => {
 describe("JWT callback trigger=update (CVE-2026-23478)", () => {
   let jwtCallback: any;
   const mockPrismaUserFindUnique = vi.fn();
+  const emailReads = () =>
+    mockPrismaUserFindUnique.mock.calls.filter(([a]) => (a as any).select?.email === true);
   const attackerToken = { sub: "7", email: "attacker@example.com", upId: "usr-7", name: "A" } as any;
 
   beforeEach(async () => {
@@ -1346,7 +1348,7 @@ describe("JWT callback trigger=update (CVE-2026-23478)", () => {
     const result = await jwtCallback({ token: attackerToken, trigger: "update", session: { name: "B" } });
     expect(result.email).toBe("attacker@example.com");
     expect(result.name).toBe("B");
-    expect(mockPrismaUserFindUnique).not.toHaveBeenCalled();
+    expect(emailReads()).toHaveLength(0);
   });
 
   it("keeps the token email when token.sub is not a valid user id", async () => {
@@ -1356,7 +1358,7 @@ describe("JWT callback trigger=update (CVE-2026-23478)", () => {
       session: { email: "victim@example.com" },
     });
     expect(result.email).toBe("attacker@example.com");
-    expect(mockPrismaUserFindUnique).not.toHaveBeenCalled();
+    expect(emailReads()).toHaveLength(0);
   });
 
   it("ignores a non-string email", async () => {
@@ -1366,6 +1368,29 @@ describe("JWT callback trigger=update (CVE-2026-23478)", () => {
       session: { email: { $ne: null } },
     });
     expect(result.email).toBe("attacker@example.com");
-    expect(mockPrismaUserFindUnique).not.toHaveBeenCalled();
+    expect(emailReads()).toHaveLength(0);
+  });
+
+  it("re-reads twOrgId from the token's own user row on update (J9), never from the update data", async () => {
+    const NEW_ORG = "11111111-1111-4111-8111-111111111111";
+    const OLD_ORG = "22222222-2222-4222-8222-222222222222";
+    const EVIL_ORG = "33333333-3333-4333-8333-333333333333";
+    mockPrismaUserFindUnique.mockImplementation(async (a: any) =>
+      a.select?.twOrgId ? { twOrgId: NEW_ORG } : { email: "attacker@example.com" }
+    );
+    const result = await jwtCallback({
+      token: { ...attackerToken, twOrgId: OLD_ORG },
+      trigger: "update",
+      session: { twOrgId: EVIL_ORG },
+    });
+    expect(result.twOrgId).toBe(NEW_ORG);
+    expect(mockPrismaUserFindUnique).toHaveBeenCalledWith({ where: { id: 7 }, select: { twOrgId: true } });
+  });
+
+  it("keeps the token twOrgId on update when the user row has none", async () => {
+    const OLD_ORG = "22222222-2222-4222-8222-222222222222";
+    mockPrismaUserFindUnique.mockResolvedValue(null);
+    const result = await jwtCallback({ token: { ...attackerToken, twOrgId: OLD_ORG }, trigger: "update" });
+    expect(result.twOrgId).toBe(OLD_ORG);
   });
 });

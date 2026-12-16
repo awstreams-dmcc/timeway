@@ -541,9 +541,13 @@ export function withTwOrgCallbacks(options: AuthOptions): AuthOptions {
       ...(jwt && {
         jwt: async (params) => {
           // The org is taken from the user row at sign-in, else from the signed token; never from update() data.
+          // An update() re-reads it from the token's own user row, so an invite accept (membership write) lands
+          // in the new org without a re-login (J9). The request body is still never consulted.
           const twOrgId = params.user
             ? await resolveSignInTwOrgId(params.user, params.account)
-            : twOrgIdOf(params.token);
+            : params.trigger === "update"
+              ? ((await twOrgIdForUserId(params.token?.sub)) ?? twOrgIdOf(params.token))
+              : twOrgIdOf(params.token);
           const next = await runWithSessionTwOrg(twOrgId, () => jwt(params));
           return next && typeof next === "object" ? { ...next, twOrgId } : next;
         },
