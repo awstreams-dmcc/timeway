@@ -62,10 +62,13 @@ test("J3: visitor books a slot on the public link", async ({ page, users, emails
   // 3. name, phone, email, confirm
   await page.fill('[name="name"]', VISITOR_NAME);
   await page.fill('[name="email"]', visitorEmail);
-  // the phone widget defaults to US and treats a filled value as national: type it so the leading + switches country
+  // react-phone-input-2 defaults to US and appends typed text after "+1": pick Egypt, then type the national part
+  await page.locator(".flag-dropdown .selected-flag, .flag-dropdown button").first().click();
+  await page.locator('li[data-country-code="eg"]').first().click();
   const phone = page.locator('input[type="tel"]').first();
   await phone.click();
-  await phone.pressSequentially(VISITOR_PHONE, { delay: 30 });
+  await phone.pressSequentially("1000000345", { delay: 30 });
+  await expect(phone).toHaveValue(/^\+20/);
   await expect(page.getByText("Invalid phone number")).toHaveCount(0);
   const booked = page.waitForResponse((r) => r.url().includes("/api/book/event"));
   await page.locator('[data-testid="confirm-book-button"]').click();
