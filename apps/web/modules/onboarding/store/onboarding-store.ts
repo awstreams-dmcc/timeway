@@ -63,6 +63,8 @@ export interface PersonalDetails {
   timezone: string;
   bio: string;
   avatar: string | null;
+  /** Email of the signed-in user who saved this draft; a draft for another email is ignored. */
+  ownerEmail?: string;
 }
 
 export interface OnboardingState {

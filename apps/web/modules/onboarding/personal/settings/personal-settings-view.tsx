@@ -18,7 +18,8 @@ import { OnboardingCard } from "../../components/OnboardingCard";
 import { OnboardingLayout } from "../../components/OnboardingLayout";
 import { OnboardingBrowserView } from "../../components/onboarding-browser-view";
 import { OnboardingContinuationPrompt } from "../../components/onboarding-continuation-prompt";
-import { useOnboardingStore } from "../../store/onboarding-store";
+import { useOnboardingStore, type PersonalDetails } from "../../store/onboarding-store";
+import { EMPTY_PERSONAL_DETAILS, personalDetailsFor } from "../../store/personal-details-scope";
 
 type PersonalSettingsViewProps = {
   userEmail: string;
@@ -34,7 +35,17 @@ export const PersonalSettingsView = ({
   const router = useRouter();
   const { t } = useLocale();
   const { data: user } = trpc.viewer.me.get.useQuery();
-  const { personalDetails, setPersonalDetails } = useOnboardingStore();
+  const { personalDetails: storedDetails, setPersonalDetails: setStoredDetails } = useOnboardingStore();
+  // A draft saved by someone else on this device never pre-fills this person's profile.
+  const personalDetails = personalDetailsFor(storedDetails, userEmail);
+  const setPersonalDetails = (details: Partial<PersonalDetails>) =>
+    setStoredDetails({
+      ...(storedDetails.ownerEmail?.trim().toLowerCase() === userEmail.trim().toLowerCase()
+        ? {}
+        : EMPTY_PERSONAL_DETAILS),
+      ...details,
+      ownerEmail: userEmail,
+    });
 
   const avatarRef = useRef<HTMLInputElement>(null);
   const [imageSrc, setImageSrc] = useState<string>("");
