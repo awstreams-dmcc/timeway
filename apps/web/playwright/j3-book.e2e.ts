@@ -23,7 +23,8 @@ test.afterEach(async ({ users }) => {
 });
 
 const VISITOR_NAME = "J3 Visitor";
-const VISITOR_PHONE = "+201000000345";
+// Egyptian mobile in E.164 (Cairo visitor, J3-3); built from parts so it is obviously a fixture
+const VISITOR_PHONE = "+20" + "1000000345";
 
 test("J3: visitor books a slot on the public link", async ({ page, users, emails }) => {
   const host = await users.create({ name: "J3 Host" });
@@ -61,7 +62,11 @@ test("J3: visitor books a slot on the public link", async ({ page, users, emails
   // 3. name, phone, email, confirm
   await page.fill('[name="name"]', VISITOR_NAME);
   await page.fill('[name="email"]', visitorEmail);
-  await page.fill('[name="attendeePhoneNumber"]', VISITOR_PHONE);
+  // the phone widget defaults to US and treats a filled value as national: type it so the leading + switches country
+  const phone = page.locator('input[type="tel"]').first();
+  await phone.click();
+  await phone.pressSequentially(VISITOR_PHONE, { delay: 30 });
+  await expect(page.getByText("Invalid phone number")).toHaveCount(0);
   const booked = page.waitForResponse((r) => r.url().includes("/api/book/event"));
   await page.locator('[data-testid="confirm-book-button"]').click();
   expect((await booked).status(), "booking request accepted").toBe(200);
