@@ -178,9 +178,10 @@ function SuccessInner(props: PageProps) {
   const reschedule = bookingInfo.status === BookingStatus.ACCEPTED;
   const cancellationReason = bookingInfo.cancellationReason || bookingInfo.rejectionReason;
 
-  const isPaymentSucceededFromRedirect = redirect_status === "succeeded";
-  const isAwaitingPayment =
-    props.paymentStatus && !props.paymentStatus.success && !isPaymentSucceededFromRedirect;
+  // Paid state comes only from the server (set by the verified Stripe webhook); redirect query
+  // params are never trusted, they only start a short poll for the webhook to land.
+  const isAwaitingPayment = props.paymentStatus && !props.paymentStatus.success;
+  const returnedFromPaymentRedirect = redirect_status === "succeeded" || redirect_status === "processing";
 
   const attendees = bookingInfo?.attendees;
 
@@ -319,6 +320,21 @@ function SuccessInner(props: PageProps) {
     setIs24h(props?.userTimeFormat ? props.userTimeFormat === 24 : !!getIs24hClockFromLocalStorage());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventType, needsConfirmation]);
+
+  useEffect(() => {
+    if (!isAwaitingPayment || !returnedFromPaymentRedirect) return;
+    let attempts = 0;
+    const timer = setInterval(() => {
+      attempts += 1;
+      if (attempts > 15) {
+        clearInterval(timer);
+        return;
+      }
+      router.refresh();
+    }, 2000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAwaitingPayment, returnedFromPaymentRedirect]);
 
   useEffect(() => {
     setCalculatedDuration(dayjs(bookingInfo.endTime).diff(dayjs(bookingInfo.startTime), "minutes"));

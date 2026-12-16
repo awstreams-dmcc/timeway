@@ -4931,5 +4931,11 @@
   "tw_err_team_org_only": "Only members of your organization can be added",
   "ADD_NEW_STRINGS_ABOVE_THIS_LINE_TO_PREVENT_MERGE_CONFLICTS": "↑↑↑↑↑↑↑↑↑↑↑↑↑ Add your new strings above here ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑",
   "connect_calendar": "Connect your calendar",
-  "meeting_rerouted": "This meeting has been rerouted"
+  "meeting_rerouted": "This meeting has been rerouted",
+  "payment_processing": "Processing…",
+  "payment_card_declined": "Your card was declined or the details are invalid. Check them or use another card.",
+  "payment_authentication_failed": "Card authentication (3D Secure) failed. Try again or use another card.",
+  "payment_action_required": "Your bank requires extra authentication. Complete it to finish paying.",
+  "payment_failed_try_again": "The payment could not be completed. Please try again.",
+  "payment_unavailable": "Online payment is not available for this booking right now. Please contact the organizer."
 }

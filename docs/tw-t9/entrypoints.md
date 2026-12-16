@@ -68,7 +68,9 @@ Anything else must be listed in `scripts/tw-t9/entrypoint-allowlist.json` with a
 | 36 | `packages/app-store/hitpay/api/webhook.ts` | unattended | platform:'hitpay-webhook' |
 | 37 | `packages/app-store/paypal/api/webhook.ts` (via `apps/web/pages/api/integrations/paypal/webhook.ts`) | unattended | platform:'paypal-webhook' |
 | 38 | `packages/app-store/vital/api/webhook.ts` | unattended | platform:'vital-webhook' |
-| 39 | `apps/web/pages/api/stripe/webhook.ts`, `apps/web/pages/api/integrations/stripepayment/webhook.ts` | unattended | none needed: community-edition 404 stubs with no DB access |
+| 39 | `apps/web/pages/api/stripe/webhook.ts` | unattended | none needed: community-edition 404 stub with no DB access |
+| 39b | `apps/web/pages/api/integrations/stripepayment/webhook.ts` | unattended | platform:'stripe-webhook' (signature + Connect account + amount verified inside) |
+| 39c | `apps/web/app/(use-page-wrapper)/payment/[uid]/page.tsx` | public | platform:'payment-page' (Payment by unguessable uid; only clientSecret + account id reach the client) |
 | 40 | `apps/web/app/api/ics/[uid]/route.ts` | public | resolver fns `tw_resolve_org_for_booking_uid`, then `tw_resolve_org_for_seat_reference` (as row 16) |
 | 41 | `apps/web/app/api/internal/custom-domain/approve/route.ts` (shared-secret header) | unattended | platform:'custom-domain-approve' |
 | 42 | `apps/web/app/api/internal/custom-domain/resolve/route.ts` (shared-secret header) | unattended | platform:'custom-domain-resolve' |

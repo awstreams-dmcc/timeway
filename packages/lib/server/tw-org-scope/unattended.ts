@@ -54,7 +54,9 @@ export const TW_UNATTENDED_PLATFORM_REASONS = [
   "btcpayserver-webhook",
   "hitpay-webhook",
   "paypal-webhook",
+  "stripe-webhook", // Stripe Connect event names a PaymentIntent id; Payment found by externalId
   "vital-webhook",
+  "payment-page", // /payment/[uid]: public page, Payment found by its unguessable uid (no booking uid in the URL)
   "whatsapp-buttons-webhook", // Whatsaff button callback: booking named by signed uid, org not known up front
   "daily-recording-webhook", // Daily recording webhook: booking found by room name
   "helpscout-sync-webhook", // Helpscout sync: user found by email
