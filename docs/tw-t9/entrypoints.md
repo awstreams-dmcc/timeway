@@ -47,6 +47,7 @@ Anything else must be listed in `scripts/tw-t9/entrypoint-allowlist.json` with a
 | 21d | tRPC `public.event` (`packages/trpc/server/routers/publicViewer/procedures/event.ts`), the booker's client-side event fetch | public | resolver fn `tw_resolve_org_for_team_slug` if `isTeamEvent`, else `tw_resolve_org_for_user_slug` (every username of a group, one org); no org -> null (TW-BOOKING-404) |
 | 22 | `apps/web/app/api/camv/booking-window/[uid]/route.ts` (Camv server-to-server, shared-secret header) | public | resolver fn `tw_resolve_org_for_booking_uid` (added by this card; it was unscoped) |
 | 23 | `apps/web/app/api/cron/bookingReminder/route.ts` | unattended | platform:'bookingReminder' |
+| 23a | `apps/web/app/api/cron/sendBookingReminders/route.ts` | unattended | platform:'sendBookingReminders' |
 | 24 | `apps/web/app/api/cron/calendar-subscriptions/route.ts` | unattended | platform:'calendar-subscriptions' |
 | 25 | `apps/web/app/api/cron/calendar-subscriptions-cleanup/route.ts` | unattended | platform:'calendar-subscriptions-cleanup' |
 | 26 | `apps/web/app/api/cron/changeTimeZone/route.ts` | unattended | platform:'changeTimeZone' |

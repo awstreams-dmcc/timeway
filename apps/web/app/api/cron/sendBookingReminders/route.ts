@@ -11,6 +11,7 @@ import {
 import { getCalEventResponses } from "@calcom/features/bookings/lib/getCalEventResponses";
 import { runWhatsappReminders } from "@calcom/features/tw-whatsapp/reminders";
 import { getTranslation } from "@calcom/i18n/server";
+import { withTwPlatformJob } from "@calcom/lib/server/tw-org-scope/unattended";
 import prisma from "@calcom/prisma";
 import { BookingStatus, ReminderType } from "@calcom/prisma/enums";
 import type { CalendarEvent, Person } from "@calcom/types/Calendar";
@@ -146,4 +147,5 @@ async function postHandler(request: NextRequest) {
   return NextResponse.json({ sent, failures, whatsapp });
 }
 
-export const POST = defaultResponderForAppDir(postHandler);
+// TW-T9.2b3: cross-org job. Without a platform scope forced RLS on Booking returns zero rows (no session on a cron call).
+export const POST = defaultResponderForAppDir(withTwPlatformJob("sendBookingReminders", postHandler));
