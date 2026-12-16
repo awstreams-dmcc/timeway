@@ -36,5 +36,10 @@ ops/monitoring/docker-compose.yml|prom/blackbox-exporter:v0.29.0@sha256:9613f288
 .github/workflows/j6-acceptance.yml|mailhog/mailhog:v1.0.1@sha256:8d76a3d4ffa32a3661311944007a415332c4bb855657f4f6c57996405c009bea   # J6 t_7da934d9: docker.io by digest, same pin as e2e.yml; ghcr mirror swap -> t_969dbe7f
 .github/workflows/j3-acceptance.yml|postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336   # J3-ACCEPTANCE t_dd3e1eac: docker.io by digest, same as design-qa; ghcr mirror swap -> t_969dbe7f
 .github/workflows/j3-acceptance.yml|mailhog/mailhog:v1.0.1@sha256:8d76a3d4ffa32a3661311944007a415332c4bb855657f4f6c57996405c009bea   # J3-ACCEPTANCE t_dd3e1eac: docker.io by digest; ghcr mirror swap -> t_969dbe7f
+<<<<<<< HEAD
 .github/workflows/j10-acceptance.yml|postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336   # J10 t_51f5cf08: docker.io by digest, same pin as j6; ghcr mirror swap -> t_969dbe7f
 .github/workflows/j10-acceptance.yml|mailhog/mailhog:v1.0.1@sha256:8d76a3d4ffa32a3661311944007a415332c4bb855657f4f6c57996405c009bea   # J10 t_51f5cf08: docker.io by digest, same pin as j6; ghcr mirror swap -> t_969dbe7f
+=======
+.github/workflows/j9-acceptance.yml|postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336   # J9-ACCEPTANCE t_a6bfd6ef: docker.io by digest, same as j3-acceptance; ghcr mirror swap -> t_969dbe7f
+.github/workflows/j9-acceptance.yml|mailhog/mailhog:v1.0.1@sha256:8d76a3d4ffa32a3661311944007a415332c4bb855657f4f6c57996405c009bea   # J9-ACCEPTANCE t_a6bfd6ef: docker.io by digest; ghcr mirror swap -> t_969dbe7f
+>>>>>>> a50d2c0126 (chore(j9): allowlist the two j9-acceptance image refs (CC-93 ratchet, t_a6bfd6ef))
