@@ -82,8 +82,8 @@ export function BookingSuccessCard({
                       {hostName && (
                         <div className="mb-3">
                           <div>
-                            <span className="mr-2">{hostName}</span>
-                            <Badge variant="blue">{t("Host")}</Badge>
+                            <span className="me-2">{hostName}</span>
+                            <Badge variant="blue">{t("host")}</Badge>
                           </div>
                           {hostEmail && <p className="text-default">{hostEmail}</p>}
                         </div>

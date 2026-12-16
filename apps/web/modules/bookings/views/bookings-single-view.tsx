@@ -457,7 +457,7 @@ function SuccessInner(props: PageProps) {
     }
 
     if (isRerouting) {
-      return t("This meeting has been rerouted");
+      return t("meeting_rerouted");
     }
 
     if (isNotAttendingSeatedEvent) {
@@ -662,7 +662,7 @@ function SuccessInner(props: PageProps) {
                                     <span data-testid="booking-host-name" className="me-2">
                                       {bookingInfo.user.name}
                                     </span>
-                                    <Badge variant="blue">{t("Host")}</Badge>
+                                    <Badge variant="blue">{t("host")}</Badge>
                                   </div>
                                   {!bookingInfo.eventType?.hideOrganizerEmail && (
                                     <p className="text-default" data-testid="booking-host-email">

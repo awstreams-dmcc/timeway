@@ -34,6 +34,13 @@ const en = {
     "{days}-day free trial on Pro, card required. Cancel any time before day {days} and you aren't charged.",
   taxNotice: "Prices are in USD and include VAT where applicable.",
   fromPrice: "Plans from {amount} per user a month.",
+  perMonth: "month",
+  perYear: "year",
+  monthly: "Monthly",
+  yearly: "Yearly",
+  billingInterval: "Billing interval",
+  checkoutError:
+    "We could not start checkout. Only organization owners and admins can change the plan; otherwise try again shortly.",
 } as const;
 
 export type FrontKey = keyof typeof en;
@@ -61,6 +68,13 @@ const ar: Record<FrontKey, string> = {
     "تجربة مجانية لمدة {days} يوماً على خطة Pro، وتتطلب بطاقة. ألغِ في أي وقت قبل اليوم {days} ولن يُخصم منك شيء.",
   taxNotice: "الأسعار بالدولار الأمريكي وتشمل ضريبة القيمة المضافة حيثما تنطبق.",
   fromPrice: "الخطط تبدأ من {amount} لكل مستخدم شهرياً.",
+  perMonth: "شهرياً",
+  perYear: "سنوياً",
+  monthly: "شهري",
+  yearly: "سنوي",
+  billingInterval: "فترة الفوترة",
+  checkoutError:
+    "تعذّر بدء الدفع. يمكن لمالكي المؤسسة ومديريها فقط تغيير الخطة؛ وإلا فحاول مجدداً بعد قليل.",
 };
 
 const messages: Record<FrontLocale, Record<FrontKey, string>> = { en, ar };
@@ -98,7 +112,7 @@ export const PLAN_COPY: Record<
     ],
   },
   team: {
-    name: { en: "Team", ar: "Team" },
+    name: { en: "Team", ar: "الفريق" },
     cta: { en: "Get started", ar: "ابدأ الآن" },
     trial: { en: "Buy now", ar: "اشترِ الآن" },
     highlights: [

@@ -61,14 +61,17 @@ export function ScheduleListItem({
   const { t, i18n } = useLocale();
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
+  // The seeded default schedule is stored as an English name; show it in the UI language.
+  const displayName = /^working hours$/i.test(schedule.name.trim()) ? t("default_schedule_name") : schedule.name;
+
   type AvailabilityItem = (typeof schedule.availability)[number];
 
   return (
     <li key={schedule.id}>
       <div className="hover:bg-cal-muted flex items-center justify-between px-3 py-5 transition sm:px-4">
-        <Link href={redirectUrl} className="grow truncate text-sm" title={schedule.name}>
+        <Link href={redirectUrl} className="grow truncate text-sm" title={displayName}>
           <div className="space-x-2 rtl:space-x-reverse">
-            <span className="text-emphasis truncate font-medium">{schedule.name}</span>
+            <span className="text-emphasis truncate font-medium">{displayName}</span>
             {schedule.isDefault && (
               <Badge variant="gray" className="text-xs">
                 {t("default")}

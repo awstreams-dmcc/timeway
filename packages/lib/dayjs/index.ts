@@ -20,9 +20,19 @@ export const daysInMonth = (date: Date | Dayjs) => {
 export const formatTime = (
   date: string | Date | Dayjs,
   timeFormat?: number | null,
-  timeZone?: string | null
+  timeZone?: string | null,
+  locale?: string | null
 ) => {
-  // console.log(timeZone, date);
+  // Non-English locales get their own am/pm marker (J2: Arabic read "9:30am"); English stays "h:mma".
+  if (timeFormat === 12 && locale && !locale.toLowerCase().startsWith("en")) {
+    const d = (timeZone ? dayjs(date).tz(timeZone) : dayjs(date)).toDate();
+    return new Intl.DateTimeFormat(locale, {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+      ...(timeZone ? { timeZone } : {}),
+    }).format(d);
+  }
   return timeZone
     ? dayjs(date)
         .tz(timeZone)

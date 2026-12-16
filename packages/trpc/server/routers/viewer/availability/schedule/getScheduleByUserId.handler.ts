@@ -43,7 +43,7 @@ export const getScheduleByUserIdHandler = async ({ ctx, input }: GetOptions) => 
   } catch (e) {
     return {
       id: -1,
-      name: "Working Hourse",
+      name: "Working Hours",
       availability: EMPTY_SCHEDULE,
       dateOverrides: [],
       timeZone: ctx.user.timeZone || "Europe/London",

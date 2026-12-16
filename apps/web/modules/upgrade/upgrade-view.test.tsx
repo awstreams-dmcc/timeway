@@ -1,9 +1,13 @@
 /** @vitest-environment jsdom */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { MARKETING_PLANS } from "~/marketing/plans";
+import { marketingPlans } from "~/marketing/plans";
 import { UpgradePicker } from "./upgrade-view";
 
+const lang = vi.hoisted(() => ({ value: "en" }));
+vi.mock("@calcom/lib/hooks/useLocale", () => ({
+  useLocale: () => ({ i18n: { language: lang.value }, t: (k: string) => k }),
+}));
 vi.mock("~/shell/Shell", () => ({ default: ({ children }: { children: unknown }) => children }));
 
 describe("UpgradePicker", () => {
@@ -11,7 +15,7 @@ describe("UpgradePicker", () => {
     const post = vi.fn(async () => "https://checkout.stripe.test/c/1");
     const go = vi.fn();
     render(<UpgradePicker post={post} go={go} />);
-    const pro = MARKETING_PLANS.find((p) => p.id === "pro");
+    const pro = marketingPlans("en").find((p) => p.id === "pro");
     expect(screen.getByTestId("price-pro").textContent).toContain(pro?.monthly);
     fireEvent.click(screen.getByTestId("interval-year"));
     expect(screen.getByTestId("price-pro").textContent).toContain(pro?.yearly);
@@ -25,5 +29,20 @@ describe("UpgradePicker", () => {
     fireEvent.click(screen.getByTestId("choose-team"));
     await waitFor(() => expect(screen.getByTestId("upgrade-error")).toBeTruthy());
     expect(go).not.toHaveBeenCalled();
+  });
+  it("Arabic: no English words around the price, amount isolated LTR, prices unchanged (price-map)", () => {
+    lang.value = "ar";
+    try {
+      const { container } = render(<UpgradePicker post={async () => null} go={vi.fn()} />);
+      const pro = marketingPlans("ar").find((p) => p.id === "pro");
+      const price = screen.getByTestId("price-pro");
+      expect(price.textContent).toContain(pro?.monthly);
+      expect(price.textContent).toContain("شهرياً");
+      expect(price.querySelector("bdi")?.getAttribute("dir")).toBe("ltr");
+      expect(container.textContent).not.toMatch(/\b(month|year|Monthly|Yearly|Billing|checkout)\b/);
+      expect(container.firstElementChild?.getAttribute("dir")).toBe("rtl");
+    } finally {
+      lang.value = "en";
+    }
   });
 });
