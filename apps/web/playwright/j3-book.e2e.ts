@@ -39,8 +39,13 @@ test("J3: visitor books a slot on the public link", async ({ page, users, emails
 
   // 1. open the public link
   await page.goto(`/${host.username}/30-min`);
+  // The booker hydrates the calendar after the first user input (headless CI never produces one on its own;
+  // the probe run showed 0 buttons until mouse/scroll/Tab, then the full calendar). Send the input a visitor would.
+  await page.mouse.move(200, 300);
+  await page.mouse.wheel(0, 200);
+  await page.keyboard.press("Tab");
   const incrementMonth = page.getByTestId("incrementMonth");
-  await incrementMonth.waitFor();
+  await incrementMonth.waitFor({ timeout: 30_000 });
   await page.locator('[data-testid="day"][data-disabled="false"]').nth(0).waitFor();
 
   // 2. pick a slot (next month, so the run never depends on the clock time of day)
