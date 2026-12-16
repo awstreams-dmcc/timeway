@@ -1,4 +1,5 @@
 import dayjs from "@calcom/dayjs";
+import { OnboardingPathService } from "@calcom/features/onboarding/lib/onboarding-path.service";
 import { IS_STRIPE_ENABLED, WEBAPP_URL } from "@calcom/lib/constants";
 import { prisma } from "@calcom/prisma";
 import { runWithTwPlatform } from "@calcom/prisma/tw-org-context";
@@ -171,8 +172,12 @@ async function verifyEmailHandler(req: NextApiRequest, res: NextApiResponse) {
 
   await moveUserToMatchingOrg({ email: user.email });
 
-  // J9: verified and signed in, the user lands on the dashboard.
-  return res.redirect(await signedInRedirect(user.email, `${WEBAPP_URL}/event-types`));
+  // Self-serve users (J1) keep the onboarding path; only invitees (handled above) skip it.
+  // Verified and signed in: lands on the dashboard once onboarding is done, otherwise on getting-started.
+  const gettingStartedPath = await OnboardingPathService.getGettingStartedPath();
+  return res.redirect(
+    await signedInRedirect(user.email, `${WEBAPP_URL}${user.completedOnboarding ? "/event-types" : gettingStartedPath}`)
+  );
 }
 
 /**

@@ -21,7 +21,11 @@ export async function buildVerifiedSignInUrl({
   callbackUrl: string;
 }): Promise<string | null> {
   const secret = process.env.NEXTAUTH_SECRET;
-  if (!secret) return null;
+  if (!secret) {
+    // Without the secret no sign-in token can be minted: the verify link falls back to the login wall (the old bounce).
+    console.warn("[verifiedSignInUrl] NEXTAUTH_SECRET is unset: the verify link cannot sign the user in and will land on login");
+    return null;
+  }
   const identifier = email.toLowerCase();
   const token = randomBytes(32).toString("hex");
   await prisma.verificationToken.create({

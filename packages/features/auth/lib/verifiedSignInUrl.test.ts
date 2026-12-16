@@ -33,8 +33,11 @@ describe("buildVerifiedSignInUrl (J9: verify link signs in)", () => {
 
   it("returns null and writes nothing without an auth secret", async () => {
     delete process.env.NEXTAUTH_SECRET;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     expect(await buildVerifiedSignInUrl({ email: "a@b.co", callbackUrl: "/x" })).toBeNull();
     expect(create).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("NEXTAUTH_SECRET is unset"));
+    warn.mockRestore();
   });
 
   it("hash matches next-auth's token+secret sha256", () => {
