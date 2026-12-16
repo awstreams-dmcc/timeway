@@ -1267,3 +1267,38 @@ it("returns the single user correctly without fetching data when only one user a
   expect(spyPrismaBooking).not.toHaveBeenCalled();
   expect(spyPrismaOOO).not.toHaveBeenCalled();
 });
+
+describe("J7: booker who is also a host", () => {
+  it("does not credit a host for bookings they attended but another candidate organised", async () => {
+    const mk = (id: number, email: string, bookings: { createdAt: Date }[]) =>
+      buildUser({ id, username: `u${id}`, name: `U${id}`, email, bookings });
+    const u31 = mk(31, "qa@example.com", [{ createdAt: new Date("2026-12-16T13:58:00Z") }]);
+    const u32 = mk(32, "md@example.com", []);
+    const users: GetLuckyUserAvailableUsersType = [u31, u32];
+    CalendarManagerMock.getBusyCalendarTimes.mockResolvedValue({ success: true, data: [] });
+    prismaMock.outOfOfficeEntry.findMany.mockResolvedValue([]);
+    prismaMock.user.findMany.mockResolvedValue(users);
+    prismaMock.host.findMany.mockResolvedValue([]);
+    prismaMock.booking.findMany.mockResolvedValue([
+      {
+        id: 893,
+        userId: 31,
+        status: "ACCEPTED",
+        createdAt: new Date("2026-12-16T13:57:45Z"),
+        attendees: [{ email: "md@example.com" }],
+      },
+    ] as never);
+    await expect(
+      luckyUserService.getLuckyUser({
+        availableUsers: users,
+        eventType: {
+          id: 39,
+          isRRWeightsEnabled: false,
+          team: { rrResetInterval: RRResetInterval.MONTH, rrTimestampBasis: RRTimestampBasis.CREATED_AT },
+          includeNoShowInRRCalculation: false,
+        },
+        allRRHosts: [],
+      })
+    ).resolves.toStrictEqual(u32);
+  });
+});
