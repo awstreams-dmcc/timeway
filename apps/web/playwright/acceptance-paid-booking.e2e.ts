@@ -1,0 +1,174 @@
+/**
+ * Acceptance: paid booking with a Stripe test card (docs/acceptance/timeway-v1.md, "Paid booking").
+ *
+ * Book a paid event -> held until payment -> pay with the Stripe test card -> confirmed on payment
+ * (signed payment_intent.succeeded) -> receipt email -> cancel -> refund per policy, amounts in the
+ * event currency. Runs against Stripe TEST mode only and the connected test account in
+ * E2E_STRIPE_CONNECTED_ACCOUNT; it refuses any live key.
+ */
+import { expect } from "@playwright/test";
+import Stripe from "stripe";
+
+import prisma from "@calcom/prisma";
+
+import { test } from "./lib/fixtures";
+import {
+  bookTimeSlot,
+  selectFirstAvailableTimeSlotNextMonth,
+  getEmailsReceivedByUser,
+} from "./lib/testUtils";
+import { makePaymentUsingStripe } from "./fixtures/users";
+
+const PRICE_MINOR = 1000; // 10.00 in the currency below, stored in minor units
+const CURRENCY = "aed";
+
+const secretKey = process.env.STRIPE_PRIVATE_KEY ?? "";
+const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY ?? "";
+const connectedAccount = process.env.E2E_STRIPE_CONNECTED_ACCOUNT ?? "";
+const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET ?? "";
+
+test.describe("Acceptance: paid booking (Stripe test)", () => {
+  test.afterEach(async ({ users }) => {
+    await users.deleteAll();
+  });
+
+  test("held until payment, confirmed on payment, receipt, cancel refunds", async ({
+    page,
+    users,
+    emails,
+  }) => {
+    // Missing config is a failure, never a skip: a skipped job must not satisfy the gate.
+    expect(secretKey, "STRIPE_PRIVATE_KEY (test) is not set").toMatch(/^sk_test_/);
+    expect(publishableKey, "NEXT_PUBLIC_STRIPE_PUBLIC_KEY (test) is not set").toMatch(/^pk_test_/);
+    expect(connectedAccount, "E2E_STRIPE_CONNECTED_ACCOUNT is not set").toMatch(/^acct_/);
+    expect(webhookSecret, "STRIPE_WEBHOOK_SECRET is not set").toMatch(/^whsec_|.+/);
+
+    const stripe = new Stripe(secretKey, { apiVersion: "2020-08-27" as Stripe.LatestApiVersion });
+
+    // --- fixture: host with a paid event bound to the connected test account, refund policy "always"
+    const user = await users.create({ username: `paid-${Date.now()}` });
+    const paidEvent = user.eventTypes.find((e) => e.slug === "paid");
+    expect(paidEvent).toBeTruthy();
+    await prisma.credential.create({
+      data: {
+        type: "stripe_payment",
+        appId: "stripe",
+        userId: user.id,
+        key: {
+          scope: "read_write",
+          livemode: false,
+          token_type: "bearer",
+          access_token: "unused-platform-key-is-used",
+          refresh_token: "unused",
+          stripe_user_id: connectedAccount,
+          default_currency: CURRENCY,
+          stripe_publishable_key: publishableKey,
+        },
+      },
+    });
+    await prisma.eventType.update({
+      where: { id: paidEvent!.id },
+      data: {
+        price: PRICE_MINOR,
+        currency: CURRENCY,
+        metadata: {
+          apps: {
+            stripe: {
+              enabled: true,
+              price: PRICE_MINOR,
+              currency: CURRENCY,
+              paymentOption: "ON_BOOKING",
+              refundPolicy: "always",
+            },
+          },
+        },
+      },
+    });
+
+    // --- book -> redirected to payment, booking held (not confirmed)
+    const bookerEmail = `booker-${user.id}-${Date.now()}@example.com`;
+    await page.goto(`${user.username}/${paidEvent!.slug}`);
+    await selectFirstAvailableTimeSlotNextMonth(page);
+    await bookTimeSlot(page, { name: "Stripe Stripeson", email: bookerEmail });
+    await page.waitForURL("**/payment/*");
+    const uid = new URL(page.url()).pathname.split("/").pop() as string;
+
+    const held = await prisma.booking.findUniqueOrThrow({
+      where: { uid },
+      include: { payment: true },
+    });
+    expect(held.status).toBe("PENDING");
+    expect(held.paid).toBe(false);
+    expect(held.payment).toHaveLength(1);
+    expect(held.payment[0].amount).toBe(PRICE_MINOR);
+    expect(held.payment[0].currency).toBe(CURRENCY);
+    expect(held.payment[0].success).toBe(false);
+
+    // --- pay with the Stripe test card in the Stripe Elements iframe
+    await makePaymentUsingStripe(page);
+    await page.waitForURL(/\/booking\/.*payment_intent=/, { timeout: 60_000 });
+    const paymentIntentId = new URL(page.url()).searchParams.get("payment_intent") as string;
+    expect(paymentIntentId).toMatch(/^pi_/);
+
+    // Stripe confirms the charge on the connected account, in the event currency.
+    const intent = await stripe.paymentIntents.retrieve(paymentIntentId, undefined, {
+      stripeAccount: connectedAccount,
+    });
+    expect(intent.status).toBe("succeeded");
+    expect(intent.currency).toBe(CURRENCY);
+    expect(intent.amount).toBe(PRICE_MINOR);
+
+    // --- Stripe cannot reach localhost, so deliver the signed event it would send
+    const payload = JSON.stringify({
+      id: `evt_e2e_${Date.now()}`,
+      type: "payment_intent.succeeded",
+      account: connectedAccount,
+      data: { object: intent },
+    });
+    const signature = stripe.webhooks.generateTestHeaderString({ payload, secret: webhookSecret });
+    const hook = await page.request.post("/api/integrations/stripepayment/webhook", {
+      data: payload,
+      headers: { "stripe-signature": signature, "content-type": "application/json" },
+    });
+    expect(hook.status(), await hook.text()).toBe(200);
+
+    // --- confirmed on payment
+    await expect
+      .poll(async () => (await prisma.booking.findUniqueOrThrow({ where: { uid } })).status, {
+        timeout: 20_000,
+      })
+      .toBe("ACCEPTED");
+    const paid = await prisma.booking.findUniqueOrThrow({ where: { uid }, include: { payment: true } });
+    expect(paid.paid).toBe(true);
+    expect(paid.payment[0].success).toBe(true);
+    await page.goto(`/booking/${uid}`);
+    await expect(page.locator('[data-testid="success-page"]')).toBeVisible();
+
+    // --- receipt / confirmation email reached the booker (when the mail catcher is on)
+    if (emails?.search) {
+      const received = await getEmailsReceivedByUser({ emails, userEmail: bookerEmail });
+      expect(received?.total ?? 0).toBeGreaterThan(0);
+    }
+
+    // --- cancel -> refund per policy ("always"), on the connected account
+    await page.goto(`/booking/${uid}?cancel=true`);
+    await page.locator('[data-testid="cancel_reason"]').fill("acceptance test");
+    await page.locator('[data-testid="confirm_cancel"]').click();
+    await expect(page.locator('[data-testid="cancelled-headline"]')).toBeVisible();
+
+    await expect
+      .poll(async () => (await prisma.payment.findFirstOrThrow({ where: { bookingId: paid.id } })).refunded, {
+        timeout: 30_000,
+      })
+      .toBe(true);
+    const refunds = await stripe.refunds.list(
+      { payment_intent: paymentIntentId },
+      { stripeAccount: connectedAccount }
+    );
+    expect(refunds.data).toHaveLength(1);
+    expect(refunds.data[0].amount).toBe(PRICE_MINOR);
+    expect(refunds.data[0].currency).toBe(CURRENCY);
+    const cancelled = await prisma.booking.findUniqueOrThrow({ where: { uid } });
+    expect(cancelled.status).toBe("CANCELLED");
+  });
+});
