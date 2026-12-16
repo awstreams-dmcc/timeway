@@ -67,6 +67,7 @@ export async function runWhatsappReminders(
         startTime: true,
         createdAt: true,
         eventType: { select: { metadata: true } },
+        user: { select: { name: true } },
         responses: true,
         attendees: {
           select: { name: true, phoneNumber: true, locale: true, timeZone: true },
@@ -125,6 +126,7 @@ export async function runWhatsappReminders(
             uid: b.uid,
             title: b.title,
             startTime: b.startTime,
+            hostName: b.user?.name ?? null,
             attendee: { name: a.name, phone, locale: a.locale, timeZone: a.timeZone },
           },
           configForOrg(cfg, await senderFor(b.twOrgId))

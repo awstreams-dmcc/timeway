@@ -4932,6 +4932,7 @@
   "ADD_NEW_STRINGS_ABOVE_THIS_LINE_TO_PREVENT_MERGE_CONFLICTS": "↑↑↑↑↑↑↑↑↑↑↑↑↑ Add your new strings above here ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑",
   "connect_calendar": "Connect your calendar",
   "meeting_rerouted": "This meeting has been rerouted",
+  "app_description_camv": "Camv is a self-hosted, LiveKit-powered video meeting room. Automatically generates a secure room link for every booking — no external account needed.",
   "payment_processing": "Processing…",
   "payment_card_declined": "Your card was declined or the details are invalid. Check them or use another card.",
   "payment_authentication_failed": "Card authentication (3D Secure) failed. Try again or use another card.",

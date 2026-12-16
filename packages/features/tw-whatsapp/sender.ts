@@ -63,6 +63,8 @@ export type ReminderBooking = {
   uid: string;
   title: string;
   startTime: Date;
+  /** Organizer (host) display name; folded into body param {{2}} so the approved 3-param templates stay valid. */
+  hostName?: string | null;
   attendee: { name: string | null; phone: string | null; locale: string | null; timeZone: string };
 };
 
@@ -82,6 +84,12 @@ export function formatWhen(start: Date, timeZone: string, lang: "en" | "ar"): st
   }
 }
 
+/** Body param {{2}}: "<title> with <host>" (AR: "مع"); just the title when the host is unknown. */
+export function titleWithHost(title: string, hostName: string | null | undefined, lang: "en" | "ar"): string {
+  const h = (hostName ?? "").trim();
+  return h ? `${title} ${lang === "ar" ? "مع" : "with"} ${h}` : title;
+}
+
 /** Builds the Whatsaff send body for one attendee reminder; null when there is no usable phone. */
 export function buildReminderSend(b: ReminderBooking, payloadSecret: string): Record<string, unknown> | null {
   const phone = normalizePhone(b.attendee.phone);
@@ -97,7 +105,7 @@ export function buildReminderSend(b: ReminderBooking, payloadSecret: string): Re
     templateName: REMINDER_TEMPLATE_NAME,
     languageCode: lang,
     templateComponents: reminderSendComponents(
-      { name: b.attendee.name || (lang === "ar" ? "عميلنا" : "there"), title: b.title, when: formatWhen(b.startTime, b.attendee.timeZone, lang) },
+      { name: b.attendee.name || (lang === "ar" ? "عميلنا" : "there"), title: titleWithHost(b.title, b.hostName, lang), when: formatWhen(b.startTime, b.attendee.timeZone, lang) },
       payloads
     ),
     // Ledger tag (WC-TW-9d meta_message_ledger.callback_ref -> source "timeway").
