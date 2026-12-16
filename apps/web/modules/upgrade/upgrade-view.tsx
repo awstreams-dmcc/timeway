@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
+import { showToast } from "@calcom/ui/components/toast";
 
 import { ft, toFrontLocale } from "~/marketing/i18n";
 import { type MarketingPlan, marketingPlans, taxNotice } from "~/marketing/plans";
@@ -15,10 +16,12 @@ export function UpgradePicker({
   plans,
   post = postForUrl,
   go = (url: string) => window.location.assign(url),
+  toast = showToast,
 }: {
   plans?: MarketingPlan[];
   post?: typeof postForUrl;
   go?: (url: string) => void;
+  toast?: (message: string, variant: "error") => void;
 }) {
   const {
     i18n: { language },
@@ -36,6 +39,8 @@ export function UpgradePicker({
     const url = await post("/api/tw-billing/checkout", { planCode, interval });
     if (url) go(url);
     else {
+      // Any non-200 (or network failure) from the checkout endpoint: postForUrl returns null.
+      toast(ft(l, "billingUnavailable"), "error");
       setError(true);
       setBusy(null);
     }
