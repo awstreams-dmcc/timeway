@@ -10,7 +10,7 @@
  * hostname(s) in J10_TLS_HOSTS (workflow sets timeway.co); the per-city latency part of the three-city check is
  * gated separately by booking-perf.yml (Globalping), so it is not repeated here.
  */
-import { expect } from "@playwright/test";
+import { expect, request as pwRequest } from "@playwright/test";
 import { connect } from "node:tls";
 
 import { test } from "./lib/fixtures";
@@ -47,7 +47,6 @@ test.describe("J10 acceptance: speed & health", () => {
   test("booking page on 4G: LCP <= 2.5 s, no console errors, health probe green, HTTPS valid", async ({
     page,
     users,
-    request,
   }) => {
     const host = await users.create({
       name: "J10 Host",
@@ -57,9 +56,12 @@ test.describe("J10 acceptance: speed & health", () => {
     const url = `/${host.username}/j10-intro`;
 
     // 1. uptime probe green (the Coolify/uptime target: 200 only when the app reaches Postgres).
+    // Fresh context: the project-level storageState cookies have no domain for a bare API context.
+    const request = await pwRequest.newContext({ baseURL: process.env.NEXT_PUBLIC_WEBAPP_URL, storageState: undefined });
     const health = await request.get("/api/health");
     expect(health.status(), "uptime probe /api/health").toBe(200);
     expect((await health.json()).status).toBe("ok");
+    await request.dispose();
 
     // 2. open the booking page on 4G, collect LCP and console output.
     const consoleErrors: string[] = [];
