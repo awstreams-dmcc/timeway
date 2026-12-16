@@ -4,7 +4,7 @@
 import { TIMEWAY_PRICES } from "./front-door.generated";
 import { type FrontLocale, ft, PLAN_COPY, REGIONAL_COPY } from "./i18n";
 
-export type PlanId = "free" | "pro" | "teams" | "business";
+export type PlanId = "free" | "pro" | "team";
 export type MarketingPlan = {
   id: PlanId;
   name: string;
@@ -56,8 +56,7 @@ export function marketingPlans(l: FrontLocale = "en"): MarketingPlan[] {
       highlights: f.highlights.map((h) => h[l]),
     },
     paid("pro"),
-    paid("teams"),
-    paid("business"),
+    paid("team"),
   ];
 }
 

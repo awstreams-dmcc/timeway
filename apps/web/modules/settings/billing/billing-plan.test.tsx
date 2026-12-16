@@ -8,6 +8,7 @@ describe("BillingPlan", () => {
     render(<BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} />);
     expect(screen.getByTestId("billing-plan-line").textContent).toBe("Current plan: Pro");
     expect(screen.getByTestId("billing-admin")).toBeTruthy();
+    expect(screen.getByTestId("billing-manage")).toBeTruthy();
   });
   it("member sees only the plan line, no controls", () => {
     const { container } = render(
@@ -31,5 +32,20 @@ describe("BillingPlan", () => {
       />
     );
     expect(screen.getByTestId("billing-trial").textContent).toBe("Pro trial until 2026-12-30");
+  });
+  it("checkout return shows the plan re-read from Passport, with a reload hint", () => {
+    render(
+      <BillingPlan
+        role="admin"
+        checkoutReturned
+        plan={{ state: "ok", planCode: "teams", status: "ACTIVE" }}
+      />
+    );
+    expect(screen.getByTestId("billing-plan-line").textContent).toBe("Current plan: Teams");
+    expect(screen.getByTestId("billing-checkout-return")).toBeTruthy();
+  });
+  it("manage button only for admins", () => {
+    render(<BillingPlan role="member" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} />);
+    expect(screen.queryByTestId("billing-manage")).toBeNull();
   });
 });

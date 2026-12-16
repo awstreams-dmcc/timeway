@@ -1,22 +1,38 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { parsePriceMap } from "../../../../scripts/front-door/gen.mjs";
+import { PRICE_MAP_SHA256 } from "./front-door.generated";
 import { MARKETING_PLANS, TAX_NOTICE, TRIAL_NOTICE } from "./plans";
 
-// Amounts are Bible PART CM.3 verbatim; the page may not invent or round a price.
-describe("L8-6-TW marketing plans match CM.3", () => {
+// docs/billing/passport-price-map.md is a verbatim copy of passport docs/billing/price-map.md (PART CM).
+// Every amount shown is compared with its rows; the page may not invent, round or keep a stale price.
+const mapText = readFileSync(join(__dirname, "../../../../docs/billing/passport-price-map.md"), "utf8");
+const rows = parsePriceMap(mapText) as Record<string, { amountMinor: number; active: boolean; tax: string }>;
+const usd = (m: number) => `$${m % 100 === 0 ? m / 100 : (m / 100).toFixed(2)}`;
+
+describe("L8-6-TW marketing plans match price-map.md", () => {
   const byId = Object.fromEntries(MARKETING_PLANS.map((p) => [p.id, p]));
 
-  it("lists the four CM.3 tiers in order", () => {
-    expect(MARKETING_PLANS.map((p) => p.id)).toEqual(["free", "pro", "teams", "business"]);
+  it("the generated table was built from the committed price-map copy", () => {
+    expect(PRICE_MAP_SHA256).toBe(createHash("sha256").update(mapText).digest("hex"));
   });
 
-  it.each([
-    ["free", "$0", null],
-    ["pro", "$7", "$70"],
-    ["teams", "$11", "$110"],
-    ["business", "$19", "$190"],
-  ])("%s is %s/mo and %s/yr", (id, monthly, yearly) => {
-    expect(byId[id].monthly).toBe(monthly);
-    expect(byId[id].yearly).toBe(yearly);
+  it("lists free plus the active paid timeway rows only (pro, team)", () => {
+    expect(MARKETING_PLANS.map((p) => p.id)).toEqual(["free", "pro", "team"]);
+    for (const id of ["pro", "team"]) {
+      for (const iv of ["monthly", "yearly"]) {
+        const r = rows[`timeway_${id}_${iv}`];
+        expect(r?.active, `${id} ${iv}`).toBe(true);
+        expect(r.tax).toBe("inclusive");
+      }
+    }
+  });
+
+  it.each(["pro", "team"])("%s displays exactly the price-map monthly and yearly amounts", (id) => {
+    expect(byId[id].monthly).toBe(usd(rows[`timeway_${id}_monthly`].amountMinor));
+    expect(byId[id].yearly).toBe(usd(rows[`timeway_${id}_yearly`].amountMinor));
   });
 
   it("puts the trial on Pro only and states tax-inclusive prices", () => {

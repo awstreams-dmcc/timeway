@@ -72,7 +72,7 @@ export function ft(l: FrontLocale, k: FrontKey, vars: Record<string, string | nu
 type L10n = Record<FrontLocale, string>;
 
 export const PLAN_COPY: Record<
-  "free" | "pro" | "teams" | "business",
+  "free" | "pro" | "team",
   { name: L10n; cta: L10n; trial: L10n; highlights: L10n[] }
 > = {
   free: {
@@ -97,8 +97,8 @@ export const PLAN_COPY: Record<
       { en: "Reminders and paid bookings (Stripe)", ar: "تذكيرات وحجوزات مدفوعة (Stripe)" },
     ],
   },
-  teams: {
-    name: { en: "Teams", ar: "Teams" },
+  team: {
+    name: { en: "Team", ar: "Team" },
     cta: { en: "Get started", ar: "ابدأ الآن" },
     trial: { en: "Buy now", ar: "اشترِ الآن" },
     highlights: [
@@ -106,17 +106,6 @@ export const PLAN_COPY: Record<
       { en: "Org-wide brand kit", ar: "هوية بصرية موحّدة للمؤسسة" },
       { en: "WhatsApp confirmations (200/mo included)", ar: "تأكيدات واتساب (200 شهرياً مشمولة)" },
       { en: "Full workflows, API write", ar: "مسارات عمل كاملة، وكتابة عبر الواجهة البرمجية" },
-    ],
-  },
-  business: {
-    name: { en: "Business", ar: "Business" },
-    cta: { en: "Get started", ar: "ابدأ الآن" },
-    trial: { en: "Buy now", ar: "اشترِ الآن" },
-    highlights: [
-      { en: "Custom booking domain", ar: "نطاق حجز خاص" },
-      { en: "WhatsApp 1,000/mo included", ar: "1,000 رسالة واتساب شهرياً مشمولة" },
-      { en: "Audit log", ar: "سجل التدقيق" },
-      { en: "Dedicated support", ar: "دعم مخصّص" },
     ],
   },
 };

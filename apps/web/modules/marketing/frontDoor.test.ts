@@ -12,17 +12,15 @@ const yamlText = readFileSync(join(root, "docs/launch/timeway.yaml"), "utf8");
 // Rows in price-map.md's exact table shape (passport docs/billing/price-map.md, "## Prices").
 const row = (k: string, amt: number, iv: string, trial = "—") =>
   `| \`${k}\` | \`price_x${k}\` | \`${amt}\` | \`${iv}\` | \`licensed\` | ${trial} | \`inclusive\` | True |`;
-const pm = (pro = row("timeway_pro_monthly", 700, "month", "14")) =>
+const pm = (pro = row("timeway_pro_monthly", 2900, "month", "14")) =>
   [
     "## Prices (lookup_key is the canonical ID Passport's Plan table uses)",
     "| lookup_key | price_id | amount | interval | type | trial | tax | active |",
     "|---|---|---|---|---|---|---|---|",
     pro,
-    row("timeway_pro_yearly", 7000, "year"),
-    row("timeway_teams_monthly", 1100, "month"),
-    row("timeway_teams_yearly", 11000, "year"),
-    row("timeway_business_monthly", 1900, "month"),
-    row("timeway_business_yearly", 19000, "year"),
+    row("timeway_pro_yearly", 29000, "year"),
+    row("timeway_team_monthly", 8900, "month"),
+    row("timeway_team_yearly", 89000, "year"),
     "",
     "## Meters",
   ].join("\n");
@@ -30,7 +28,7 @@ const pm = (pro = row("timeway_pro_monthly", 700, "month", "14")) =>
 describe("FRONT-DOOR-timeway generator", () => {
   it("parses price-map rows (amount in minor units, trial, tax)", () => {
     expect((parsePriceMap(pm()) as Record<string, unknown>).timeway_pro_monthly).toMatchObject({
-      amountMinor: 700,
+      amountMinor: 2900,
       interval: "month",
       trialDays: 14,
       tax: "inclusive",
@@ -38,7 +36,7 @@ describe("FRONT-DOOR-timeway generator", () => {
   });
 
   it("refuses a Timeway price that is not tax inclusive", () => {
-    const bad = row("timeway_pro_monthly", 700, "month", "14").replace("inclusive", "exclusive");
+    const bad = row("timeway_pro_monthly", 2900, "month", "14").replace("inclusive", "exclusive");
     expect(() => build(pm(bad), yamlText)).toThrow(/not tax inclusive/);
   });
 

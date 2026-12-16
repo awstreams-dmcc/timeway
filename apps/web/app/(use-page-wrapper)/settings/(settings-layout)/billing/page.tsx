@@ -24,7 +24,8 @@ export const generateMetadata = async () =>
     "/settings/billing"
   );
 
-const Page = async () => {
+const Page = async ({ searchParams }: { searchParams?: Promise<{ checkout?: string }> }) => {
+  const checkoutReturned = (await searchParams)?.checkout === "success";
   const session = await getServerSession({ req: buildLegacyRequest(await headers(), await cookies()) });
   const view = await loadBillingView(session?.user?.id, twOrgIdOf(session?.user), {
     listAdminOrgIds: (userId) => new CustomHostnameRepository(prisma).listAdminOrgIds(userId),
@@ -52,7 +53,12 @@ const Page = async () => {
   const t = await getTranslate();
   return (
     <SettingsHeader title={t("billing")} description="Your current plan." borderInShellHeader={true}>
-      <BillingPlan role={view.role} plan={view.plan} trialEndsAt={trialEndsAt} />
+      <BillingPlan
+        role={view.role}
+        plan={view.plan}
+        trialEndsAt={trialEndsAt}
+        checkoutReturned={checkoutReturned}
+      />
     </SettingsHeader>
   );
 };
