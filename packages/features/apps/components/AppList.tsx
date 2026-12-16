@@ -67,6 +67,7 @@ export const AppList = ({
   handleBulkEditDialogToggle,
   AppListCardComponent,
 }: AppListProps) => {
+  const { t } = useLocale();
   const [bulkUpdateModal, setBulkUpdateModal] = useState(false);
   const [locationType, setLocationType] = useState<(EventLocationType & { slug: string }) | undefined>(
     undefined
@@ -84,7 +85,9 @@ export const AppList = ({
     return (
       <AppListCardComponent
         key={item.name}
-        description={item.description}
+        description={
+          item.slug === "camv" ? t("app_description_camv", { defaultValue: item.description }) : item.description
+        }
         title={item.name}
         logo={item.logo}
         isDefault={appIsDefault}

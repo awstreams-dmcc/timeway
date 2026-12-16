@@ -4926,5 +4926,6 @@
   "tw_err_team_org_only": "Only members of your organization can be added",
   "ADD_NEW_STRINGS_ABOVE_THIS_LINE_TO_PREVENT_MERGE_CONFLICTS": "↑↑↑↑↑↑↑↑↑↑↑↑↑ Add your new strings above here ↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑↑",
   "connect_calendar": "Connect your calendar",
-  "meeting_rerouted": "This meeting has been rerouted"
+  "meeting_rerouted": "This meeting has been rerouted",
+  "app_description_camv": "Camv is a self-hosted, LiveKit-powered video meeting room. Automatically generates a secure room link for every booking — no external account needed."
 }
