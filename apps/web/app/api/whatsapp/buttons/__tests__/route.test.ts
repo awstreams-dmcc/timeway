@@ -17,7 +17,10 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("app/api/defaultResponderForAppDir", () => ({ defaultResponderForAppDir: (h: unknown) => h }));
-vi.mock("@calcom/lib/constants", () => ({ WEBAPP_URL: "https://timeway.test" }));
+vi.mock("@calcom/lib/constants", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@calcom/lib/constants")>()),
+  WEBAPP_URL: "https://timeway.test",
+}));
 vi.mock("@calcom/features/tw-whatsapp/senderResolver", () => ({
   loadOrgSender: vi.fn(async () => null),
   configForOrg: (c: unknown) => c,
