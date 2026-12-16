@@ -183,8 +183,13 @@ export class LuckyUserService implements ILuckyUserService {
       {}
     );
 
+    // A booking organised by a candidate is already counted via organizersWithLastCreated. Crediting a
+    // host who merely attended it (a booker whose email equals a host's) charges them a turn they never
+    // took, so only credit attendee-hosts of bookings organised outside the candidate set. J7 / t_5258df4a.
+    const candidateIds = new Set(availableUsers.map((user) => user.id));
     const attendeeUserIdAndAtCreatedPair = bookingsOfAvailableUsers.reduce(
       (aggregate: { [userId: number]: Date }, booking) => {
+        if (booking.userId !== null && candidateIds.has(booking.userId)) return aggregate;
         availableUsers.forEach((user) => {
           if (aggregate[user.id]) return;
           if (!booking.attendees.map((attendee) => attendee.email).includes(user.email)) return;
