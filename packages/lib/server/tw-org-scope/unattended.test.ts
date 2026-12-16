@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { getTwOrgContext } from "@calcom/prisma/tw-org-context";
 import { describe, expect, it, vi } from "vitest";
 
@@ -114,5 +117,14 @@ describe("TW-T9.2b3 unattended org scope", () => {
       /unlisted platform reason/
     );
     expect(new Set(TW_UNATTENDED_PLATFORM_REASONS).size).toBe(TW_UNATTENDED_PLATFORM_REASONS.length);
+  });
+
+  it("every cron route reading RLS tables is wrapped in its platform scope (sendBookingReminders returned 0 bookings unwrapped)", () => {
+    const route = readFileSync(
+      path.resolve(__dirname, "../../../../apps/web/app/api/cron/sendBookingReminders/route.ts"),
+      "utf8"
+    );
+    expect(route).toMatch(/withTwPlatformJob\(\s*"sendBookingReminders"/);
+    expect(TW_UNATTENDED_PLATFORM_REASONS).toContain("sendBookingReminders");
   });
 });

@@ -32,6 +32,7 @@ function orgOf(rows: { twOrgId?: unknown }[] | null | undefined): string | null 
 export const TW_UNATTENDED_PLATFORM_REASONS = [
   // apps/web/app/api/cron/<dir>
   "bookingReminder",
+  "sendBookingReminders",
   "calendar-subscriptions",
   "calendar-subscriptions-cleanup",
   "changeTimeZone",
