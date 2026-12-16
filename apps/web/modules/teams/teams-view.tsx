@@ -29,7 +29,7 @@ function AddMembers({ team, onDone }: { team: Team; onDone: () => void }) {
     onError: (e) => showToast(translateTwError(t, e.message), "error"),
   });
   if (addable.isPending) return <p className="text-subtle text-sm">{t("loading")}</p>;
-  if (!addable.data?.length) return <p className="text-subtle text-sm">{t("no_members_found")}</p>;
+  if (!addable.data?.length) return <p className="text-subtle text-sm">{t("tw_team_everyone_added")}</p>;
   return (
     <div className="mt-3" data-testid={`team-${team.id}-add-members`}>
       <ul className="stack-y-1">
@@ -131,9 +131,14 @@ export function TeamsList() {
 export function TeamsCTA() {
   const { t } = useLocale();
   return (
-    <Button href="/settings/teams/new" data-testid="new-team-button">
-      {t("new_team")}
-    </Button>
+    <div className="flex gap-2">
+      <Button color="secondary" href="/members" data-testid="teams-invite-member">
+        {t("tw_invite_member")}
+      </Button>
+      <Button href="/settings/teams/new" data-testid="new-team-button">
+        {t("new_team")}
+      </Button>
+    </div>
   );
 }
 

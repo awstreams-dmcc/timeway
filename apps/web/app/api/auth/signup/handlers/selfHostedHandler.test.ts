@@ -106,4 +106,15 @@ describe("selfHostedHandler org invite", () => {
     await callHandler({ ...body, inviteToken: "tok" } as SignupBody);
     expect(mockJoinInvitedOrg).toHaveBeenCalledWith({ token: "tok", userId: 77, email: expect.any(String) });
   });
+  it("J9: stores the typed name, else the email local part, never blank", async () => {
+    setup();
+    mockSendVerification.mockResolvedValue({ ok: true, skipped: false });
+    await callHandler({ ...createSignupBody(), name: "  Dana Lee " } as SignupBody);
+    expect(prismaMock.user.create.mock.calls.at(-1)?.[0].data.name).toBe("Dana Lee");
+    setup();
+    mockSendVerification.mockResolvedValue({ ok: true, skipped: false });
+    const body = { ...createSignupBody(), email: "Pat.Smith@Example.com" } as SignupBody;
+    await callHandler(body);
+    expect(prismaMock.user.create.mock.calls.at(-1)?.[0].data.name).toBe("pat.smith");
+  });
 });

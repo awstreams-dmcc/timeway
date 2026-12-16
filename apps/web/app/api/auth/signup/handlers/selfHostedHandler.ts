@@ -29,7 +29,7 @@ import { joinInvitedOrg } from "@lib/tw-invite";
 import { installDefaultConferencingApp } from "../utils/installDefaultConferencingApp";
 
 export default async function handler(body: Record<string, string>) {
-  const { email, password, language, token, inviteToken } = signupSchema.parse(body);
+  const { email, password, language, token, inviteToken, name } = signupSchema.parse(body);
 
   const userRepository = getUserRepository()
 
@@ -173,6 +173,8 @@ export default async function handler(body: Record<string, string>) {
     try {
       createdUser = await userRepository.create({
         username: correctedUsername,
+        // J9: never a blank name: what the person typed, else the part of the address before the @.
+        name: name?.trim() || userEmail.split("@")[0],
         email: userEmail,
         hashedPassword,
         organizationId: null,

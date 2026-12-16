@@ -306,6 +306,13 @@ export default function Signup({
         pushGTMEvent("create_account", { email: data.email, user: data.username, lang: data.language });
       }
 
+      // J9: with email verification on, the account cannot sign in yet: say where the link went instead of
+      // bouncing through a login that refuses with "unverified email".
+      if (emailVerificationEnabled && !token) {
+        router.push(`/auth/check-inbox?email=${encodeURIComponent(data.email.toLowerCase())}`);
+        return;
+      }
+
       const gettingStartedPath = onboardingV3Enabled ? "onboarding/getting-started" : "getting-started";
       const verifyOrGettingStarted = emailVerificationEnabled ? "auth/verify-email" : gettingStartedPath;
       const constructCallBackIfUrlPresent = () => {
@@ -541,6 +548,14 @@ export default function Signup({
                           }
                         />
                       ) : null}
+                      {/* Name (J9): shown on /members and in invites */}
+                      <TextField
+                        id="signup-name"
+                        {...register("name")}
+                        label={t("tw_signup_name")}
+                        autoComplete="name"
+                        data-testid="signup-namefield"
+                      />
                       {/* Email */}
                       <TextField
                         id="signup-email"
