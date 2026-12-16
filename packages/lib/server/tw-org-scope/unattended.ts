@@ -35,6 +35,8 @@ export const TW_UNATTENDED_PLATFORM_REASONS = [
   "sendBookingReminders",
   "calendar-subscriptions",
   "calendar-subscriptions-cleanup",
+  "calendar-subscriptions-reconcile",
+  "custom-hostnames-cleanup",
   "changeTimeZone",
   "selected-calendars",
   "syncAppMeta",
@@ -53,6 +55,9 @@ export const TW_UNATTENDED_PLATFORM_REASONS = [
   "hitpay-webhook",
   "paypal-webhook",
   "vital-webhook",
+  "whatsapp-buttons-webhook", // Whatsaff button callback: booking named by signed uid, org not known up front
+  "daily-recording-webhook", // Daily recording webhook: booking found by room name
+  "helpscout-sync-webhook", // Helpscout sync: user found by email
 ] as const;
 
 export type TwUnattendedPlatformReason = (typeof TW_UNATTENDED_PLATFORM_REASONS)[number];

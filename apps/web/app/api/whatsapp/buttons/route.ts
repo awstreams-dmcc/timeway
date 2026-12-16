@@ -8,6 +8,7 @@ import { handleButtonEvent, verifyWebhookSignature } from "@calcom/features/tw-w
 import { whatsaffConfigFromEnv, whatsaffSend } from "@calcom/features/tw-whatsapp/sender";
 import { configForOrg, loadOrgSender, type OrgWaSender } from "@calcom/features/tw-whatsapp/senderResolver";
 import { WEBAPP_URL } from "@calcom/lib/constants";
+import { withTwPlatformJob } from "@calcom/lib/server/tw-org-scope/unattended";
 import prisma from "@calcom/prisma";
 
 // WC-TW-10a: Whatsaff forwards inbound WhatsApp messages here (INT-4 shape, signed with TW_WA_WEBHOOK_SECRET).
@@ -109,4 +110,4 @@ async function postHandler(request: NextRequest) {
   return NextResponse.json(outcome);
 }
 
-export const POST = defaultResponderForAppDir(postHandler);
+export const POST = defaultResponderForAppDir(withTwPlatformJob("whatsapp-buttons-webhook", postHandler));

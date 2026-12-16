@@ -20,6 +20,7 @@ import { HttpError } from "@calcom/lib/http-error";
 import logger from "@calcom/lib/logger";
 import { safeStringify } from "@calcom/lib/safeStringify";
 import { generateVideoToken } from "@calcom/lib/videoTokens";
+import { withTwPlatformJob } from "@calcom/lib/server/tw-org-scope/unattended";
 import prisma from "@calcom/prisma";
 import { getBooking } from "@calcom/web/lib/daily-webhook/getBooking";
 import { getBookingReference } from "@calcom/web/lib/daily-webhook/getBookingReference";
@@ -236,4 +237,4 @@ export async function postHandler(request: NextRequest) {
   }
 }
 
-export const POST = defaultResponderForAppDir(postHandler);
+export const POST = defaultResponderForAppDir(withTwPlatformJob("daily-recording-webhook", postHandler));
