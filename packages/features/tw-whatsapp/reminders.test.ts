@@ -25,6 +25,7 @@ const booking = (over: Record<string, unknown> = {}) => ({
   startTime: new Date("2026-12-17T08:30:00Z"),
   createdAt: new Date("2026-12-15T10:00:00Z"),
   eventType: { metadata: null },
+  user: { name: "Omar" },
   responses: { attendeePhoneNumber: "+971500005345" },
   attendees: [{ name: "A", phoneNumber: null, locale: "en", timeZone: "Asia/Dubai" }],
   ...over,
@@ -69,6 +70,8 @@ describe("runWhatsappReminders logging (J6 t_070ca8c9)", () => {
     expect(l.some((x) => x.startsWith("tw-wa-reminder whatsaff_response") && x.includes('"status":200'))).toBe(true);
     expect(l.some((x) => x.startsWith("tw-wa-reminder sent"))).toBe(true);
     expect(l.join("\n")).not.toContain("971500005345");
+    const sent = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    expect(sent.templateComponents[0].parameters[1].text).toBe("T with Omar");
   });
 
   it("logs the skip reason when the event type excludes the window", async () => {

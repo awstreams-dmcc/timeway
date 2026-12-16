@@ -97,6 +97,29 @@ describe("sender", () => {
     expect(actions.map((a) => a.ok && a.action)).toEqual(["confirm", "reschedule", "cancel"]);
   });
 
+  it("AR locale picks the ar template; body params 2 and 3 carry host and booker-tz time", () => {
+    const body = buildReminderSend({ ...booking, hostName: "Omar" }, SECRET)!;
+    expect(body.languageCode).toBe("ar");
+    const p = (body.templateComponents as Array<{ type: string; parameters: Array<{ text: string }> }>)[0].parameters.map((x) => x.text);
+    expect(p).toHaveLength(3);
+    expect(p[0]).toBe("Sara");
+    expect(p[1]).toBe("Consultation مع Omar");
+    expect(p[2]).toContain("Asia/Riyadh");
+  });
+
+  it("EN and unknown/missing locales fall back to the en template, with host and booker-tz time", () => {
+    for (const locale of ["en", "en-GB", "fr", "", null]) {
+      const body = buildReminderSend({ ...booking, hostName: "Omar", attendee: { ...booking.attendee, locale, timeZone: "Asia/Dubai" } }, SECRET)!;
+      expect(body.languageCode).toBe("en");
+      const p = (body.templateComponents as Array<{ parameters: Array<{ text: string }> }>)[0].parameters.map((x) => x.text);
+      expect(p).toHaveLength(3);
+      expect(p[1]).toBe("Consultation with Omar");
+      expect(p[2]).toContain("Asia/Dubai");
+    }
+    const noHost = buildReminderSend(booking, SECRET)!;
+    expect((noHost.templateComponents as Array<{ parameters: Array<{ text: string }> }>)[0].parameters[1].text).toBe("Consultation");
+  });
+
   it("skips without phone or config, posts x-api-key to /api/whatsapp/send", async () => {
     expect(await sendWhatsappReminder({ ...booking, attendee: { ...booking.attendee, phone: null } }, cfg)).toBe("skipped");
     expect(await sendWhatsappReminder(booking, null)).toBe("skipped");
