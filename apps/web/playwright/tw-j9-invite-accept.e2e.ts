@@ -90,11 +90,17 @@ test.describe("J9 invite accept → membership", () => {
       expect(state.invite?.acceptedAt).not.toBeNull();
       expect(state.user?.twOrgId).toBe(orgId);
 
-      // B sees the org's member list with themselves in it.
-      await bPage.goto("/members");
-      await expect(bPage.getByTestId("members-table")).toContainText(invitee.email);
     } finally {
       await bContext.close();
+    }
+
+    // B signs in again (a session is scoped to users.twOrgId when minted) and sees the org's member list with themselves in it.
+    const [b2Context, b2Page] = await invitee.apiLoginOnNewBrowser(browser);
+    try {
+      await b2Page.goto("/members");
+      await expect(b2Page.getByTestId("members-table")).toContainText(invitee.email);
+    } finally {
+      await b2Context.close();
     }
 
     // 4. A sees B as a member and no pending invite left.
