@@ -9,7 +9,7 @@
  * (WHATSAFF_API_URL, set by the workflow), so no live key, no Meta call and no production write is involved.
  * Fixtures are the QA-org shape: a fresh Timeway org + host + event type per run (test tenants only).
  */
-import { expect } from "@playwright/test";
+import { expect, request as pwRequest } from "@playwright/test";
 import { createHmac } from "node:crypto";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -85,14 +85,22 @@ test.describe("J6 acceptance: WhatsApp reminder + buttons", () => {
   test.afterAll(async () => {
     await new Promise((r) => mock?.server.close(r));
   });
+  let api: import("@playwright/test").APIRequestContext;
+  test.beforeAll(async () => {
+    // Fresh context: the project-level storageState has no cookies we want on cron/webhook calls.
+    api = await pwRequest.newContext({ baseURL: process.env.NEXT_PUBLIC_WEBAPP_URL, storageState: undefined });
+  });
+  test.afterAll(async () => {
+    await api?.dispose();
+  });
   test.afterEach(async ({ users }) => {
     await users.deleteAll();
   });
 
   test("book 2 h ahead -> reminder at the configured offset in the guest's language -> confirm tap is recorded", async ({
     users,
-    request,
   }) => {
+    const request = api;
     expect(new URL(process.env.WHATSAFF_API_URL as string).port).toBe(String((mock.server.address() as AddressInfo).port));
 
     const host = await users.create({
