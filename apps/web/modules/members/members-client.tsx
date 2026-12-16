@@ -76,7 +76,7 @@ export function MembersClient(props: {
             const locked = !isOwner && m.role === "owner";
             return (
               <tr key={m.id} className="border-subtle border-b">
-                <td className="py-2">{m.name || "—"}</td>
+                <td className="py-2">{m.name || m.email.split("@")[0]}</td>
                 <td>{m.email}</td>
                 <td>
                   {props.canManage && !locked ? (

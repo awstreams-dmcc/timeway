@@ -301,10 +301,15 @@ const useTabs = ({
         if (!orgBranding) {
           return {
             ...tab,
-            children: (tab.children ?? []).filter(
-              (child) =>
-                child.name === "profile" || (child.name === "custom_domain" && permissions?.canManageCustomDomain)
-            ),
+            children: [
+              ...(tab.children ?? []).filter(
+                (child) =>
+                  child.name === "profile" ||
+                  (child.name === "custom_domain" && permissions?.canManageCustomDomain)
+              ),
+              // J9: /members (invite, roles) is reachable from Settings.
+              { name: "members", href: "/members", trackingMetadata: { section: "organization", page: "members" } },
+            ],
             name: "organization",
             avatar: getPlaceholderAvatar(null, undefined),
           };
