@@ -3,8 +3,8 @@ import ar from "../../../packages/i18n/locales/ar/common.json";
 import en from "../../../packages/i18n/locales/en/common.json";
 import { TW_ERROR_KEYS, translateTwError } from "./tw-error-i18n";
 
-const A = ar as Record<string, string>;
-const E = en as Record<string, string>;
+const A = ar as unknown as Record<string, string>;
+const E = en as unknown as Record<string, string>;
 
 describe("TW screen strings in Arabic (J2)", () => {
   it("every mapped server message equals its English key text and has Arabic", () => {

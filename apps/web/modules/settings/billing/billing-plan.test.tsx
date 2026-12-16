@@ -9,8 +9,8 @@ const tFor =
   (dict: Record<string, string>) =>
   (key: string, o: Record<string, unknown> = {}) =>
     (dict[key] ?? (o.defaultValue as string) ?? key).replace(/\{\{(\w+)\}\}/g, (_, k) => String(o[k]));
-const t = tFor(en as Record<string, string>);
-const tAr = tFor(ar as Record<string, string>);
+const t = tFor(en as unknown as Record<string, string>);
+const tAr = tFor(ar as unknown as Record<string, string>);
 
 describe("BillingPlan", () => {
   it("admin sees plan and status", () => {
