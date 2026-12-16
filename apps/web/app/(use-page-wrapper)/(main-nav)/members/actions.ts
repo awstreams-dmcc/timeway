@@ -61,15 +61,25 @@ async function sendInviteEmail(a: {
   email: string;
   token: string;
   role: string;
+  expiresAt: Date;
+  inviterLocale?: string | null;
 }) {
   const org = await withTwOrg(prisma, a.orgId, (tx) =>
     tx.organization.findUnique({ where: { id: a.orgId }, select: { name: true } })
   );
+  // Existing account: its saved locale; a brand-new address gets the inviter's locale.
+  const existing = await prisma.user.findFirst({
+    where: { email: { equals: a.email, mode: "insensitive" } },
+    select: { locale: true },
+  });
   await new OrgMemberInviteEmail({
     to: a.email,
     orgName: org?.name ?? "your organization",
     inviterName: a.inviterName,
     role: a.role,
+    expiresAt: a.expiresAt,
+    recipientLocale: existing?.locale ?? null,
+    inviterLocale: a.inviterLocale ?? null,
     joinLink: `${WEBAPP_URL}/members/accept?token=${a.token}`,
   }).sendEmail();
 }
@@ -94,6 +104,8 @@ export async function inviteMemberAction(input: {
       email: r.email,
       token: r.token,
       role: r.role,
+      expiresAt: r.expiresAt,
+      inviterLocale: session?.user?.locale ?? null,
     });
   });
 }
@@ -110,6 +122,8 @@ export async function resendInviteAction(inviteId: string): Promise<MemberAction
       email: r.email,
       token: r.token,
       role: r.role,
+      expiresAt: r.expiresAt,
+      inviterLocale: session?.user?.locale ?? null,
     });
   });
 }

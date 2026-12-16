@@ -105,7 +105,7 @@ export async function createInvite(
     create: { orgId: a.orgId, email, ...data },
     update: data,
   });
-  return { inviteId: invite.id, email, token, role: a.role };
+  return { inviteId: invite.id, email, token, role: a.role, expiresAt: data.expiresAt };
 }
 
 /** Resend = new token + new expiry (the old link stops working); returns the token to mail. */
@@ -120,15 +120,12 @@ export async function resendInvite(
   assertCanAssign(actorRole, inv.role);
   const now = a.now ?? new Date();
   const token = newInviteToken();
+  const expiresAt = new Date(now.getTime() + INVITE_TTL_DAYS * 86400_000);
   await db.organizationInvite.update({
     where: { id: inv.id },
-    data: {
-      tokenHash: hashInviteToken(token),
-      expiresAt: new Date(now.getTime() + INVITE_TTL_DAYS * 86400_000),
-      lastSentAt: now,
-    },
+    data: { tokenHash: hashInviteToken(token), expiresAt, lastSentAt: now },
   });
-  return { email: inv.email, token, role: inv.role };
+  return { email: inv.email, token, role: inv.role, expiresAt };
 }
 
 export async function revokeInvite(db: MembersDb, a: { orgId: string; actorId: number; inviteId: string }) {
