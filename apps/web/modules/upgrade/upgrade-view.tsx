@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { showToast } from "@calcom/ui/components/toast";
 import { MARKETING_PLANS, type MarketingPlan, TAX_NOTICE } from "~/marketing/plans";
 import { postForUrl } from "~/settings/billing/billing-actions";
 import Shell from "~/shell/Shell";
@@ -30,6 +31,7 @@ export function UpgradePicker({
     else {
       setError(true);
       setBusy(null);
+      showToast("We could not start checkout. Only organization owners and admins can change the plan; otherwise try again shortly.", "error");
     }
   };
 
