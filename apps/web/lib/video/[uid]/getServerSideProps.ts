@@ -11,7 +11,9 @@ import { getCalVideoReference } from "@calcom/features/get-cal-video-reference";
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import { CAL_VIDEO_MEETING_LINK_FOR_TESTING } from "@calcom/lib/constants";
 import { isENVDev } from "@calcom/lib/env";
+import { publicLookupsForBookingUid, resolvePublicTwOrgFirst } from "@calcom/lib/server/tw-org-scope/public";
 import prisma from "@calcom/prisma";
+import { runWithTwOrg } from "@calcom/prisma/tw-org-context";
 import MarkdownIt from "markdown-it";
 import type { GetServerSidePropsContext } from "next";
 
@@ -119,7 +121,7 @@ const checkIfUserIsHost = async ({
   return !!eventType;
 };
 
-export async function getServerSideProps(context: GetServerSidePropsContext) {
+async function getVideoProps(context: GetServerSidePropsContext) {
   const { req } = context;
 
   const bookingRepo = new BookingRepository(prisma);
@@ -320,4 +322,16 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
       isLoggedInUserPartOfMeeting: isAttendee || isOrganizer,
     },
   };
+}
+
+/**
+ * J3-3: Booking is under forced RLS, so an unscoped public read finds nothing and every guest landed on
+ * /video/no-meeting-found. Resolve the booking's org from its uid (TW-T9.2b4, same as /api/ics) and run in it.
+ * An unresolved uid keeps the old behaviour (no-meeting-found).
+ */
+export async function getServerSideProps(context: GetServerSidePropsContext) {
+  const uid = typeof context.query.uid === "string" ? context.query.uid : "";
+  const twOrgId = uid ? await resolvePublicTwOrgFirst(prisma, publicLookupsForBookingUid(uid)) : null;
+  if (!twOrgId) return getVideoProps(context);
+  return runWithTwOrg(twOrgId, () => getVideoProps(context));
 }
