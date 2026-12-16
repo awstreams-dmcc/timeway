@@ -1,5 +1,4 @@
 import dayjs from "@calcom/dayjs";
-import { OnboardingPathService } from "@calcom/features/onboarding/lib/onboarding-path.service";
 import { IS_STRIPE_ENABLED, WEBAPP_URL } from "@calcom/lib/constants";
 import { prisma } from "@calcom/prisma";
 import { runWithTwPlatform } from "@calcom/prisma/tw-org-context";
@@ -7,6 +6,7 @@ import { CreationSource, MembershipRole } from "@calcom/prisma/enums";
 import { userMetadata } from "@calcom/prisma/zod-utils";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { joinInvitedOrg } from "@lib/tw-invite";
+import { buildVerifiedSignInUrl } from "@calcom/features/auth/lib/verifiedSignInUrl";
 import { z } from "zod";
 
 const verifySchema = z.object({
@@ -166,16 +166,21 @@ async function verifyEmailHandler(req: NextApiRequest, res: NextApiResponse) {
     const joined = await joinInvitedOrg({ token: inviteToken, userId: user.id, email: user.email });
     await cleanUpVerificationTokens(foundToken.id);
     // Never the plan screen for an invitee: the inviting org's plan applies.
-    if (joined) return res.redirect(`${WEBAPP_URL}/event-types`);
+    if (joined) return res.redirect(await signedInRedirect(user.email, `${WEBAPP_URL}/event-types`));
   }
-
-  const hasCompletedOnboarding = user.completedOnboarding;
 
   await moveUserToMatchingOrg({ email: user.email });
 
-  const gettingStartedPath = await OnboardingPathService.getGettingStartedPath();
+  // J9: verified and signed in, the user lands on the dashboard.
+  return res.redirect(await signedInRedirect(user.email, `${WEBAPP_URL}/event-types`));
+}
 
-  return res.redirect(`${WEBAPP_URL}${hasCompletedOnboarding ? "/event-types" : gettingStartedPath}`);
+/**
+ * J9: the verify link signs the user in (the mailbox is proven) and lands on \`destination\`.
+ * Falls back to the plain destination (login wall) only when no auth secret is configured.
+ */
+async function signedInRedirect(email: string, destination: string) {
+  return (await buildVerifiedSignInUrl({ email, callbackUrl: destination })) ?? destination;
 }
 
 export async function cleanUpVerificationTokens(id: number) {
