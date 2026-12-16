@@ -1,4 +1,5 @@
 import { handleStripeWebhook } from "@calcom/app-store/stripepayment/lib/webhook";
+import { withTwPlatformJob } from "@calcom/lib/server/tw-org-scope/unattended";
 import type { NextApiRequest, NextApiResponse } from "next";
 import getRawBody from "raw-body";
 
@@ -20,7 +21,7 @@ function rawBodyErrorStatus(error: unknown): number | null {
   return null;
 }
 
-export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ message: "Method not allowed" });
@@ -45,3 +46,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   });
   return res.status(result.httpStatus).json({ received: result.httpStatus === 200, outcome: result.outcome });
 }
+
+// TW-T9: the Connect event names a PaymentIntent id, not a booking uid; lookups run in platform scope
+// "stripe-webhook". Signature, connected-account and amount checks inside handleStripeWebhook are unchanged.
+export default withTwPlatformJob("stripe-webhook", handler);
