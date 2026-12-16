@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { Button } from "@calcom/ui/components/button";
 import { Dialog, DialogContent, DialogFooter } from "@calcom/ui/components/dialog";
 import { TextField } from "@calcom/ui/components/form";
@@ -20,6 +21,7 @@ type Props = {
 
 /** TW-MEMBERS: invites a person by email; the server action checks owner/admin again and mails the link. */
 export function InviteMemberModal(props: Props) {
+  const { t } = useLocale();
   const roles = props.roles ?? ["admin", "member"];
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<string>("member");
@@ -33,17 +35,20 @@ export function InviteMemberModal(props: Props) {
     const r = await inviteMemberAction({ email, role });
     setBusy(false);
     if (!r.ok) return setError(r.error);
-    showToast(`Invitation sent to ${email.trim()}`, "success");
+    showToast(
+      t("tw_invitation_sent_to", { email: email.trim(), interpolation: { escapeValue: false } }),
+      "success"
+    );
     props.onInvited?.();
     close();
   };
 
   return (
     <Dialog open onOpenChange={(o) => !o && close()}>
-      <DialogContent title="Invite a member" description="We email them a link that works for 7 days.">
+      <DialogContent title={t("tw_invite_a_member")} description={t("tw_invite_link_expiry")}>
         <div className="space-y-4">
           <TextField
-            label="Email"
+            label={t("email")}
             type="email"
             name="invite-email"
             value={email}
@@ -51,7 +56,7 @@ export function InviteMemberModal(props: Props) {
             autoFocus
           />
           <label className="text-emphasis block text-sm font-medium" htmlFor="invite-role">
-            Role
+            {t("role")}
             <select
               id="invite-role"
               className="border-default mt-1 block w-full rounded-md border px-3 py-2 text-sm"
@@ -59,7 +64,7 @@ export function InviteMemberModal(props: Props) {
               onChange={(e) => setRole(e.target.value)}>
               {roles.map((r) => (
                 <option key={r} value={r}>
-                  {r}
+                  {t(`tw_role_${r}`)}
                 </option>
               ))}
             </select>
@@ -68,10 +73,10 @@ export function InviteMemberModal(props: Props) {
         </div>
         <DialogFooter showDivider>
           <Button color="secondary" onClick={close}>
-            Cancel
+            {t("cancel")}
           </Button>
           <Button loading={busy} disabled={!email.trim()} onClick={submit}>
-            Send invite
+            {t("tw_send_invite")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -65,7 +65,8 @@ const DubAnalytics = dynamic(() => import("@dub/analytics/react").then((m) => m.
 
 // Same answer as dayjs.tz.guess() (which reads Intl) without putting dayjs on this route.
 const IS_EUROPE =
-  typeof Intl !== "undefined" && (Intl.DateTimeFormat().resolvedOptions().timeZone ?? "").startsWith("Europe");
+  typeof Intl !== "undefined" &&
+  (Intl.DateTimeFormat().resolvedOptions().timeZone ?? "").startsWith("Europe");
 
 const TurnstileCaptcha = dynamic(() => import("@calcom/web/modules/auth/components/Turnstile"), {
   ssr: false,
@@ -431,7 +432,12 @@ export default function Signup({
                 <div className="flex flex-col gap-2">
                   {inviteOrgName && (
                     <p className="font-medium text-emphasis text-base" data-testid="invite-org-banner">
-                      You were invited to join <strong>{inviteOrgName}</strong>. Create your account to accept.
+                      <ServerTrans
+                        t={t}
+                        i18nKey="tw_invited_to_join"
+                        values={{ org: inviteOrgName }}
+                        components={[<strong key="org" />]}
+                      />
                     </p>
                   )}
                   <h1 className="font-cal text-[28px] leading-none">
@@ -530,15 +536,8 @@ export default function Signup({
                           setPremium={(value) => setPremiumUsername(value)}
                           addOnLeading={
                             orgSlug
-                              ? truncateDomain(
-                                  `${WEBAPP_URL.replace(
-                                    URL_PROTOCOL_REGEX,
-                                    ""
-                                  )}/`
-                                )
-                              : truncateDomain(
-                                  `${WEBSITE_URL.replace(URL_PROTOCOL_REGEX, "")}/`
-                                )
+                              ? truncateDomain(`${WEBAPP_URL.replace(URL_PROTOCOL_REGEX, "")}/`)
+                              : truncateDomain(`${WEBSITE_URL.replace(URL_PROTOCOL_REGEX, "")}/`)
                           }
                         />
                       ) : null}
@@ -651,7 +650,9 @@ export default function Signup({
                               // If username is present we save it to check for premium
                               localStorage.setItem("username", prepopulateFormValues.username);
                             }
-                            await signIn("google", { callbackUrl: `${WEBAPP_URL}/getting-started?from=signup` });
+                            await signIn("google", {
+                              callbackUrl: `${WEBAPP_URL}/getting-started?from=signup`,
+                            });
                             return;
                           }}>
                           {t("continue_with_google")}
@@ -691,7 +692,9 @@ export default function Signup({
                             if (prepopulateFormValues?.username) {
                               localStorage.setItem("username", prepopulateFormValues.username);
                             }
-                            await signIn("azure-ad", { callbackUrl: `${WEBAPP_URL}/getting-started?from=signup` });
+                            await signIn("azure-ad", {
+                              callbackUrl: `${WEBAPP_URL}/getting-started?from=signup`,
+                            });
                             return;
                           }}>
                           {t("continue_with_microsoft")}
@@ -737,7 +740,9 @@ export default function Signup({
                   <div className="flex flex-col text-sm">
                     <div className="flex gap-1">
                       <p className="text-subtle">{t("already_have_account")}</p>
-                      <Link href="/auth/login" className="inline-flex min-h-6 items-center text-emphasis hover:underline">
+                      <Link
+                        href="/auth/login"
+                        className="inline-flex min-h-6 items-center text-emphasis hover:underline">
                         {t("sign_in")}
                       </Link>
                     </div>

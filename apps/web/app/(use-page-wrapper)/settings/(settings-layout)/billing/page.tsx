@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 export const generateMetadata = async () =>
   await _generateMetadata(
     (t) => t("billing"),
-    () => "Your current plan.",
+    (t) => t("tw_billing_desc"),
     undefined,
     undefined,
     "/settings/billing"
@@ -52,12 +52,13 @@ const Page = async ({ searchParams }: { searchParams?: Promise<{ checkout?: stri
 
   const t = await getTranslate();
   return (
-    <SettingsHeader title={t("billing")} description="Your current plan." borderInShellHeader={true}>
+    <SettingsHeader title={t("billing")} description={t("tw_billing_desc")} borderInShellHeader={true}>
       <BillingPlan
         role={view.role}
         plan={view.plan}
         trialEndsAt={trialEndsAt}
         checkoutReturned={checkoutReturned}
+        t={t}
       />
     </SettingsHeader>
   );

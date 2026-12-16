@@ -13,6 +13,7 @@ import { setOrgSender } from "@calcom/features/tw-whatsapp/senderResolver";
 import { prisma } from "@calcom/prisma";
 import { withTwOrg } from "@calcom/prisma/tw-org-context";
 import { buildLegacyRequest } from "@lib/buildLegacyCtx";
+import { translateTwErrorServer } from "@lib/tw-error-i18n.server";
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 
@@ -36,10 +37,17 @@ export async function saveEventWhatsappSettingsAction(
   input: WaEventSettings
 ): Promise<WorkflowActionResult> {
   const s = await scope();
-  if (!s) return { ok: false, error: "Sign in to change reminder settings" };
+  if (!s) return { ok: false, error: await translateTwErrorServer("Sign in to change reminder settings") };
   const windows = parseWindows(input?.reminderWindows);
-  if (!windows) return { ok: false, error: "Reminder windows must be whole minutes between 1 and 20160 (up to 5)" };
-  if (!Number.isInteger(eventTypeId)) return { ok: false, error: "Unknown event type" };
+  if (!windows)
+    return {
+      ok: false,
+      error: await translateTwErrorServer(
+        "Reminder windows must be whole minutes between 1 and 20160 (up to 5)"
+      ),
+    };
+  if (!Number.isInteger(eventTypeId))
+    return { ok: false, error: await translateTwErrorServer("Unknown event type") };
   const next: WaEventSettings = {
     enabled: input.enabled === true,
     confirmation: input.confirmation === true,
@@ -63,23 +71,32 @@ export async function saveEventWhatsappSettingsAction(
       });
       return true;
     });
-    if (!done) return { ok: false, error: "Event type not found" };
+    if (!done) return { ok: false, error: await translateTwErrorServer("Event type not found") };
     revalidatePath("/workflows");
     return { ok: true };
   } catch (e) {
     console.error("save wa settings failed", e instanceof Error ? e.message : "error");
-    return { ok: false, error: "Something went wrong" };
+    return { ok: false, error: await translateTwErrorServer("Something went wrong") };
   }
 }
 
 export async function saveOrgSenderAction(input: unknown): Promise<WorkflowActionResult> {
   const s = await scope();
-  if (!s) return { ok: false, error: "Sign in to change the sender" };
-  if (!s.isAdmin) return { ok: false, error: "Only an owner or admin can change the WhatsApp sender" };
+  if (!s) return { ok: false, error: await translateTwErrorServer("Sign in to change the sender") };
+  if (!s.isAdmin)
+    return {
+      ok: false,
+      error: await translateTwErrorServer("Only an owner or admin can change the WhatsApp sender"),
+    };
   const choice = parseSenderChoice(input);
-  if (!choice) return { ok: false, error: "Choose the shared number or one of your own numbers" };
+  if (!choice)
+    return {
+      ok: false,
+      error: await translateTwErrorServer("Choose the shared number or one of your own numbers"),
+    };
   const cfg = whatsaffConfigFromEnv();
-  if (!cfg && choice.mode === "own") return { ok: false, error: "WhatsApp is not configured" };
+  if (!cfg && choice.mode === "own")
+    return { ok: false, error: await translateTwErrorServer("WhatsApp is not configured") };
   try {
     const r = await setOrgSender(
       prisma as unknown as Parameters<typeof setOrgSender>[0],
@@ -87,11 +104,15 @@ export async function saveOrgSenderAction(input: unknown): Promise<WorkflowActio
       choice,
       cfg ?? { apiUrl: "", apiKey: "" }
     );
-    if (!r.ok) return { ok: false, error: "That number is not active on your Whatsaff account" };
+    if (!r.ok)
+      return {
+        ok: false,
+        error: await translateTwErrorServer("That number is not active on your Whatsaff account"),
+      };
     revalidatePath("/workflows");
     return { ok: true };
   } catch (e) {
     console.error("save wa sender failed", e instanceof Error ? e.message : "error");
-    return { ok: false, error: "Something went wrong" };
+    return { ok: false, error: await translateTwErrorServer("Something went wrong") };
   }
 }
