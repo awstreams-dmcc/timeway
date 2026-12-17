@@ -21,4 +21,16 @@ describe("applyPlanChoice", () => {
     const again = applyPlanChoice(first, "pro", new Date("2027-01-10T00:00:00.000Z"));
     expect(again.planTrialEndsAt).toBe("2026-12-30T00:00:00.000Z");
   });
+  it("switching pro -> free clears the trial dates", () => {
+    const pro = applyPlanChoice({ isPremium: true }, "pro", now);
+    const free = applyPlanChoice(pro, "free", now);
+    expect(free).toEqual({ isPremium: true, selectedPlan: "free" });
+    expect(free.planTrialStartedAt).toBeUndefined();
+    expect(free.planTrialEndsAt).toBeUndefined();
+  });
+  it("free -> pro again starts a fresh trial after the clear", () => {
+    const free = applyPlanChoice(applyPlanChoice({}, "pro", now), "free", now);
+    const later = new Date("2027-02-01T00:00:00.000Z");
+    expect(applyPlanChoice(free, "pro", later).planTrialEndsAt).toBe("2027-02-15T00:00:00.000Z");
+  });
 });

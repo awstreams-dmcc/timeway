@@ -9,7 +9,7 @@ type Meta = Record<string, unknown>;
 
 /**
  * Pure: merge the onboarding plan choice into user.metadata. A Pro choice records a 14-day trial
- * once; re-selecting Pro never extends it. Choosing another plan keeps an existing trial record.
+ * once; re-selecting Pro never extends it. Choosing Free clears the trial dates; Team keeps an existing trial record.
  */
 export function applyPlanChoice(
   current: unknown,
@@ -21,6 +21,10 @@ export function applyPlanChoice(
   if (plan === "pro" && !meta.planTrialEndsAt) {
     meta.planTrialStartedAt = now.toISOString();
     meta.planTrialEndsAt = new Date(now.getTime() + PRO_TRIAL_DAYS * 86_400_000).toISOString();
+  }
+  if (plan === "free") {
+    delete meta.planTrialStartedAt;
+    delete meta.planTrialEndsAt;
   }
   return meta;
 }
