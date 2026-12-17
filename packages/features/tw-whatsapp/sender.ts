@@ -62,6 +62,8 @@ export async function whatsaffSend(
 export type ReminderBooking = {
   uid: string;
   title: string;
+  /** Event type title; the stored booking title mixes languages ("Team call بين A وB"), so the reminder rebuilds it per language. */
+  eventTitle?: string | null;
   startTime: Date;
   /** Organizer (host) display name; folded into body param {{2}} so the approved 3-param templates stay valid. */
   hostName?: string | null;
@@ -105,7 +107,7 @@ export function buildReminderSend(b: ReminderBooking, payloadSecret: string): Re
     templateName: REMINDER_TEMPLATE_NAME,
     languageCode: lang,
     templateComponents: reminderSendComponents(
-      { name: b.attendee.name || (lang === "ar" ? "عميلنا" : "there"), title: titleWithHost(b.title, b.hostName, lang), when: formatWhen(b.startTime, b.attendee.timeZone, lang) },
+      { name: b.attendee.name || (lang === "ar" ? "عميلنا" : "there"), title: titleWithHost(b.eventTitle?.trim() || b.title, b.hostName, lang), when: formatWhen(b.startTime, b.attendee.timeZone, lang) },
       payloads
     ),
     // Ledger tag (WC-TW-9d meta_message_ledger.callback_ref -> source "timeway").

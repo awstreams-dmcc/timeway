@@ -52,7 +52,7 @@ async function postHandler(request: NextRequest) {
           endTime: true,
           metadata: true,
           responses: true,
-          attendees: { select: { email: true, phoneNumber: true }, orderBy: { id: "asc" } },
+          attendees: { select: { email: true, phoneNumber: true, locale: true }, orderBy: { id: "asc" } },
         },
       });
       if (!b) return null;
@@ -69,6 +69,7 @@ async function postHandler(request: NextRequest) {
         metadata: b.metadata,
         attendeePhones: phones,
         attendeeEmail: b.attendees[0]?.email ?? null,
+        attendeeLocale: b.attendees[0]?.locale ?? null,
       };
     },
     // Conditional jsonb merge: two concurrent taps write one timestamp, other metadata keys survive.

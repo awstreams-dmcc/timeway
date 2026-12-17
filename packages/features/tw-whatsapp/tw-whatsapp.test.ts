@@ -191,6 +191,29 @@ describe("button handler mapping", () => {
     expect(d.cancel).not.toHaveBeenCalled();
     expect(d.markConfirmed).not.toHaveBeenCalled();
   });
+
+  it("replies in the booking's locale (ar -> Arabic, en/unknown -> English)", async () => {
+    const ar = deps({ attendeeLocale: "ar" });
+    await handleButtonEvent(ev("confirm"), SECRET, ar);
+    expect(ar.reply).toHaveBeenCalledWith(phone, "شكراً لك، تم تأكيد موعدك.");
+    const ar2 = deps({ attendeeLocale: "ar-EG" });
+    await handleButtonEvent(ev("reschedule"), SECRET, ar2);
+    expect(ar2.reply).toHaveBeenCalledWith(phone, `اختر موعداً جديداً من هنا: https://timeway.co/reschedule/${UID}`);
+    const ar3 = deps({ attendeeLocale: "ar", status: "CANCELLED" });
+    await handleButtonEvent(ev("cancel"), SECRET, ar3);
+    expect(ar3.reply).toHaveBeenCalledWith(phone, "تم إلغاء هذا الموعد مسبقاً.");
+    const en = deps({ attendeeLocale: "en" });
+    await handleButtonEvent(ev("confirm"), SECRET, en);
+    expect(en.reply).toHaveBeenCalledWith(phone, "Thanks, your booking is confirmed.");
+  });
+
+  it("reminder body uses the event type title, not the mixed-language booking title", () => {
+    const base = { uid: UID, title: "Team call بين MD Test وRR Four", eventTitle: "Team call", hostName: "MD Test", startTime: START };
+    const en = buildReminderSend({ ...base, attendee: { name: "S", phone: "+966501234567", locale: "en", timeZone: "Asia/Riyadh" } }, SECRET) as { templateComponents: Array<{ parameters: Array<{ text: string }> }> };
+    expect(en.templateComponents[0].parameters[1].text).toBe("Team call with MD Test");
+    const ar = buildReminderSend({ ...base, attendee: { name: "S", phone: "+966501234567", locale: "ar", timeZone: "Asia/Riyadh" } }, SECRET) as typeof en;
+    expect(ar.templateComponents[0].parameters[1].text).toBe("Team call مع MD Test");
+  });
 });
 
 describe("webhook signature", () => {

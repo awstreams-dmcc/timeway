@@ -66,7 +66,7 @@ export async function runWhatsappReminders(
         title: true,
         startTime: true,
         createdAt: true,
-        eventType: { select: { metadata: true } },
+        eventType: { select: { metadata: true, title: true } },
         user: { select: { name: true } },
         responses: true,
         attendees: {
@@ -125,6 +125,7 @@ export async function runWhatsappReminders(
           {
             uid: b.uid,
             title: b.title,
+            eventTitle: b.eventType?.title ?? null,
             startTime: b.startTime,
             hostName: b.user?.name ?? null,
             attendee: { name: a.name, phone, locale: a.locale, timeZone: a.timeZone },
