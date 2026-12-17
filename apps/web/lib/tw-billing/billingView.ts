@@ -1,10 +1,17 @@
 import type { PassportConfig, PlanView } from "./entitlement";
 import { fetchPlan } from "./entitlement";
+import { type CurrentSubscription, fetchCurrentSubscription } from "./passportBilling";
 
 export type BillingView =
   | { kind: "login" }
   | { kind: "notFound" }
-  | { kind: "page"; role: "admin" | "member"; plan: PlanView; orgId: string };
+  | {
+      kind: "page";
+      role: "admin" | "member";
+      plan: PlanView;
+      orgId: string;
+      sub: CurrentSubscription | null;
+    };
 
 export type BillingDeps = {
   /** CustomHostnameRepository.listAdminOrgIds: orgs where the user is owner or admin. */
@@ -32,5 +39,11 @@ export async function loadBillingView(
   if (!isAdmin && !(await deps.isMemberOfOrg(userId, sessionOrgId))) return { kind: "notFound" };
   const ref = await deps.getExternalRef(sessionOrgId);
   const plan: PlanView = ref ? await fetchPlan(ref, deps.passport) : { state: "unreachable" };
-  return { kind: "page", role: isAdmin ? "admin" : "member", plan, orgId: sessionOrgId };
+  // Admins only: the card's interval, price and renewal. Free or unreachable plans have none.
+  const paid = plan.state === "ok" && ["ACTIVE", "TRIALING", "PAST_DUE"].includes(plan.status.toUpperCase());
+  const sub =
+    isAdmin && ref && paid && plan.state === "ok"
+      ? await fetchCurrentSubscription(ref, plan.planCode, deps.passport)
+      : null;
+  return { kind: "page", role: isAdmin ? "admin" : "member", plan, orgId: sessionOrgId, sub };
 }
