@@ -39,6 +39,7 @@ const en = {
   monthly: "Monthly",
   yearly: "Yearly",
   billingInterval: "Billing interval",
+  billingUnavailable: "Billing unavailable",
   checkoutError:
     "We could not start checkout. Only organization owners and admins can change the plan; otherwise try again shortly.",
 } as const;
@@ -73,6 +74,7 @@ const ar: Record<FrontKey, string> = {
   monthly: "شهري",
   yearly: "سنوي",
   billingInterval: "فترة الفوترة",
+  billingUnavailable: "الفوترة غير متاحة",
   checkoutError:
     "تعذّر بدء الدفع. يمكن لمالكي المؤسسة ومديريها فقط تغيير الخطة؛ وإلا فحاول مجدداً بعد قليل.",
 };
