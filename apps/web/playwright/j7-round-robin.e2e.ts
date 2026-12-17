@@ -123,6 +123,44 @@ test("J7 round-robin team booking: three bookings alternate A/B/A, notify the ri
   });
 });
 
+test("J7 Save on a team event type sends eventTypesHeavy.update and persists (dead header Save regression)", async ({
+  page,
+  users,
+}) => {
+  const memberA = await users.create(
+    { name: "J7 Saver A" },
+    {
+      hasTeam: true,
+      teammates: [{ name: "J7 Saver B" }],
+      schedulingType: SchedulingType.ROUND_ROBIN,
+      teamEventTitle: "Team call",
+      teamEventSlug: TEAM_CALL_SLUG,
+    }
+  );
+  const { team } = await memberA.getFirstTeamMembership();
+  const teamEvent = await memberA.getFirstTeamEvent(team.id, SchedulingType.ROUND_ROBIN);
+  await memberA.apiLogin();
+  await page.goto(`/event-types/${teamEvent.id}?tabName=setup`);
+  const title = page.locator("[name=title]");
+  await title.waitFor();
+  const newTitle = `Team call ${Date.now()}`;
+  await title.fill(newTitle);
+  const saveButton = page.getByTestId("update-eventtype");
+  await expect(saveButton).toBeEnabled();
+  // The header Save sits outside the form; a streamed hidden copy of the form used to swallow the
+  // click natively (no request). Read the actual request, not just the toast.
+  const [request] = await Promise.all([
+    page.waitForRequest((r) => r.url().includes("eventTypesHeavy/update") && r.method() === "POST", {
+      timeout: 15_000,
+    }),
+    saveButton.click(),
+  ]);
+  expect(request.postData() ?? "").toContain(`"id":${teamEvent.id}`);
+  await expect
+    .poll(async () => (await prisma.eventType.findUniqueOrThrow({ where: { id: teamEvent.id } })).title)
+    .toBe(newTitle);
+});
+
 async function selectNthSlot(page: import("@playwright/test").Page, n: number) {
   // The booker hydrates the calendar after the first user input (headless never produces one on its
   // own, see j3-book.e2e.ts). Send the input a visitor would, then pick slot n of the first day.
