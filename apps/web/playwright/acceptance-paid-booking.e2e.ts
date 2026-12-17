@@ -173,8 +173,12 @@ test.describe("Acceptance: paid booking (Stripe test)", () => {
 
     // --- receipt / confirmation email reached the booker (when the mail catcher is on)
     if (emails?.search) {
-      const received = await getEmailsReceivedByUser({ emails, userEmail: bookerEmail });
-      expect(received?.total ?? 0).toBeGreaterThan(0);
+      await expect
+        .poll(async () => (await getEmailsReceivedByUser({ emails, userEmail: bookerEmail }))?.total ?? 0, {
+          timeout: 45_000,
+          message: "confirmation email to the booker",
+        })
+        .toBeGreaterThan(0);
     }
 
     // --- cancel -> refund per policy ("always"), on the connected account
