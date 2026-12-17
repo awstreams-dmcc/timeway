@@ -1,4 +1,4 @@
-import { loadTranslations } from "@calcom/i18n/server";
+import { loadShellTranslations, loadTranslations } from "@calcom/i18n/server";
 import { headers } from "next/headers";
 import { getRequestLocale } from "./requestLocale";
 
@@ -9,14 +9,15 @@ import { getRequestLocale } from "./requestLocale";
  * (use-page-wrapper) and (booking-page-wrapper) groups, e2e/session-warmup and the lazy 404 body.
  * Callers are async server components: `<AppProviders {...await getAppProviderProps()}>`.
  */
-export async function getAppProviderProps() {
+export async function getAppProviderProps({ lean = false }: { lean?: boolean } = {}) {
   const h = await headers();
   const nonce = h.get("x-csp-nonce") ?? "";
   const country = h.get("cf-ipcountry") || h.get("x-vercel-ip-country") || "Unknown";
   const { locale, isEmbed } = await getRequestLocale();
   const ns = "common";
-  const translations = await loadTranslations(locale, ns);
-  return { nonce, country, locale, isEmbed, ns, translations };
+  // lean (PERF-5b-b round 2): public booker route, shell strings only; the booker fetches the rest.
+  const translations = lean ? await loadShellTranslations(locale, ns) : await loadTranslations(locale, ns);
+  return { nonce, country, locale, isEmbed, ns, translations, partial: lean };
 }
 
 export type AppProviderProps = Awaited<ReturnType<typeof getAppProviderProps>>;

@@ -10,6 +10,8 @@ export type AppProvidersValue = {
   isEmbed: boolean;
   ns: string;
   translations: Record<string, string>;
+  /** translations holds only the booker first-paint strings (see loadShellTranslations). */
+  partial?: boolean;
 };
 
 export function AppProviders({
@@ -20,10 +22,11 @@ export function AppProviders({
   isEmbed,
   ns,
   translations,
+  partial,
 }: AppProvidersValue & { children: React.ReactNode }) {
   return (
     <Providers isEmbed={isEmbed} nonce={nonce} country={country}>
-      <AppRouterI18nProvider translations={translations} locale={locale} ns={ns}>
+      <AppRouterI18nProvider translations={translations} locale={locale} ns={ns} partial={partial}>
         {children}
       </AppRouterI18nProvider>
     </Providers>

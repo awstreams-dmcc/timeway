@@ -39,7 +39,8 @@ export const useLocale = (): useLocaleReturnType => {
 
   if (appRouterContext) {
     const { translations, locale, ns } = customI18nContext ?? appRouterContext;
-    const instanceKey = `${locale}-${ns}`;
+    // The booker route first renders a shell subset, then the full dictionary for the same locale.
+    const instanceKey = `${locale}-${ns}-${Object.keys(translations).length}`;
     let instance = serverI18nInstances.get(instanceKey);
     if (!instance) {
       const { t, i18n } = createLightI18n(locale, ns, translations);
