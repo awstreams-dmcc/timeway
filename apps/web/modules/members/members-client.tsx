@@ -12,6 +12,7 @@ import {
 } from "app/(use-page-wrapper)/(main-nav)/members/actions";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { runAction } from "./safeAction";
 import { InviteMemberModal } from "~/users/components/UserTable/InviteMemberModal";
 
 type Role = "owner" | "admin" | "member";
@@ -36,7 +37,7 @@ export function MembersClient(props: {
 
   const act = async (id: string, fn: () => Promise<MemberActionResult>, okMsg: string) => {
     setBusyId(id);
-    const r = await fn();
+    const r = await runAction(fn, { stale: t("tw_app_updated_reload"), failed: t("something_went_wrong") });
     setBusyId(null);
     if (r.ok) {
       showToast(okMsg, "success");

@@ -917,6 +917,7 @@ export class UserRepository {
     const availability = getAvailabilityFromSchedule(DEFAULT_SCHEDULE);
 
     const user = await this.prismaClient.user.create({
+      include: { schedules: { select: { id: true } } },
       data: {
         username,
         email: email,
@@ -927,6 +928,8 @@ export class UserRepository {
         schedules: {
           create: {
             name: t("default_schedule_name"),
+            // The schedule lives in the user's zone (J9), not the DB default.
+            ...(rest.timeZone ? { timeZone: rest.timeZone } : {}),
             availability: {
               createMany: {
                 data: availability.map((schedule) => ({
@@ -955,6 +958,15 @@ export class UserRepository {
         ...rest,
       },
     });
+
+    // J9: a new user is bookable from day one: the schedule just created is their default.
+    const firstScheduleId = user.schedules?.[0]?.id;
+    if (firstScheduleId) {
+      await this.prismaClient.user.update({
+        where: { id: user.id },
+        data: { defaultScheduleId: firstScheduleId },
+      });
+    }
 
     return user;
   }

@@ -6,6 +6,7 @@ import { acceptInviteAction } from "app/(use-page-wrapper)/(main-nav)/members/ac
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { runAction } from "./safeAction";
 
 export function AcceptInviteClient({ token }: { token: string }) {
   const { t } = useLocale();
@@ -22,7 +23,10 @@ export function AcceptInviteClient({ token }: { token: string }) {
         loading={busy}
         onClick={async () => {
           setBusy(true);
-          const r = await acceptInviteAction(token);
+          const r = await runAction(() => acceptInviteAction(token), {
+            stale: t("tw_app_updated_reload"),
+            failed: t("something_went_wrong"),
+          });
           if (r.ok) {
             // The session JWT still carries the old twOrgId; re-issue it before leaving this page.
             await update();

@@ -100,6 +100,14 @@ const FEATURES = [
   },
 ];
 
+function browserTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function truncateDomain(domain: string) {
   const maxLength = 25;
   const cleanDomain = domain.replace(URL_PROTOCOL_REGEX, "");
@@ -266,6 +274,7 @@ export default function Signup({
         {
           ...data,
           language: i18n.language,
+          timeZone: browserTimeZone(),
           token,
           inviteToken: inviteToken ?? undefined,
         },

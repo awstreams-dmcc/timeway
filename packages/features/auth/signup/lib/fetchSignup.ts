@@ -5,6 +5,7 @@ type SignupData = {
   email: string;
   password: string;
   language: string;
+  timeZone?: string;
   token?: string;
   inviteToken?: string;
 };

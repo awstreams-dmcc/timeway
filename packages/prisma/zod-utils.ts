@@ -844,6 +844,8 @@ export const signupSchema = z.object({
     });
   }),
   language: z.string().optional(),
+  // J9: the sign-up browser's IANA time zone; unknown/invalid values are ignored server-side.
+  timeZone: z.string().max(64).optional(),
   token: z.string().optional(),
   // Org member invite token (tw-members); distinct from the team `token` above.
   inviteToken: z.string().optional(),
