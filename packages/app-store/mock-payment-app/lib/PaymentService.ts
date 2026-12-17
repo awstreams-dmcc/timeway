@@ -60,8 +60,9 @@ class MockPaymentService implements IAbstractPaymentService {
   async update(): Promise<Payment> {
     throw new Error("Method not implemented.");
   }
-  async refund(): Promise<Payment> {
-    throw new Error("Method not implemented.");
+  async refund(paymentId: Payment["id"]): Promise<Payment> {
+    // Mock gateway: no provider to call, so a refund is just the row flip (E2E and local dev only).
+    return prisma.payment.update({ where: { id: paymentId }, data: { refunded: true } });
   }
 
   async collectCard(
