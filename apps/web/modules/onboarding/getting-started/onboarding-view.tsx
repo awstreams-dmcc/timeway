@@ -84,6 +84,9 @@ export const OnboardingView = ({ userEmail }: OnboardingViewProps) => {
       { plan: choice },
       {
         onSuccess: () => {
+          // Free after a Pro trial: Passport is the plan of record, so cancel its subscription too (best effort:
+          // a user with no subscription or no admin role gets a 4xx/502 and simply keeps the Free choice).
+          if (choice === "free") void fetch("/api/tw-billing/downgrade", { method: "POST" }).catch(() => undefined);
           startTransition(() => {
             // Team (and org) go to the organization onboarding screen; Free and Pro go to personal settings.
             router.push(

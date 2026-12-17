@@ -105,6 +105,22 @@ describe("portal", () => {
   });
 });
 
+describe("Pro->Free cancel (t_5684a208)", () => {
+  it("posts the org to Passport's cancel endpoint and returns the billing page", async () => {
+    const { d, fetchImpl } = deps({ canceled: true });
+    const r = await startBillingSession(7, null, ORG, { kind: "cancel" }, d);
+    expect(r).toEqual({ status: 200, url: "https://app.timeway.test/settings/billing" });
+    const c = call(fetchImpl);
+    expect(c.path).toBe("/v1/billing/change-plan/cancel");
+    expect(c.body).toEqual({ organizationId: REF });
+  });
+  it("members are refused and Passport is never called", async () => {
+    const { d, fetchImpl } = deps({}, { listAdminOrgIds: async () => [] });
+    expect((await startBillingSession(7, null, ORG, { kind: "cancel" }, d)).status).toBe(403);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
 describe("passport failure logging", () => {
   const fail = (fetchImpl: unknown) =>
     deps(
