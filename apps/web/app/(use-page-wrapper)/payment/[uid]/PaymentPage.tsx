@@ -31,6 +31,7 @@ type PaymentPageProps = {
   };
   clientSecret?: string | null;
   stripeAccount?: string | null;
+  stripePublishableKey?: string | null;
   booking: {
     id: number;
     uid: string;
@@ -189,10 +190,11 @@ const PaymentPage: FC<PaymentPageProps> = (props) => {
                   )}
                   {props.payment.appId === "stripe" && !props.payment.success && !props.payment.refunded && (
                     <>
-                      {props.clientSecret && props.stripeAccount ? (
+                      {props.clientSecret && props.stripeAccount && props.stripePublishableKey ? (
                         <StripePaymentForm
                           clientSecret={props.clientSecret}
                           stripeAccount={props.stripeAccount}
+                          publishableKey={props.stripePublishableKey}
                           bookingUid={props.booking.uid}
                         />
                       ) : (

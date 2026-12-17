@@ -1,6 +1,5 @@
 "use client";
 
-import process from "node:process";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import type { Stripe } from "@stripe/stripe-js";
@@ -10,11 +9,12 @@ import { useMemo, useState } from "react";
 
 const stripePromises = new Map<string, Promise<Stripe | null>>();
 
-function getConnectedStripe(stripeAccount: string): Promise<Stripe | null> {
-  let promise = stripePromises.get(stripeAccount);
+function getConnectedStripe(publishableKey: string, stripeAccount: string): Promise<Stripe | null> {
+  const cacheKey = `${publishableKey}:${stripeAccount}`;
+  let promise = stripePromises.get(cacheKey);
   if (!promise) {
-    promise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY || "", { stripeAccount });
-    stripePromises.set(stripeAccount, promise);
+    promise = loadStripe(publishableKey, { stripeAccount });
+    stripePromises.set(cacheKey, promise);
   }
   return promise;
 }
@@ -82,9 +82,13 @@ function CheckoutForm({ bookingUid }: { bookingUid: string }) {
 export function StripePaymentForm(props: {
   clientSecret: string;
   stripeAccount: string;
+  publishableKey: string;
   bookingUid: string;
 }) {
-  const stripePromise = useMemo(() => getConnectedStripe(props.stripeAccount), [props.stripeAccount]);
+  const stripePromise = useMemo(() => getConnectedStripe(props.publishableKey, props.stripeAccount), [
+    props.publishableKey,
+    props.stripeAccount,
+  ]);
   return (
     <Elements stripe={stripePromise} options={{ clientSecret: props.clientSecret }}>
       <CheckoutForm bookingUid={props.bookingUid} />

@@ -28,6 +28,8 @@ const getData = async (uid: string) => {
 const ServerPage = async ({ params }: PageProps) => {
   const props = await getData((await params).uid as string);
 
-  return <PaymentPage {...props} />;
+  // Read at request time on the server: a NEXT_PUBLIC_* var is not inlined into client code in this
+  // deployment, so the browser bundle would see an empty key.
+  return <PaymentPage {...props} stripePublishableKey={process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY ?? null} />;
 };
 export default ServerPage;
