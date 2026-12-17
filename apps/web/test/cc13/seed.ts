@@ -11,6 +11,7 @@
  * uid, id or note, and cleanup() deletes exactly the rows with that tag.
  */
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { hashOrgKey } from "@calcom/features/tw-provisioning/keys";
 import { prisma } from "@calcom/prisma";
 import { BookingStatus, MembershipRole, WebhookTriggerEvents } from "@calcom/prisma/enums";
 import { withTwPlatform } from "@calcom/prisma/tw-org-context";
@@ -69,7 +70,7 @@ async function seedTenant(label: TenantLabel, runId: string): Promise<SeededTena
   const orgApiKeyId = await withTwPlatform(prisma, `CC-13 seed ${tag}`, async (tx) => {
     await tx.organization.create({ data: { id: twOrgId, slug: tag, name: `CC-13 tenant ${label}` } });
     const key = await tx.orgApiKey.create({
-      data: { orgId: twOrgId, prefix: orgPrefix, hashedKey: sha256(orgRaw), scopes: ["*"] },
+      data: { orgId: twOrgId, prefix: orgPrefix, hashedKey: hashOrgKey(orgRaw), scopes: ["*"] },
       select: { id: true },
     });
     return key.id;
