@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { eventTypeAppCardZod } from "@calcom/app-store/eventTypeAppCardZod";
+import { RefundPolicy } from "@calcom/lib/payment/types";
 
 const paymentOptionSchema = z.object({
   label: z.string(),
@@ -30,6 +31,9 @@ export const appDataSchema = eventTypeAppCardZod.merge(
     currency: z.string(),
     paymentOption: z.string().optional(),
     enabled: z.boolean().optional(),
+    refundPolicy: z.nativeEnum(RefundPolicy).optional(),
+    refundDaysCount: z.number().optional(),
+    refundCountCalendarDays: z.boolean().optional(),
   })
 );
 export const appKeysSchema = z.object({});

@@ -8,7 +8,6 @@ on:
       - main
   workflow_dispatch:
 permissions:
-  actions: write
   contents: read
 env:
   # CI-only fallbacks (TW-T9): the DB URL is the job's own postgres service; NEXTAUTH/CALENDSO values are public dummies never used outside CI.

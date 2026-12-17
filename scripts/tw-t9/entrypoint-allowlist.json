@@ -8,6 +8,10 @@
     {
       "path": "apps/web/app/api/webhooks/sendgrid/events/route.ts",
       "reason": "WC-TW-8c SendGrid Event Webhook (#99): unauthenticated by session but verifies the SendGrid ECDSA signature before any DB work; writes only tw_email_event, which has no tenant column and no RLS policy by design (see scripts/tw-t9/rls-audit/targets.json exempt entry)."
+    },
+    {
+      "path": "packages/app-store/mock-payment-app/api/webhook.ts",
+      "reason": "J8 mock payment gateway callback (E2E and local dev only): returns 404 unless MOCK_PAYMENT_APP_ENABLED=1, which is never set in production, so no org-scoped DB access is reachable there; in E2E it looks up a payment by externalId and runs handlePaymentSuccess."
     }
   ]
 }

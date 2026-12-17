@@ -50,7 +50,7 @@ test.describe("Acceptance: paid booking (Stripe test)", () => {
     expect(secretKey, "STRIPE_PRIVATE_KEY (test) is not set").toMatch(/^sk_test_/);
     expect(publishableKey, "NEXT_PUBLIC_STRIPE_PUBLIC_KEY (test) is not set").toMatch(/^pk_test_/);
     expect(connectedAccount, "E2E_STRIPE_CONNECTED_ACCOUNT is not set").toMatch(/^acct_/);
-    expect(webhookSecret, "STRIPE_WEBHOOK_SECRET is not set").toMatch(/^whsec_|.+/);
+    expect(webhookSecret, "STRIPE_WEBHOOK_SECRET is not set").toBeTruthy();
 
     const stripe = new Stripe(secretKey, { apiVersion: "2020-08-27" as Stripe.LatestApiVersion });
 
