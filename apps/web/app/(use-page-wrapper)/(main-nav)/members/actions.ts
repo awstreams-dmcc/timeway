@@ -5,6 +5,7 @@ import { getServerSession } from "@calcom/features/auth/lib/getServerSession";
 import {
   acceptInvite,
   changeRole,
+  orgDisplayName,
   createInvite,
   type MembersDb,
   MembersError,
@@ -64,9 +65,21 @@ async function sendInviteEmail(a: {
   expiresAt: Date;
   inviterLocale?: string | null;
 }) {
-  const org = await withTwOrg(prisma, a.orgId, (tx) =>
-    tx.organization.findUnique({ where: { id: a.orgId }, select: { name: true } })
-  );
+  const { org, ownerId } = await withTwOrg(prisma, a.orgId, async (tx) => ({
+    org: await tx.organization.findUnique({ where: { id: a.orgId }, select: { name: true, slug: true } }),
+    ownerId: (
+      await tx.organizationMember.findFirst({
+        where: { orgId: a.orgId, role: "owner" },
+        orderBy: { createdAt: "asc" },
+        select: { userId: true },
+      })
+    )?.userId,
+  }));
+  const owner = ownerId
+    ? await prisma.user.findUnique({ where: { id: ownerId }, select: { name: true, username: true, email: true } })
+    : null;
+  // The headline shows the org's display name, never its slug (personal orgs have slug u-<id>).
+  const orgName = (org && orgDisplayName(org, owner)) || "your organization";
   // Existing account: its saved locale; a brand-new address gets the inviter's locale.
   const existing = await prisma.user.findFirst({
     where: { email: { equals: a.email, mode: "insensitive" } },
@@ -74,7 +87,7 @@ async function sendInviteEmail(a: {
   });
   await new OrgMemberInviteEmail({
     to: a.email,
-    orgName: org?.name ?? "your organization",
+    orgName,
     inviterName: a.inviterName,
     role: a.role,
     expiresAt: a.expiresAt,

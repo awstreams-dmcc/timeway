@@ -49,4 +49,10 @@ describe("renderOrgInviteEmail", () => {
     const r = renderOrgInviteEmail({ ...base, joinLink: "javascript:alert(1)" });
     expect(r.html).not.toMatch(/href="javascript:/);
   });
+
+  it("headline shows the org display name, not the slug", () => {
+    const r = renderOrgInviteEmail({ ...base, orgName: "AWstreams QA" });
+    expect(r.html).toContain("Join AWstreams QA on Timeway</h1>");
+    expect(r.text.split("\n")[0]).toBe("Join AWstreams QA on Timeway");
+  });
 });
