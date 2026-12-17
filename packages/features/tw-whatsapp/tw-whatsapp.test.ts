@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { handleButtonEvent, verifyWebhookSignature, type BookingForAction, type ButtonDeps } from "./buttons";
 import { signButtonPayload, verifyButtonPayload } from "./payload";
-import { buildReminderSend, normalizePhone, sendWhatsappReminder, whatsaffConfigFromEnv } from "./sender";
+import { buildReminderSend, normalizePhone, renderedFields, sendWhatsappReminder, whatsaffConfigFromEnv } from "./sender";
 import { ALL_REMINDER_TEMPLATES, BUTTON_ORDER, pickLang, reminderSendComponents } from "./templates";
 import committedMetaTemplates from "./templates.meta.json";
 
@@ -231,5 +231,16 @@ describe("webhook signature", () => {
 describe("Meta submission payloads", () => {
   it("templates.meta.json matches the template definitions", () => {
     expect(committedMetaTemplates).toEqual(ALL_REMINDER_TEMPLATES);
+  });
+});
+
+describe("renderedFields (send log, t_b7261a92)", () => {
+  it.each([["ar-EG", "ar"], ["en", "en"]])("locale %s logs lang %s with the rendered title and date", (locale, lang) => {
+    const b = { uid: UID, title: "Consult", startTime: START, attendee: { name: "S", phone: "+971500005345", locale, timeZone: "Asia/Dubai" } };
+    const body = buildReminderSend(b, SECRET)!;
+    const f = renderedFields(body);
+    expect(f.lang).toBe(lang);
+    expect(f.title).toContain("Consult");
+    expect(f.when).toContain("Asia/Dubai");
   });
 });

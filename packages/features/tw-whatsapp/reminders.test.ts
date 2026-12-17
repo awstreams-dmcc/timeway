@@ -72,6 +72,16 @@ describe("runWhatsappReminders logging (J6 t_070ca8c9)", () => {
     expect(l.join("\n")).not.toContain("971500005345");
     const sent = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
     expect(sent.templateComponents[0].parameters[1].text).toBe("T with Omar");
+    // t_b7261a92: the log line carries what the attendee reads (rendered title, date, language), same as the body sent.
+    const resp = JSON.parse(l.find((x) => x.startsWith("tw-wa-reminder whatsaff_response"))!.replace("tw-wa-reminder whatsaff_response ", ""));
+    expect(resp).toMatchObject({
+      template: sent.templateName,
+      lang: sent.languageCode,
+      title: sent.templateComponents[0].parameters[1].text,
+      when: sent.templateComponents[0].parameters[2].text,
+      bookingUid: "uid7",
+    });
+    expect(["en", "ar"]).toContain(resp.lang);
   });
 
   it("logs the skip reason when the event type excludes the window", async () => {

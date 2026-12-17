@@ -115,6 +115,13 @@ export function buildReminderSend(b: ReminderBooking, payloadSecret: string): Re
   };
 }
 
+/** What the attendee will actually read: language, rendered title and date, pulled from the built send body. */
+export function renderedFields(body: Record<string, unknown>): { template: unknown; lang: unknown; title: string | null; when: string | null } {
+  const comps = (body.templateComponents ?? []) as Array<{ type?: string; parameters?: Array<{ text?: string }> }>;
+  const p = comps.find((c) => c.type === "body")?.parameters ?? [];
+  return { template: body.templateName ?? null, lang: body.languageCode ?? null, title: p[1]?.text ?? null, when: p[2]?.text ?? null };
+}
+
 export async function sendWhatsappReminder(
   b: ReminderBooking,
   cfg: WhatsaffConfig | null = whatsaffConfigFromEnv(),
@@ -128,7 +135,7 @@ export async function sendWhatsappReminder(
   }
   const res = await whatsaffSend(cfg, body, fetchImpl);
   console.log(
-    `tw-wa-reminder whatsaff_response ${JSON.stringify({ status: res.status, ok: res.ok, messageId: res.messageId ?? null, sender: cfg.senderId })}`
+    `tw-wa-reminder whatsaff_response ${JSON.stringify({ status: res.status, ok: res.ok, messageId: res.messageId ?? null, sender: cfg.senderId, bookingUid: b.uid, ...renderedFields(body) })}`
   );
   return res.ok ? "sent" : "failed";
 }
