@@ -9,7 +9,7 @@ import { getEmailsReceivedByUser } from "./lib/testUtils";
 /**
  * J1 Sign-up / onboarding (decision recorded on card t_631caaf9): a new visitor signs up on /signup with a fresh
  * address, verifies the email, lands on onboarding, completes it and reaches /event-types.
- * PASS lines asserted: 1. sign-up submits and the verify-email screen shows; 2. the verification email arrives and its
+ * PASS lines asserted: 1. sign-up submits and the check-your-inbox screen shows; 2. the verification email arrives and its
  * link signs the visitor in on getting-started; 3. onboarding (plan, name, calendar) completes and the URL is
  * /event-types; 4. the user row exists, verified, name saved, completedOnboarding true; cleanup deletes the user.
  * Fixtures: CI-local test address @example.com, local mailhog, CI database. No live keys, no prod writes.
@@ -57,7 +57,7 @@ test.describe("J1 sign-up / onboarding", () => {
     await page.locator('input[name="email"]').fill(visitor.email);
     await page.locator('input[name="password"]').fill(visitor.password);
     await page.getByTestId("signup-submit-button").click();
-    await page.waitForURL((u) => u.pathname.includes("/auth/verify-email"));
+    await page.waitForURL((u) => u.pathname.includes("/auth/check-inbox"));
     // register the new row with the fixture so cleanup deletes it
     await users.set(visitor.email);
 
