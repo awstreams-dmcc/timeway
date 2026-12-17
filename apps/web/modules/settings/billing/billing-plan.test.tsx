@@ -154,6 +154,26 @@ describe("billing screen (BILLING-2)", () => {
     expect(screen.getByTestId("billing-price").textContent).toContain(ar.tw_per_year);
     expect(container.textContent).not.toMatch(/Price|Next renewal|per year/);
   });
+  it("Arabic plan card renders inside an RTL container with the manage button in the card", () => {
+    const { container } = render(
+      <div dir="rtl">
+        <BillingPlan
+          role="admin"
+          plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }}
+          sub={sub}
+          locale="ar"
+          t={tAr}
+        />
+      </div>
+    );
+    const card = screen.getByTestId("billing-plan-card");
+    expect(container.firstElementChild?.getAttribute("dir")).toBe("rtl");
+    expect(card.textContent).toContain(ar.tw_billing_plan_card);
+    expect(card.textContent).toContain(ar.tw_billing_tax_note);
+    expect(card.contains(screen.getByTestId("billing-manage"))).toBe(true);
+    // logical layout only: no physical left/right utilities that would not mirror
+    expect(card.outerHTML).not.toMatch(/class="[^"]*\b(ml|mr|pl|pr|text-left|text-right)-?/);
+  });
   it("review step shows Passport's numbers before any change is sent", async () => {
     const f = vi.fn(
       async (path: string) =>
