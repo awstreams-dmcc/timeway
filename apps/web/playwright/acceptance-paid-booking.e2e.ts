@@ -14,7 +14,6 @@ import prisma from "@calcom/prisma";
 import { test } from "./lib/fixtures";
 import {
   bookTimeSlot,
-  selectFirstAvailableTimeSlotNextMonth,
   getEmailsReceivedByUser,
 } from "./lib/testUtils";
 
@@ -97,8 +96,19 @@ test.describe("Acceptance: paid booking (Stripe test)", () => {
 
     // --- book -> redirected to payment, booking held (not confirmed)
     const bookerEmail = `booker-${user.id}-${Date.now()}@example.com`;
-    await page.goto(`${user.username}/${paidEvent!.slug}`);
-    await selectFirstAvailableTimeSlotNextMonth(page);
+    await page.goto(`/${user.username}/${paidEvent!.slug}`);
+    // The booker hydrates its calendar only after a first user input in headless CI (see J3).
+    await page.mouse.move(200, 300);
+    await page.mouse.wheel(0, 200);
+    await page.keyboard.press("Tab");
+    const incrementMonth = page.getByTestId("incrementMonth");
+    await incrementMonth.waitFor({ timeout: 30_000 });
+    await page.locator('[data-testid="day"][data-disabled="false"]').nth(0).waitFor();
+    const schedule = page.waitForResponse((r) => r.url().includes("getSchedule") && r.status() === 200);
+    await incrementMonth.click();
+    await schedule;
+    await page.locator('[data-testid="day"][data-disabled="false"]').nth(0).click();
+    await page.locator('[data-testid="time"]').nth(0).click();
     await bookTimeSlot(page, { name: "Stripe Stripeson", email: bookerEmail });
     await page.waitForURL("**/payment/*");
     const uid = new URL(page.url()).pathname.split("/").pop() as string;
