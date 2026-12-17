@@ -93,6 +93,7 @@ jobs:
         run: |
           echo "pk_test chunks: $(grep -rl 'pk_test_' apps/web/.next/static 2>/dev/null | wc -l)"
           echo "key length: ${#NEXT_PUBLIC_STRIPE_PUBLIC_KEY}"
+          for f in $(grep -rl 'stripeAccount' apps/web/.next/static); do echo "$f has_pk=$(grep -c 'pk_test_' $f) "; grep -o 'loadStripe)([^)]\{0,60\})' $f | sed 's/pk_test_[A-Za-z0-9_]*/PK/g' | head -3; grep -o '.\{60\}stripeAccount.\{40\}' $f | sed 's/pk_test_[A-Za-z0-9_]*/PK/g' | head -3; done
       - name: Run paid booking
         run: yarn e2e apps/web/playwright/acceptance-paid-booking.e2e.ts --workers=1
       - name: Upload Test Results
