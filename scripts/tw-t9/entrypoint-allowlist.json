@@ -12,6 +12,10 @@
     {
       "path": "packages/app-store/mock-payment-app/api/webhook.ts",
       "reason": "J8 mock payment gateway callback (E2E and local dev only): returns 404 unless MOCK_PAYMENT_APP_ENABLED=1, which is never set in production, so no org-scoped DB access is reachable there; in E2E it looks up a payment by externalId and runs handlePaymentSuccess."
+    },
+    {
+      "path": "apps/web/app/api/internal/seats/route.ts",
+      "reason": "J8 seats (t_d11b9ab1): internal read for the seat-sync job, no user session; fails closed (503) without TW_INTERNAL_SEATS_SECRET, verifies the shared secret with timingSafeEqual before any DB work, and then reads only through withTwOrg(prisma, orgId) so the query is org-scoped. Read-only."
     }
   ]
 }
