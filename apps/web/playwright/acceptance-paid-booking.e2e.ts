@@ -111,7 +111,14 @@ test.describe("Acceptance: paid booking (Stripe test)", () => {
     await page.locator('[data-testid="time"]').nth(0).click();
     await bookTimeSlot(page, { name: "Stripe Stripeson", email: bookerEmail });
     await page.waitForURL("**/payment/*");
-    const uid = new URL(page.url()).pathname.split("/").pop() as string;
+    // /payment/<payment uid>; the booking is reached through the payment row.
+    const paymentUid = new URL(page.url()).pathname.split("/").pop() as string;
+    const { booking: heldRef } = await prisma.payment.findUniqueOrThrow({
+      where: { uid: paymentUid },
+      select: { booking: { select: { uid: true } } },
+    });
+    const uid = heldRef?.uid as string;
+    expect(uid).toBeTruthy();
 
     const held = await prisma.booking.findUniqueOrThrow({
       where: { uid },
