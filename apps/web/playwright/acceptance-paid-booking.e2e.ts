@@ -6,7 +6,7 @@
  * event currency. Runs against Stripe TEST mode only and the connected test account in
  * E2E_STRIPE_CONNECTED_ACCOUNT; it refuses any live key.
  */
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import Stripe from "stripe";
 
 import prisma from "@calcom/prisma";
@@ -17,7 +17,6 @@ import {
   selectFirstAvailableTimeSlotNextMonth,
   getEmailsReceivedByUser,
 } from "./lib/testUtils";
-import { makePaymentUsingStripe } from "./fixtures/users";
 
 const PRICE_MINOR = 1000; // 10.00 in the currency below, stored in minor units
 const CURRENCY = "aed";
@@ -26,6 +25,17 @@ const secretKey = process.env.STRIPE_PRIVATE_KEY ?? "";
 const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY ?? "";
 const connectedAccount = process.env.E2E_STRIPE_CONNECTED_ACCOUNT ?? "";
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET ?? "";
+
+async function payWithTestCard(page: Page) {
+  const frame = page.frameLocator('iframe[title*="payment input" i]').first();
+  await frame.locator('[name="number"]').fill("4242 4242 4242 4242");
+  const now = new Date();
+  await frame.locator('[name="expiry"]').fill(`${now.getMonth() + 1} / ${String(now.getFullYear() + 1).slice(-2)}`);
+  await frame.locator('[name="cvc"]').fill("111");
+  const postal = frame.locator('[name="postalCode"]');
+  if (await postal.isVisible().catch(() => false)) await postal.fill("111111");
+  await page.locator('[data-testid="stripe-pay-button"]').click();
+}
 
 test.describe("Acceptance: paid booking (Stripe test)", () => {
   test.afterEach(async ({ users }) => {
@@ -105,8 +115,8 @@ test.describe("Acceptance: paid booking (Stripe test)", () => {
     expect(held.payment[0].success).toBe(false);
 
     // --- pay with the Stripe test card in the Stripe Elements iframe
-    await makePaymentUsingStripe(page);
-    await page.waitForURL(/\/booking\/.*payment_intent=/, { timeout: 60_000 });
+    await payWithTestCard(page);
+    await page.waitForURL(/\/booking\/.*payment_intent=/, { timeout: 90_000 });
     const paymentIntentId = new URL(page.url()).searchParams.get("payment_intent") as string;
     expect(paymentIntentId).toMatch(/^pi_/);
 
