@@ -92,7 +92,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       className="notranslate"
       translate="no"
       lang={locale}
-      dir={direction}
+      dir="ltr"
       style={embedColorScheme ? { colorScheme: embedColorScheme as string } : undefined}
       suppressHydrationWarning
       data-nextjs-router="app">
