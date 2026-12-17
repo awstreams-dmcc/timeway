@@ -27,6 +27,8 @@ import {
 import WebShell from "@calcom/web/modules/shell/Shell";
 import { LoaderIcon } from "@coss/ui/icons";
 import { Suspense, useMemo, useState } from "react";
+
+import { submitVisibleEventTypeForm } from "./submitVisibleEventTypeForm";
 import type { UseFormReturn } from "react-hook-form";
 import { Shell as PlatformShell } from "../../../../../packages/platform/atoms/src/components/ui/shell";
 import { DeleteDialog } from "./dialogs/DeleteDialog";
@@ -274,11 +276,11 @@ function EventTypeSingleLayout({
           <Button
             ref={saveButtonRef}
             className="ml-4 lg:ml-0"
-            type="submit"
+            type="button"
             loading={isUpdateMutationLoading}
             disabled={!formMethods.formState.isDirty}
             data-testid="update-eventtype"
-            form="event-type-form">
+            onClick={() => submitVisibleEventTypeForm()}>
             {t("save")}
           </Button>
         </div>
