@@ -104,3 +104,59 @@ describe("portal", () => {
     expect(r.status).toBe(403);
   });
 });
+
+describe("passport failure logging", () => {
+  const fail = (fetchImpl: unknown) =>
+    deps(
+      {},
+      { passport: { baseUrl: "https://passport.test", serviceKey: "svc", fetchImpl: fetchImpl as never } }
+    ).d;
+
+  it("logs one line with path, status and code for a 500, and still returns 502", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const f = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ code: "INTERNAL_ERROR", message: "secret sk_live_x a@b.co" }), {
+          status: 500,
+        })
+    );
+    const r = await startBillingSession(7, "a@b.co", ORG, { kind: "portal" }, fail(f));
+    expect(r).toEqual({ status: 502, error: "billing unavailable" });
+    expect(spy).toHaveBeenCalledTimes(1);
+    const line = String(spy.mock.calls[0]?.[0]);
+    expect(line).toBe(
+      "[tw-billing] passport call failed path=/billing/portal-session status=500 code=INTERNAL_ERROR"
+    );
+    expect(line).not.toMatch(/sk_live|a@b\.co|svc/);
+    spy.mockRestore();
+  });
+  it("logs the exception name for a timeout on checkout", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const f = vi.fn(async () => {
+      throw new DOMException("timed out", "TimeoutError");
+    });
+    const r = await startBillingSession(
+      7,
+      "a@b.co",
+      ORG,
+      { kind: "checkout", planCode: "pro", interval: "month" },
+      fail(f)
+    );
+    expect(r.status).toBe(502);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(String(spy.mock.calls[0]?.[0])).toBe(
+      "[tw-billing] passport call failed path=/billing/checkout-session status=exception code=TimeoutError"
+    );
+    spy.mockRestore();
+  });
+  it("logs code=none for a non-JSON error body and nothing on success", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const f = vi.fn(async () => new Response("<html>oops</html>", { status: 502 }));
+    await startBillingSession(7, null, ORG, { kind: "portal" }, fail(f));
+    expect(String(spy.mock.calls[0]?.[0])).toContain("status=502 code=none");
+    spy.mockClear();
+    await startBillingSession(7, null, ORG, { kind: "portal" }, deps({ portalUrl: "https://x" }).d);
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+});
