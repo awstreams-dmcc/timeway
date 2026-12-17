@@ -203,10 +203,14 @@ test.describe("J6 acceptance: WhatsApp reminder + buttons", () => {
     const other = await prisma.booking.findUnique({ where: { uid: bookings[1].uid } });
     expect(other?.metadata).toBeNull();
 
-    // The guest gets the session reply on the same number; a second tap changes nothing.
+    // The guest gets the session reply on the same number, in the booking's language (Arabic);
+    // a second tap changes nothing. (t_a089ca3e)
     await expect
-      .poll(() => mock.calls.some((c) => c.body.messageType === "text" && c.body.contact_no === ar.sender && /confirmed/i.test(c.body.messageText)))
+      .poll(() => mock.calls.some((c) => c.body.messageType === "text" && c.body.contact_no === ar.sender && /تأكيد/.test(c.body.messageText)))
       .toBe(true);
+    expect(
+      mock.calls.some((c) => c.body.messageType === "text" && c.body.contact_no === ar.sender && /confirmed/i.test(c.body.messageText))
+    ).toBe(false);
     const second = await tap(request, confirmPayload, ar.sender);
     expect(second.json).toEqual({ status: "done", action: "confirm", changed: false });
     const again = await prisma.booking.findUnique({ where: { uid: bookings[0].uid } });
