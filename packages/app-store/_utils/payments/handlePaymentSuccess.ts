@@ -52,7 +52,7 @@ export async function handlePaymentSuccess(params: {
   if (booking.location) evt.location = booking.location;
 
   const bookingData: Prisma.BookingUpdateInput = {
-    paid: true,
+    paid: false,
     status: BookingStatus.ACCEPTED,
   };
 
