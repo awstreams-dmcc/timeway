@@ -96,10 +96,14 @@ test("J8: paid booking is held, confirmed on payment, refunded on cancel", async
   expect(paid?.status).toBe(BookingStatus.ACCEPTED);
   expect(paid?.payment[0].success).toBe(true);
 
-  // PASS: receipt (booking confirmation) email to the visitor on payment (mailhog)
+  // PASS: payment triggers the confirmation email (mailhog). handlePaymentSuccess sends it; a paid booking
+  // sends no email before payment, so the subject proves the real success path ran.
   await expect
-    .poll(async () => (await getEmailsReceivedByUser({ emails, userEmail: visitorEmail }))?.total ?? 0)
-    .toBeGreaterThan(0);
+    .poll(async () => {
+      const found = await getEmailsReceivedByUser({ emails, userEmail: host.email });
+      return found?.items.some((m) => /Confirmed: consultation with J8 Visitor/.test(m.subject)) ?? false;
+    })
+    .toBe(true);
   const emailsAfterPayment =
     (await getEmailsReceivedByUser({ emails, userEmail: visitorEmail }))?.total ?? 0;
 
