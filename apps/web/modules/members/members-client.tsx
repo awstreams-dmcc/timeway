@@ -17,6 +17,15 @@ import { InviteMemberModal } from "~/users/components/UserTable/InviteMemberModa
 
 type Role = "owner" | "admin" | "member";
 type Member = { id: string; userId: number; name: string | null; email: string; role: Role };
+export type SeatsView = {
+  allowance: number;
+  accepted: number;
+  extraSeats: number;
+  extraSeatCents: number | null;
+  extraMonthlyCents: number;
+  upgradeTo: string | null;
+};
+const usd = (cents: number) => `$${cents % 100 === 0 ? cents / 100 : (cents / 100).toFixed(2)}`;
 type Invite = { id: string; email: string; role: Role; expiresAt: string };
 
 export function MembersClient(props: {
@@ -25,6 +34,7 @@ export function MembersClient(props: {
   currentUserId: number;
   members: Member[];
   invites: Invite[];
+  seats?: SeatsView | null;
 }) {
   const { t } = useLocale();
   const router = useRouter();
@@ -47,6 +57,34 @@ export function MembersClient(props: {
 
   return (
     <div className="space-y-8">
+      {props.seats && (
+        <div className="border-subtle rounded-md border p-3 text-sm" data-testid="seats-summary">
+          <span className="text-emphasis font-medium" data-testid="seats-usage">
+            {t("tw_seats_usage", { count: props.seats.accepted, allowance: props.seats.allowance })}
+          </span>
+          {props.seats.extraSeatCents !== null && (
+            <span className="text-subtle" data-testid="seats-price">
+              {", "}
+              {t("tw_seats_extra_price", { price: usd(props.seats.extraSeatCents) })}
+            </span>
+          )}
+          {props.seats.extraSeats > 0 && props.seats.extraSeatCents !== null && (
+            <p className="text-subtle mt-1" data-testid="seats-extra">
+              {t("tw_seats_extra_now", {
+                extra: props.seats.extraSeats,
+                total: usd(props.seats.extraMonthlyCents),
+              })}
+            </p>
+          )}
+          {props.seats.upgradeTo && (
+            <p className="mt-1">
+              <a className="text-emphasis underline" href="/upgrade" data-testid="seats-upgrade">
+                {t("tw_seats_upgrade")}
+              </a>
+            </p>
+          )}
+        </div>
+      )}
       {props.canManage && (
         <div className="flex justify-end">
           <Button data-testid="invite-member" onClick={() => setInviting(true)}>

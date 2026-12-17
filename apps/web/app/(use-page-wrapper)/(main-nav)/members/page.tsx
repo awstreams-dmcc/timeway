@@ -1,4 +1,5 @@
 import { getServerSession } from "@calcom/features/auth/lib/getServerSession";
+import { computeSeatUsage } from "@calcom/features/tw-members/seats";
 import { canManageMembers, type OrgRole } from "@calcom/features/tw-members/members";
 import { prisma } from "@calcom/prisma";
 import { withTwOrg } from "@calcom/prisma/tw-org-context";
@@ -27,7 +28,9 @@ const Page = async () => {
   if (!userId) return redirect("/auth/login?callbackUrl=/members");
   if (!orgId) return redirect("/settings/my-account/profile");
 
-  const { members, invites } = await withTwOrg(prisma, orgId, async (tx) => ({
+  const { members, invites, planCode } = await withTwOrg(prisma, orgId, async (tx) => ({
+    planCode: (await tx.organization.findUnique({ where: { id: orgId }, select: { planCode: true } }))
+      ?.planCode,
     members: await tx.organizationMember.findMany({
       where: { orgId },
       orderBy: { createdAt: "asc" },
@@ -39,6 +42,9 @@ const Page = async () => {
       select: { id: true, email: true, role: true, expiresAt: true },
     }),
   }));
+
+  // Seats count ACCEPTED members only (OrganizationMember rows); pending invites are not seats.
+  const seats = computeSeatUsage(planCode, members.length);
 
   const me = members.find((m) => m.userId === userId);
   const myRole = (me?.role ?? null) as OrgRole | null;
@@ -57,6 +63,7 @@ const Page = async () => {
           email: m.user.email,
           role: m.role as OrgRole,
         }))}
+        seats={seats}
         invites={invites.map((i) => ({
           id: i.id,
           email: i.email,
