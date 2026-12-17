@@ -4849,6 +4849,7 @@
   "tw_invite_expired": "expired",
   "tw_invite_expires": "expires {{date}}",
   "tw_invitation_resent": "Invitation resent",
+  "tw_app_updated_reload": "Timeway was updated, reload",
   "tw_resend": "Resend",
   "tw_invitation_revoked": "Invitation revoked",
   "tw_revoke": "Revoke",

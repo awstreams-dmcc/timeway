@@ -117,4 +117,24 @@ describe("selfHostedHandler org invite", () => {
     await callHandler(body);
     expect(prismaMock.user.create.mock.calls.at(-1)?.[0].data.name).toBe("pat.smith");
   });
+  it("J9: stores the browser time zone; ignores an invalid one", async () => {
+    setup();
+    mockSendVerification.mockResolvedValue({ ok: true, skipped: false });
+    await callHandler({ ...createSignupBody(), timeZone: "Asia/Dubai" } as SignupBody);
+    expect(prismaMock.user.create.mock.calls.at(-1)?.[0].data.timeZone).toBe("Asia/Dubai");
+    const sched = (prismaMock.user.create.mock.calls.at(-1)?.[0].data as { schedules: { create: { timeZone?: string } } })
+      .schedules.create;
+    expect(sched.timeZone).toBe("Asia/Dubai");
+    setup();
+    mockSendVerification.mockResolvedValue({ ok: true, skipped: false });
+    await callHandler({ ...createSignupBody(), timeZone: "Not/AZone" } as SignupBody);
+    expect(prismaMock.user.create.mock.calls.at(-1)?.[0].data.timeZone).toBeUndefined();
+  });
+  it("J9: the created schedule becomes the user's default", async () => {
+    setup();
+    prismaMock.user.create.mockResolvedValue({ id: 77, schedules: [{ id: 5 }] } as never);
+    mockSendVerification.mockResolvedValue({ ok: true, skipped: false });
+    await callHandler(createSignupBody() as SignupBody);
+    expect(prismaMock.user.update).toHaveBeenCalledWith({ where: { id: 77 }, data: { defaultScheduleId: 5 } });
+  });
 });

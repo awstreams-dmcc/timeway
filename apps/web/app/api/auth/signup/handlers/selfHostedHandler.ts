@@ -28,8 +28,18 @@ import { CreationSource } from "@calcom/prisma/enums";
 import { joinInvitedOrg } from "@lib/tw-invite";
 import { installDefaultConferencingApp } from "../utils/installDefaultConferencingApp";
 
+function validTimeZone(tz: string | undefined): boolean {
+  if (!tz) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export default async function handler(body: Record<string, string>) {
-  const { email, password, language, token, inviteToken, name } = signupSchema.parse(body);
+  const { email, password, language, token, inviteToken, name, timeZone } = signupSchema.parse(body);
 
   const userRepository = getUserRepository()
 
@@ -180,7 +190,9 @@ export default async function handler(body: Record<string, string>) {
         organizationId: null,
         creationSource: CreationSource.WEBAPP,
         identityProvider: IdentityProvider.CAL,
-        locked: false
+        locked: false,
+        // J9: the sign-up browser's zone (default schedule is created in it); else the schema default.
+        ...(validTimeZone(timeZone) ? { timeZone: timeZone as string } : {}),
       })
     } catch (error) {
       // Fallback for race conditions where user was created between our check and create

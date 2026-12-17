@@ -8,6 +8,7 @@ import { showToast } from "@calcom/ui/components/toast";
 import { inviteMemberAction } from "app/(use-page-wrapper)/(main-nav)/members/actions";
 import type { Dispatch } from "react";
 import { useState } from "react";
+import { runAction } from "~/members/safeAction";
 import type { UserTableAction } from "./types";
 
 type Props = {
@@ -32,7 +33,10 @@ export function InviteMemberModal(props: Props) {
   const submit = async () => {
     setBusy(true);
     setError(null);
-    const r = await inviteMemberAction({ email, role });
+    const r = await runAction(() => inviteMemberAction({ email, role }), {
+      stale: t("tw_app_updated_reload"),
+      failed: t("something_went_wrong"),
+    });
     setBusy(false);
     if (!r.ok) return setError(r.error);
     showToast(
