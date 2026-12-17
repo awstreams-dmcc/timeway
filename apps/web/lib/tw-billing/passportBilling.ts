@@ -14,7 +14,8 @@ export type Interval = "month" | "year";
 
 export type BillingAction =
   | { kind: "checkout"; planCode: CheckoutPlan; interval: Interval }
-  | { kind: "portal" };
+  | { kind: "portal" }
+  | { kind: "cancel" };
 
 export type BillingResult =
   | { status: 200; url: string }
@@ -76,6 +77,17 @@ function logPassportFailure(path: string, status: number | "exception", code: st
   console.error(`[tw-billing] passport call failed path=${path} status=${status} code=${code}`);
 }
 
+/**
+ * Pro->Free (t_5684a208): Passport is the plan of record, so choosing Free cancels the org's Passport/Stripe
+ * subscription (trial included). Timeway never writes the plan itself; Passport's webhook sets free + no trial.
+ * Returns false (and logs one line) when Passport refuses; the caller keeps the user's Free choice either way.
+ */
+export async function cancelPassportSubscription(orgRef: string, cfg: PassportConfig | null): Promise<boolean> {
+  if (!cfg) return false;
+  const out = await postPassport("/v1/billing/change-plan/cancel", { organizationId: orgRef }, cfg);
+  return out !== null;
+}
+
 /** Owner/admin of the SESSION org only; the org is never taken from the request. */
 export async function startBillingSession(
   userId: number | undefined,
@@ -112,6 +124,12 @@ export async function startBillingSession(
     );
     const url = out?.checkoutUrl;
     return typeof url === "string" ? { status: 200, url } : { status: 502, error: "billing unavailable" };
+  }
+  if (action.kind === "cancel") {
+    // Pro->Free (t_5684a208): Passport is the plan of record; cancel its subscription (trial included). The plan
+    // and trial fields flip on Passport's webhook, never here. No subscription yet is not an error for the user.
+    out = await postPassport("/v1/billing/change-plan/cancel", { organizationId: ref }, deps.passport);
+    return out ? { status: 200, url: back.toString() } : { status: 502, error: "billing unavailable" };
   }
   out = await postPassport(
     "/billing/portal-session",
