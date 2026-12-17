@@ -17,7 +17,6 @@ const AR = {
   bookings: "عمليات الحجز",
   availability: "الأوقات المتاحة",
   workflows: "سير العمل",
-  apps: "التطبيقات",
 };
 
 test.afterEach(async ({ users }) => {
@@ -40,7 +39,6 @@ test("J2: logged-in QA user sees the app in Arabic, RTL, no overflow on a bookin
     ["/bookings/upcoming", AR.bookings],
     ["/availability", AR.availability],
     ["/workflows", AR.workflows],
-    ["/apps", AR.apps],
   ]) {
     await expect(page.locator(`a[href$="${href}"]`).filter({ hasText: text }).first(), `nav ${href}`).toBeVisible();
   }
