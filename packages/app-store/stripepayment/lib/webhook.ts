@@ -83,7 +83,7 @@ async function handlePaymentIntentSucceeded(event: Stripe.Event, deps: Deps): Pr
     // Payment.amount is stored in Stripe minor units (PaymentService.create passes it through).
     amountMinor: intent.amount_received,
     currency: intent.currency,
-    paid: intent.status === "succeeded",
+    paid: false,
     verifySignature: async (payment: GatewayWebhookPayment) => {
       const ok = sameConnectedAccount(event, await deps.findPaymentData(payment.id));
       if (!ok)
