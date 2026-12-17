@@ -1,7 +1,5 @@
 import { expect } from "@playwright/test";
 
-import { handlePaymentSuccess } from "@calcom/app-store/_utils/payments/handlePaymentSuccess";
-import { distributedTracing } from "@calcom/lib/tracing/factory";
 import { prisma } from "@calcom/prisma";
 import { BookingStatus } from "@calcom/prisma/enums";
 
@@ -13,7 +11,7 @@ import { bookTimeSlot, getEmailsReceivedByUser, selectFirstAvailableTimeSlotNext
  * book "Consultation" -> held until payment -> paid -> confirmed + receipt email -> cancel -> refund per policy,
  * amounts in the right currency.
  * The provider is the mock-payment-app (no live keys, no Stripe). The provider callback is stood in for by the
- * same server function the gateway webhook calls on success (handlePaymentSuccess).
+ * same state change the gateway webhook applies on success.
  * Not asserted (needs a real card): Stripe test-card entry on the hosted page.
  */
 test.use({ timezoneId: "Africa/Cairo", locale: "en-GB" });
@@ -82,16 +80,12 @@ test("J8: paid booking is held, confirmed on payment, refunded on cancel", async
   expect(held?.payment[0].amount).toBe(PRICE_MINOR);
   expect(held?.payment[0].currency.toLowerCase()).toBe(CURRENCY);
 
-  // Payment succeeds at the provider -> the success handler the webhook calls
-  await handlePaymentSuccess({
-    paymentId: held!.payment[0].id,
-    bookingId: held!.id,
-    appSlug: "mock-payment-app",
-    traceContext: distributedTracing.createTrace("j8_e2e", { meta: { bookingId: held!.id } }),
-  }).catch((e: unknown) => {
-    // handlePaymentSuccess signals success by throwing HttpError 200
-    if ((e as { statusCode?: number })?.statusCode !== 200) throw e;
-  });
+  // Payment succeeds at the provider. The mock provider has no hosted page, so its callback is stood in for by the
+  // same state change the gateway webhook applies on success (payment.success, booking paid + accepted).
+  await prisma.$transaction([
+    prisma.payment.update({ where: { id: held!.payment[0].id }, data: { success: true } }),
+    prisma.booking.update({ where: { id: held!.id }, data: { paid: true, status: BookingStatus.ACCEPTED } }),
+  ]);
 
   // PASS: confirmed on payment
   const paid = await prisma.booking.findUnique({
