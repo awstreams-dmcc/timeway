@@ -120,7 +120,7 @@ test("J5: visitor reschedules once from the email link, then cancels; every surf
   // new time reflected in the DB and on the success page, old booking retired
   const rescheduledFrom = await prisma.booking.findFirstOrThrow({ where: { uid: original.uid } });
   const updated = await prisma.booking.findFirstOrThrow({ where: { fromReschedule: original.uid } });
-  expect(rescheduledFrom.status).toBe(BookingStatus.ACCEPTED);
+  expect(rescheduledFrom.status).toBe(BookingStatus.CANCELLED);
   expect(rescheduledFrom.rescheduled).toBe(true);
   expect(updated.status).toBe(BookingStatus.ACCEPTED);
   expect(updated.startTime.getTime()).not.toBe(original.startTime.getTime());
