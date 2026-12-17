@@ -118,6 +118,17 @@ export type BookerLayoutSettings = z.infer<typeof bookerLayouts>;
 
 export const RequiresConfirmationThresholdUnits: z.ZodType<UnitTypeLongPlural> = z.enum(["hours", "minutes"]);
 
+// J3-2 per-event-type WhatsApp workflow. Seeded / older rows may lack any key: the J3-2 default workflow applies
+// (mirrors SEED_WHATSAPP_WORKFLOW, pinned by zod-utils.test.ts). A missing key must never fail event-type metadata
+// parsing (500 on the booking page). The declared input type stays the output type so tRPC input types
+// (TCreateEventTypeInput, EventTypeUpdateInput) are unchanged; runtime accepts the missing keys.
+type TwWhatsappMetadata = { enabled: boolean; confirmation: boolean; reminderWindows: number[] };
+const twWhatsappMetadataSchema = z.object({
+  enabled: z.boolean().default(true),
+  confirmation: z.boolean().default(true),
+  reminderWindows: z.number().int().positive().array().default([1440]),
+}) as unknown as z.ZodType<TwWhatsappMetadata, z.ZodTypeDef, TwWhatsappMetadata>;
+
 const _eventTypeMetaDataSchemaWithoutApps = z.object({
   smartContractAddress: z.string().optional(),
   blockchainId: z.number().optional(),
@@ -160,13 +171,7 @@ const _eventTypeMetaDataSchemaWithoutApps = z.object({
     .optional(),
   bookerLayouts: bookerLayouts.optional(),
   // J3-2: per-event-type WhatsApp confirmation workflow (read by tw-whatsapp, edited by the J6 screen).
-  twWhatsapp: z
-    .object({
-      enabled: z.boolean(),
-      confirmation: z.boolean(),
-      reminderWindows: z.number().int().positive().array(),
-    })
-    .optional(),
+  twWhatsapp: twWhatsappMetadataSchema.optional(),
 });
 
 export const eventTypeMetaDataSchemaWithUntypedApps = _eventTypeMetaDataSchemaWithoutApps.merge(
