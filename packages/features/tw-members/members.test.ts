@@ -4,6 +4,7 @@ import {
   changeRole,
   createInvite,
   hashInviteToken,
+  orgDisplayName,
   previewInvite,
   type MembersDb,
   type MembersError,
@@ -188,5 +189,20 @@ describe("tw-members", () => {
     await acceptInvite(db, { token: r.token, userId: 42, userEmail: "md@awstreams.com" });
     expect(members.find((m) => m.userId === 42)).toMatchObject({ orgId: O, role: "member" });
     expect(await previewInvite(withOrg, { token: r.token })).toBeNull();
+  });
+});
+
+describe("orgDisplayName (invite email headline)", () => {
+  const owner = { name: "AWstreams QA", username: "awstreams-qa", email: "qa@example.com" };
+  it("uses the owner's display name when the stored name is the username placeholder", () => {
+    expect(orgDisplayName({ slug: "u-31", name: "awstreams-qa" }, owner)).toBe("AWstreams QA");
+  });
+  it("keeps a real org name that differs from its slug", () => {
+    expect(orgDisplayName({ slug: "acme-dental", name: "Acme Dental Clinic" }, owner)).toBe("Acme Dental Clinic");
+    expect(orgDisplayName({ slug: "u-31", name: "Acme Dental Clinic" }, owner)).toBe("Acme Dental Clinic");
+  });
+  it("never returns the slug", () => {
+    expect(orgDisplayName({ slug: "u-34", name: "u-34" }, { name: "Test Ten" })).toBe("Test Ten");
+    expect(orgDisplayName({ slug: "u-34", name: "u-34" }, null)).toBe("");
   });
 });

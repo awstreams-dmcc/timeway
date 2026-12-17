@@ -35,6 +35,26 @@ export function isValidEmail(email: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
 }
 
+/**
+ * The name an invitee should see for an org. A personal org (slug `u-<ownerId>`) is created at sign-up with the
+ * owner's username as its name when no display name existed yet, so a stored name equal to the owner's
+ * username or email is a placeholder: prefer the owner's display name. Any other org name is shown as stored.
+ * Never returns the slug.
+ */
+export function orgDisplayName(
+  org: { slug: string; name: string | null },
+  owner?: { name?: string | null; username?: string | null; email?: string | null } | null
+): string {
+  const stored = (org.name ?? "").trim();
+  const ownerName = (owner?.name ?? "").trim();
+  const placeholder = [owner?.username, owner?.email]
+    .filter((v): v is string => !!v)
+    .map((v) => v.trim().toLowerCase());
+  if (ownerName && (!stored || placeholder.includes(stored.toLowerCase()))) return ownerName;
+  if (stored && stored !== org.slug) return stored;
+  return ownerName || "";
+}
+
 /** Whether `actor` may set/alter `target` role (target = role being granted or currently held). */
 export function assertCanAssign(actor: OrgRole, target: OrgRole) {
   if (!canManageMembers(actor))
