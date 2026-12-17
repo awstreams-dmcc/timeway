@@ -10,11 +10,9 @@ import { bookTimeSlot, getEmailsReceivedByUser, selectFirstAvailableTimeSlotNext
  * J8 Paid booking (docs/acceptance/timeway-v1.md on awasfie/salesos main):
  * book "Consultation" -> held until payment -> paid -> confirmed + receipt email -> cancel -> refund per policy,
  * amounts in the right currency.
- * The provider is the mock-payment-app (no live keys, no Stripe). The provider callback is stood in for by the
- * same state change the gateway webhook applies on success.
- * Not asserted: Stripe test-card entry on the hosted page (needs a real card), and a receipt email at payment time
- * (that email is sent inside handlePaymentSuccess, which the mock provider cannot reach from a spec; the visitor's
- * cancellation email is asserted instead).
+ * The provider is the mock-payment-app (no live keys, no Stripe). Its callback endpoint (gated by
+ * MOCK_PAYMENT_APP_ENABLED=1) runs the real handlePaymentSuccess, so confirmation and receipt emails are real.
+ * Not asserted: Stripe test-card entry on the hosted page (needs a real card).
  */
 test.use({ timezoneId: "Africa/Cairo", locale: "en-GB" });
 test.describe.configure({ mode: "serial" });
@@ -82,12 +80,12 @@ test("J8: paid booking is held, confirmed on payment, refunded on cancel", async
   expect(held?.payment[0].amount).toBe(PRICE_MINOR);
   expect(held?.payment[0].currency.toLowerCase()).toBe(CURRENCY);
 
-  // Payment succeeds at the provider. The mock provider has no hosted page, so its callback is stood in for by the
-  // same state change the gateway webhook applies on success (payment.success, booking paid + accepted).
-  await prisma.$transaction([
-    prisma.payment.update({ where: { id: held!.payment[0].id }, data: { success: true } }),
-    prisma.booking.update({ where: { id: held!.id }, data: { paid: true, status: BookingStatus.ACCEPTED } }),
-  ]);
+  // Payment succeeds at the provider: the mock provider's callback runs the real handlePaymentSuccess
+  const settle = await page.request.post("/api/integrations/mock-payment-app/webhook", {
+    data: { externalId: held!.payment[0].externalId },
+  });
+  expect(settle.status(), "provider callback accepted").toBe(200);
+  expect((await settle.json()).outcome).toBe("paid");
 
   // PASS: confirmed on payment
   const paid = await prisma.booking.findUnique({
@@ -96,6 +94,14 @@ test("J8: paid booking is held, confirmed on payment, refunded on cancel", async
   });
   expect(paid?.paid).toBe(true);
   expect(paid?.status).toBe(BookingStatus.ACCEPTED);
+  expect(paid?.payment[0].success).toBe(true);
+
+  // PASS: receipt (booking confirmation) email to the visitor on payment (mailhog)
+  await expect
+    .poll(async () => (await getEmailsReceivedByUser({ emails, userEmail: visitorEmail }))?.total ?? 0)
+    .toBeGreaterThan(0);
+  const emailsAfterPayment =
+    (await getEmailsReceivedByUser({ emails, userEmail: visitorEmail }))?.total ?? 0;
 
   // Cancel (the visitor's cancel path) -> refund per policy
   await page.goto(`/booking/${held!.uid}`);
@@ -103,10 +109,10 @@ test("J8: paid booking is held, confirmed on payment, refunded on cancel", async
   await page.locator('[data-testid="confirm_cancel"]').click();
   await expect(page.locator('[data-testid="cancelled-headline"]')).toBeVisible();
 
-  // PASS: the visitor is emailed about the cancellation (mailhog)
+  // PASS: the visitor is emailed about the cancellation too (mailhog)
   await expect
     .poll(async () => (await getEmailsReceivedByUser({ emails, userEmail: visitorEmail }))?.total ?? 0)
-    .toBeGreaterThan(0);
+    .toBeGreaterThan(emailsAfterPayment);
 
   const after = await prisma.booking.findUnique({
     where: { id: held!.id },
