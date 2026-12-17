@@ -52,7 +52,12 @@ test("J2: logged-in QA user sees the app in Arabic, RTL, no overflow on a bookin
   // 4. one booking page: RTL, no horizontal overflow
   await page.goto(`/ar/${user.username}/30-min`);
   await page.locator("html[dir=rtl]").waitFor({ state: "attached" });
-  await expect(page.getByTestId("booker-container")).toBeVisible();
+  // The booker hydrates after the first user input in headless CI (see J3); send the input a visitor would.
+  await page.mouse.move(200, 300);
+  await page.mouse.wheel(0, 200);
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("booker-container")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("incrementMonth").waitFor({ timeout: 30_000 });
   const overflow = await page.evaluate(() => ({
     dir: getComputedStyle(document.documentElement).direction,
     scrollWidth: document.documentElement.scrollWidth,
