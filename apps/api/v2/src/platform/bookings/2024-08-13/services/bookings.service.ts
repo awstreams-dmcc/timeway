@@ -559,6 +559,7 @@ export class BookingsService_2024_08_13 {
         : false;
 
     if (booking) {
+      this.assertAuthenticatedCallerMayRead(authUser, booking, userIsEventTypeAdminOrOwner, uid);
       const isRecurring = !!booking.recurringEventId;
       const isSeated = !!booking.eventType?.seatsPerTimeSlot;
 
@@ -580,6 +581,16 @@ export class BookingsService_2024_08_13 {
     if (!recurringBooking.length) {
       throw new NotFoundException(`Booking with uid=${uid} was not found in the database`);
     }
+    const firstRecurrence = recurringBooking[0];
+    const callerIsEventTypeAdminOrOwner =
+      authUser && firstRecurrence.eventType
+        ? await this.eventTypeAccessService.userIsEventTypeAdminOrOwner(authUser, firstRecurrence.eventType)
+        : false;
+    if (authUser && !callerIsEventTypeAdminOrOwner) {
+      for (const recurrence of recurringBooking) {
+        this.assertAuthenticatedCallerMayRead(authUser, recurrence, false, uid);
+      }
+    }
     const ids = recurringBooking.map((booking) => booking.id);
     const isRecurringSeated = !!recurringBooking[0].eventType?.seatsPerTimeSlot;
     if (isRecurringSeated) {
@@ -589,6 +600,24 @@ export class BookingsService_2024_08_13 {
     }
 
     return this.outputService.getOutputRecurringBookings(ids);
+  }
+
+  /**
+   * CC13-D3/D4: a booking uid is a capability for the unauthenticated confirmation page, but a caller
+   * who presents credentials is held to ownership: organizer, attendee, or event type admin/owner.
+   * A foreign key gets the same 404 as an unknown uid so existence is not revealed.
+   */
+  private assertAuthenticatedCallerMayRead(
+    authUser: AuthOptionalUser,
+    booking: { userId: number | null; attendees: { email: string }[] },
+    userIsEventTypeAdminOrOwner: boolean,
+    uid: string
+  ) {
+    if (!authUser || authUser.isSystemAdmin || userIsEventTypeAdminOrOwner) return;
+    if (booking.userId === authUser.id) return;
+    const email = authUser.email?.toLowerCase();
+    if (email && booking.attendees.some((a) => a.email.toLowerCase() === email)) return;
+    throw new NotFoundException(`Booking with uid=${uid} was not found in the database`);
   }
 
   async getBookingBySeatUid(seatUid: string, authUser: AuthOptionalUser) {

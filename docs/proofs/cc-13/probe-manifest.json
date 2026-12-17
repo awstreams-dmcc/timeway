@@ -1,0 +1,450 @@
+{
+  "cc": "CC-13",
+  "card": "t_e11fbca6",
+  "sha": "cf134c971cca2d71f2d5c401314be262e74074e5",
+  "surfaces": {
+    "pages": {
+      "count": 21,
+      "skipped": 0,
+      "defects": 0,
+      "probes": [
+        {
+          "file": "apps/web/test/cc13/pages.integration-test.ts",
+          "name": "B cannot open A's team webhook (inline membership check)"
+        },
+        {
+          "file": "apps/web/test/cc13/pages.integration-test.ts",
+          "name": "B cannot open A's personal (userId) webhook"
+        },
+        {
+          "file": "apps/web/test/cc13/pages.integration-test.ts",
+          "name": "control: A's owner opens A's team webhook"
+        },
+        {
+          "file": "apps/web/test/cc13/pages.integration-test.ts",
+          "name": "anonymous is redirected to login"
+        },
+        {
+          "file": "apps/web/test/cc13/pages.integration-test.ts",
+          "name": "B cannot open A's event type (viewer.eventTypes.get denies before the all-true permissions)"
+        },
+        {
+          "file": "apps/web/test/cc13/pages.integration-test.ts",
+          "name": "control: A's owner opens A's event type"
+        },
+        {
+          "file": "apps/web/test/cc13/pages.integration-test.ts",
+          "name": "B cannot open A's schedule"
+        },
+        {
+          "file": "apps/web/test/cc13/pages.integration-test.ts",
+          "name": "control: A's owner opens A's schedule"
+        },
+        {
+          "file": "apps/web/test/cc13/pages.integration-test.ts",
+          "name": "B (signed in) gets canViewHiddenData false and no hidden response field of A's booking"
+        },
+        {
+          "file": "apps/web/test/cc13/pages.integration-test.ts",
+          "name": "anonymous gets no hidden response field of A's booking"
+        },
+        {
+          "file": "apps/web/test/cc13/pages.integration-test.ts",
+          "name": "control: A's owner (host) sees the hidden response field"
+        },
+        {
+          "file": "apps/web/test/cc13/pages-slug-gaps.integration-test.ts",
+          "name": "installation page: B with ?teamId=A's team is redirected to /apps and gets none of A's credentials"
+        },
+        {
+          "file": "apps/web/test/cc13/pages-slug-gaps.integration-test.ts",
+          "name": "installation page: B without teamId gets props holding none of A's credential ids or team"
+        },
+        {
+          "file": "apps/web/test/cc13/pages-slug-gaps.integration-test.ts",
+          "name": "installation page: anonymous is sent to login"
+        },
+        {
+          "file": "apps/web/test/cc13/pages-slug-gaps.integration-test.ts",
+          "name": "org landing: an unknown slug and a non-active org both return notFound"
+        },
+        {
+          "file": "apps/web/test/cc13/pages-slug-gaps.integration-test.ts",
+          "name": "org landing: A's active landing exposes only public fields, none of B's data"
+        },
+        {
+          "file": "apps/web/test/cc13/pages-slug-gaps.integration-test.ts",
+          "name": "org landing: members list leaves out locked, hidden-only and cross-org-username members"
+        },
+        {
+          "file": "apps/web/test/cc13/pages-slug-gaps.integration-test.ts",
+          "name": "custom host resolver: A's pending_dns and failed hostnames resolve to nothing, active resolves to A only"
+        },
+        {
+          "file": "apps/web/test/cc13/pages-slug-gaps.integration-test.ts",
+          "name": "custom host resolver: B's active host refuses A's users and A's team slug"
+        },
+        {
+          "file": "apps/web/test/cc13/pages-slug-gaps.integration-test.ts",
+          "name": "avatar route: an unknown uuid gets the fallback redirect, never an image"
+        },
+        {
+          "file": "apps/web/test/cc13/pages-slug-gaps.integration-test.ts",
+          "name": "avatar route: A's uuid returns only A's image, B's uuid only B's (uuid knowledge is the capability)"
+        }
+      ]
+    },
+    "trpc": {
+      "count": 46,
+      "skipped": 0,
+      "defects": 0,
+      "probes": [
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.eventTypes.get: B cannot read A's event type"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.eventTypes.delete: B cannot delete A's event type"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.eventTypesHeavy.update: B cannot edit A's event type"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.eventTypes.getEventTypesFromGroup: B cannot list A's team event types"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.bookings.getBookingDetails: B gets nothing of A's booking"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.bookings.getBookingAttendees: B cannot list A's booking attendees"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.bookings.getBookingHistory: B cannot read A's booking audit log"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.bookings.get: B's booking list contains none of A's bookings"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.bookings.confirm: B cannot confirm A's pending booking"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.bookings.addGuests: B cannot add guests to A's booking"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.bookings.requestReschedule: B cannot request reschedule of A's booking"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.availability.schedule.get: B cannot read A's schedule"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.availability.schedule.update: B cannot edit A's schedule"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.availability.schedule.delete: B cannot delete A's schedule"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.availability.schedule.duplicate: B cannot duplicate A's schedule"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.webhook.get: B cannot read A's webhook"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.webhook.list: B cannot list A's team webhooks"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.webhook.edit: B cannot edit A's webhook"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.webhook.delete: B cannot delete A's webhook"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.webhook.create: B cannot attach a webhook to A's team"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.apiKeys.list: B's key list holds none of A's keys"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.apiKeys.edit: B cannot edit A's API key"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.apiKeys.delete: B cannot delete A's API key"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.credentials.delete: B cannot delete A's credential"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.organizations.customDomain.get: B cannot read A's org custom hostname"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.organizations.customDomain.add and remove: B cannot change A's org custom hostname"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.eventTypesHeavy.create: B cannot create a team event type on A's team"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.ooo.outOfOfficeEntryDelete: B (owner of B) cannot delete an OOO entry of A's member"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.ooo.outOfOfficeCreateOrUpdate: B cannot create an OOO entry for A's member"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.bookings.getWrongAssignmentReports (createTeamPbacProcedure): B gets FORBIDDEN on A's team"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.public.event: B (signed in) cannot see the members of A's private team"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.filterSegments: B cannot list, update or delete A's filter segments"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.bookings.reportBooking: B cannot report (or cancel) A's booking"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.loggedInViewerRouter.connectAndJoin: B cannot claim A's instant-meeting token"
+        },
+        {
+          "file": "apps/web/test/cc13/negative/invitations.integration-test.ts",
+          "name": "an invite token minted for A's invitee creates only a MEMBER membership in A, never an elevated role"
+        },
+        {
+          "file": "apps/web/test/cc13/negative/invitations.integration-test.ts",
+          "name": "an invite token for tenant B grants nothing in tenant A"
+        },
+        {
+          "file": "apps/web/test/cc13/negative/invitations.integration-test.ts",
+          "name": "an expired invite token is refused and creates no user"
+        },
+        {
+          "file": "apps/web/test/cc13/negative/invitations.integration-test.ts",
+          "name": "an existing member's invite cannot raise their role (pending ADMIN stays what the inviter set)"
+        },
+        {
+          "file": "apps/web/test/cc13/negative/invitations.integration-test.ts",
+          "name": "CC13-D2 fixed: an invite token minted for one email cannot be accepted by a different email"
+        },
+        {
+          "file": "apps/web/test/cc13/negative/key-scopes.integration-test.ts",
+          "name": "tenant A's API key resolves to A's owner only, never to a B user"
+        },
+        {
+          "file": "apps/web/test/cc13/negative/key-scopes.integration-test.ts",
+          "name": "an expired API key is rejected"
+        },
+        {
+          "file": "apps/web/test/cc13/negative/key-scopes.integration-test.ts",
+          "name": "an unknown key is rejected"
+        },
+        {
+          "file": "apps/web/test/cc13/negative/rr-pools.integration-test.ts",
+          "name": "refuses to assign tenant B's user as a host of A's RR event type"
+        },
+        {
+          "file": "apps/web/test/cc13/negative/rr-pools.integration-test.ts",
+          "name": "refuses an A-only pool that also lists B's member, and leaves A's pool as it was"
+        },
+        {
+          "file": "apps/web/test/cc13/negative/rr-pools.integration-test.ts",
+          "name": "accepts A's own accepted member (control: the refusal above is about membership)"
+        },
+        {
+          "file": "apps/web/test/cc13/negative/rr-pools.integration-test.ts",
+          "name": "DEFECT CC13-D1: assignment never picks a non-member host row that bypassed the write path"
+        }
+      ]
+    },
+    "apiV2": {
+      "count": 12,
+      "skipped": 0,
+      "defects": 0,
+      "probes": [
+        {
+          "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
+          "name": "control: key A is accepted (GET /v2/me)"
+        },
+        {
+          "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
+          "name": "control: A reads own event type"
+        },
+        {
+          "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
+          "name": "A cannot read B's event type"
+        },
+        {
+          "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
+          "name": "A cannot patch or delete B's event type"
+        },
+        {
+          "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
+          "name": "A cannot cancel B's booking"
+        },
+        {
+          "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
+          "name": "A's booking list holds none of B's bookings"
+        },
+        {
+          "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
+          "name": "DEFECT CC13-D3 (fixed, t_267e9689): A cannot read B's booking by uid (GET /v2/bookings/:uid is uid-as-capability, org not checked)"
+        },
+        {
+          "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
+          "name": "DEFECT CC13-D4 (fixed, t_267e9689): B's booking by uid leaks B user emails to A"
+        },
+        {
+          "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
+          "name": "A cannot read, edit or delete B's webhook"
+        },
+        {
+          "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
+          "name": "A's webhook list holds none of B's webhooks"
+        },
+        {
+          "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
+          "name": "A cannot create a webhook on B's event type"
+        },
+        {
+          "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
+          "name": "A cannot read B's schedule"
+        }
+      ]
+    },
+    "webhook": {
+      "count": 11,
+      "skipped": 0,
+      "defects": 0,
+      "probes": [
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.webhook.get: B cannot read A's webhook"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.webhook.list: B cannot list A's team webhooks"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.webhook.edit: B cannot edit A's webhook"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.webhook.delete: B cannot delete A's webhook"
+        },
+        {
+          "file": "apps/web/test/cc13/trpc.integration-test.ts",
+          "name": "viewer.webhook.create: B cannot attach a webhook to A's team"
+        },
+        {
+          "file": "apps/web/test/cc13/pages.integration-test.ts",
+          "name": "B cannot open A's team webhook (inline membership check)"
+        },
+        {
+          "file": "apps/web/test/cc13/pages.integration-test.ts",
+          "name": "B cannot open A's personal (userId) webhook"
+        },
+        {
+          "file": "apps/web/test/cc13/pages.integration-test.ts",
+          "name": "control: A's owner opens A's team webhook"
+        },
+        {
+          "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
+          "name": "A cannot read, edit or delete B's webhook"
+        },
+        {
+          "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
+          "name": "A's webhook list holds none of B's webhooks"
+        },
+        {
+          "file": "apps/api/v2/src/modules/auth/tw-org-scope/cc13-cross-org.e2e-spec.ts",
+          "name": "A cannot create a webhook on B's event type"
+        }
+      ]
+    },
+    "publicSlug": {
+      "count": 12,
+      "skipped": 0,
+      "defects": 0,
+      "probes": [
+        {
+          "file": "apps/web/test/cc13/public-slug.integration-test.ts",
+          "name": "hidden personal event: anonymous and B see the same public props, no A emails or booking uids"
+        },
+        {
+          "file": "apps/web/test/cc13/public-slug.integration-test.ts",
+          "name": "hidden personal event: A's profile listing omits it for anonymous and B"
+        },
+        {
+          "file": "apps/web/test/cc13/public-slug.integration-test.ts",
+          "name": "B's reschedule uid for A's booking attaches no booking to A's page"
+        },
+        {
+          "file": "apps/web/test/cc13/public-slug.integration-test.ts",
+          "name": "org context: B-org hints cannot resolve A's event into B's org"
+        },
+        {
+          "file": "apps/web/test/cc13/public-slug.integration-test.ts",
+          "name": "org context: A's org-member usernames do not resolve on the top-level path"
+        },
+        {
+          "file": "apps/web/test/cc13/public-slug.integration-test.ts",
+          "name": "private team: anonymous and B get no member names, usernames or emails"
+        },
+        {
+          "file": "apps/web/test/cc13/public-slug.integration-test.ts",
+          "name": "hidden team event in a private team: no host data and flagged hidden"
+        },
+        {
+          "file": "apps/web/test/cc13/public-slug.integration-test.ts",
+          "name": "managed team event: notFound for anonymous and B"
+        },
+        {
+          "file": "apps/web/test/cc13/public-slug.integration-test.ts",
+          "name": "public team page: hosts expose name/username only, never emails"
+        },
+        {
+          "file": "apps/web/test/cc13/public-slug.integration-test.ts",
+          "name": "org context: B-org hints cannot resolve A's team event into B's org"
+        },
+        {
+          "file": "apps/web/test/cc13/public-slug.integration-test.ts",
+          "name": "org context: B's slug with A's event type slug does not resolve A's event"
+        },
+        {
+          "file": "apps/web/test/cc13/public-slug.integration-test.ts",
+          "name": "createBooking with A's eventTypeId under B-org hints stamps A's twOrgId, never B's"
+        }
+      ]
+    }
+  }
+}
