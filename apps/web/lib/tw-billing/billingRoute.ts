@@ -30,7 +30,17 @@ export async function runBillingRoute(action: BillingAction | null) {
       appUrl: WEBAPP_URL,
     }
   );
-  return result.status === 200
-    ? NextResponse.json({ url: result.url })
-    : NextResponse.json({ error: result.error }, { status: result.status });
+  if (result.status !== 200) {
+    return NextResponse.json(
+      { error: result.error, ...(result.code ? { code: result.code } : {}) },
+      { status: result.status }
+    );
+  }
+  if ("preview" in result) return NextResponse.json({ preview: result.preview });
+  return NextResponse.json({
+    url: result.url,
+    ...(result.periodEnd !== undefined
+      ? { periodEnd: result.periodEnd, canceledNow: result.canceledNow }
+      : {}),
+  });
 }

@@ -1,22 +1,44 @@
 import { type PlanView, planLabel } from "@lib/tw-billing/entitlement";
+import type { CurrentSubscription } from "@lib/tw-billing/passportBilling";
 import { ManagePlanButton } from "./billing-actions";
 import { ChangePlan } from "./change-plan";
+import { formatDate, formatMoney } from "./format";
 
 type T = (key: string, options?: Record<string, unknown>) => string;
 
-/** Owners/admins get the portal button; members get the plan line and nothing else. */
+const CARD = "border-subtle rounded-xl border p-4 sm:p-6";
+
+function Row({ id, label, value }: { id: string; label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-4 py-1.5 text-sm" data-testid={id}>
+      <dt className="text-subtle">{label}</dt>
+      <dd className="text-emphasis font-medium">{value}</dd>
+    </div>
+  );
+}
+
+/** Owners/admins get the plan card, change-plan card and portal button; members get the plan line and nothing else. */
 export default function BillingPlan({
   role,
   plan,
+  sub = null,
   trialEndsAt,
+  endsAt = null,
   checkoutReturned = false,
+  locale = "en",
   t,
 }: {
   role: "admin" | "member";
   plan: PlanView;
+  /** Interval, price and next renewal of the live subscription, from Passport's preview contract. */
+  sub?: CurrentSubscription | null;
   /** ISO date of the onboarding Pro trial recorded on the user (t_35c16210); no charge is implied. */
   trialEndsAt?: string | null;
+  /** Unix seconds a just-requested downgrade takes effect (returned by Passport, passed through the redirect). */
+  endsAt?: number | null;
   checkoutReturned?: boolean;
+  /** App locale of the request (en, ar): dates and money are formatted in it. */
+  locale?: string;
   /** Request-locale translator (J2): the strings are Arabic when the app locale is Arabic. */
   t: T;
 }) {
@@ -29,30 +51,92 @@ export default function BillingPlan({
   }
   const label = planLabel(plan.planCode);
   const plain = { interpolation: { escapeValue: false } };
-  const line = label
-    ? t("tw_current_plan", {
-        plan: t(`tw_plan_${plan.planCode?.toLowerCase()}`, { defaultValue: label }),
-        ...plain,
-      })
-    : t("tw_no_active_plan");
+  const planName = label
+    ? t(`tw_plan_${plan.planCode?.toLowerCase()}`, { defaultValue: label, ...plain })
+    : null;
+  const line = planName ? t("tw_current_plan", { plan: planName, ...plain }) : t("tw_no_active_plan");
   const status = t(`tw_status_${plan.status.toLowerCase()}`, { defaultValue: plan.status });
-  const trial = trialEndsAt ? (
-    <p data-testid="billing-trial">{t("tw_pro_trial_until", { date: trialEndsAt.slice(0, 10), ...plain })}</p>
-  ) : null;
   if (role === "member") return <p data-testid="billing-plan-line">{line}</p>;
+
+  const hasPaid =
+    !!plan.planCode &&
+    plan.planCode.toLowerCase() !== "free" &&
+    ["ACTIVE", "TRIALING", "PAST_DUE"].includes(plan.status.toUpperCase());
+  const trialing = plan.status.toUpperCase() === "TRIALING";
+  const price = sub ? formatMoney(sub.priceCents, sub.currency, locale) : null;
+  const renewal = sub ? formatDate(sub.nextRenewalAt, locale) : null;
+  const trialEnd = sub ? formatDate(sub.trialEnd, locale) : null;
+  const endDate = formatDate(endsAt, locale);
+
   return (
-    <section data-testid="billing-admin">
-      <p data-testid="billing-plan-line">{line}</p>
-      <p data-testid="billing-status">{t("tw_billing_status", { status, ...plain })}</p>
-      {trial}
-      {checkoutReturned && <p data-testid="billing-checkout-return">{t("tw_checkout_return")}</p>}
+    <section data-testid="billing-admin" className="flex flex-col gap-6">
+      <div className={CARD} data-testid="billing-plan-card">
+        <h2 className="text-emphasis text-base font-semibold">{t("tw_billing_plan_card")}</h2>
+        <p className="text-subtle mb-3 text-sm" data-testid="billing-plan-line">
+          {line}
+        </p>
+        <dl>
+          <Row id="billing-status" label={t("tw_billing_status_label")} value={status} />
+          {sub && (
+            <Row
+              id="billing-interval"
+              label={t("tw_change_plan_interval")}
+              value={sub.interval === "year" ? t("tw_interval_year") : t("tw_interval_month")}
+            />
+          )}
+          {price && (
+            <Row
+              id="billing-price"
+              label={t("tw_billing_price")}
+              value={t("tw_billing_price_per", {
+                price,
+                interval: sub?.interval === "year" ? t("tw_per_year") : t("tw_per_month"),
+                ...plain,
+              })}
+            />
+          )}
+          {trialing && trialEnd && (
+            <Row id="billing-trial" label={t("tw_billing_trial_ends")} value={trialEnd} />
+          )}
+          {renewal && !endDate && (
+            <Row
+              id="billing-renewal"
+              label={trialing ? t("tw_billing_first_charge") : t("tw_billing_next_renewal")}
+              value={renewal}
+            />
+          )}
+          {endDate && <Row id="billing-ends" label={t("tw_billing_access_ends")} value={endDate} />}
+          {!trialing && trialEndsAt && (
+            <Row id="billing-trial" label={t("tw_billing_trial_ends")} value={trialEndsAt.slice(0, 10)} />
+          )}
+        </dl>
+        {price && <p className="text-subtle mt-2 text-xs">{t("tw_billing_tax_note")}</p>}
+        {endDate && (
+          <p role="status" className="mt-3 text-sm" data-testid="billing-downgrade-notice">
+            {t("tw_billing_downgrade_notice", { date: endDate, ...plain })}
+          </p>
+        )}
+        {checkoutReturned && (
+          <p role="status" className="mt-3 text-sm" data-testid="billing-checkout-return">
+            {t("tw_checkout_return")}
+          </p>
+        )}
+        <div className="mt-4">
+          <ManagePlanButton
+            labels={{
+              manage: t("tw_manage_plan"),
+              error: t("tw_billing_action_error"),
+              errorCode: t("tw_billing_portal_error", { code: "{{code}}", ...plain }),
+            }}
+          />
+        </div>
+      </div>
       <ChangePlan
         currentPlan={plan.planCode}
-        hasPaidSubscription={
-          !!plan.planCode &&
-          plan.planCode.toLowerCase() !== "free" &&
-          ["ACTIVE", "TRIALING", "PAST_DUE"].includes(plan.status.toUpperCase())
-        }
+        hasPaidSubscription={hasPaid}
+        trialing={trialing}
+        periodEnd={!trialing && sub ? sub.nextRenewalAt : null}
+        locale={locale}
         labels={{
           title: t("tw_change_plan"),
           plan: t("tw_change_plan_plan"),
@@ -61,17 +145,30 @@ export default function BillingPlan({
           year: t("tw_interval_year"),
           free: t("tw_plan_free"),
           pro: t("tw_plan_pro"),
-          team: t("tw_plan_teams"),
+          team: t("tw_plan_team"),
           review: t("tw_change_plan_review"),
           confirmTitle: t("tw_change_plan_confirm_title"),
-          confirmFree: t("tw_change_plan_confirm_free"),
-          confirmPaid: t("tw_change_plan_confirm_paid"),
+          confirmFreeTrial: t("tw_change_plan_confirm_free"),
+          confirmFreePaid: t("tw_change_plan_confirm_free_paid"),
+          confirmFreeNoDate: t("tw_change_plan_confirm_free_nodate"),
+          confirmNewSub: t("tw_change_plan_confirm_new"),
           confirm: t("tw_change_plan_confirm"),
           back: t("tw_change_plan_back"),
           error: t("tw_billing_action_error"),
+          reviewPlan: t("tw_review_plan"),
+          reviewInterval: t("tw_change_plan_interval"),
+          reviewPrice: t("tw_billing_price"),
+          reviewToday: t("tw_review_charged_today"),
+          reviewRenewal: t("tw_billing_next_renewal"),
+          reviewFirstCharge: t("tw_billing_first_charge"),
+          reviewTrialKept: t("tw_review_trial_kept"),
+          reviewLoading: t("tw_review_loading"),
+          pricePer: t("tw_billing_price_per"),
+          perMonth: t("tw_per_month"),
+          perYear: t("tw_per_year"),
+          taxNote: t("tw_billing_tax_note"),
         }}
       />
-      <ManagePlanButton labels={{ manage: t("tw_manage_plan"), error: t("tw_billing_action_error") }} />
     </section>
   );
 }

@@ -16,11 +16,27 @@ export type BillingAction =
   | { kind: "checkout"; planCode: CheckoutPlan; interval: Interval }
   | { kind: "portal" }
   | { kind: "cancel" }
-  | { kind: "change"; planCode: CheckoutPlan; interval: Interval };
+  | { kind: "change"; planCode: CheckoutPlan; interval: Interval }
+  | { kind: "preview"; planCode: CheckoutPlan; interval: Interval };
+
+/** Review-step numbers from Passport's /v1/billing/change-plan/preview (BILLING-1). Money is minor units, tax inclusive. */
+export type PlanPreview = {
+  direction: string;
+  planCode: string;
+  interval: Interval;
+  priceCents: number | null;
+  amountDueNow: number;
+  currency: string;
+  /** Unix seconds of the next renewal charge (the trial end while a trial is kept). */
+  nextRenewalAt: number | null;
+  trialEnd: number | null;
+  endsTrial: boolean;
+};
 
 export type BillingResult =
-  | { status: 200; url: string }
-  | { status: 400 | 401 | 403 | 404 | 502; error: string };
+  | { status: 200; url: string; periodEnd?: number | null; canceledNow?: boolean }
+  | { status: 200; preview: PlanPreview }
+  | { status: 400 | 401 | 403 | 404 | 502; error: string; code?: string };
 
 export type BillingActionDeps = {
   listAdminOrgIds: (userId: number) => Promise<string[]>;
@@ -38,11 +54,25 @@ export function parseCheckoutBody(raw: unknown): { planCode: CheckoutPlan; inter
   return { planCode: planCode as CheckoutPlan, interval };
 }
 
+type PassportOutcome =
+  | { ok: true; body: Record<string, unknown> }
+  | { ok: false; status: number | "exception"; code: string };
+
 async function postPassport(
   path: string,
   body: unknown,
   cfg: PassportConfig
 ): Promise<Record<string, unknown> | null> {
+  const out = await postPassportDetailed(path, body, cfg);
+  return out.ok ? out.body : null;
+}
+
+/** Same call, but keeps the machine code of a failure so the route can surface it (portal 502, BILLING-2). */
+async function postPassportDetailed(
+  path: string,
+  body: unknown,
+  cfg: PassportConfig
+): Promise<PassportOutcome> {
   const f = cfg.fetchImpl ?? fetch;
   try {
     const res = await f(new URL(path, cfg.baseUrl), {
@@ -53,13 +83,15 @@ async function postPassport(
       cache: "no-store",
     });
     if (!res.ok) {
-      logPassportFailure(path, res.status, await readErrorCode(res));
-      return null;
+      const code = await readErrorCode(res);
+      logPassportFailure(path, res.status, code);
+      return { ok: false, status: res.status, code };
     }
-    return (await res.json()) as Record<string, unknown>;
+    return { ok: true, body: (await res.json()) as Record<string, unknown> };
   } catch (err) {
-    logPassportFailure(path, "exception", err instanceof Error ? err.name : "UnknownError");
-    return null;
+    const code = err instanceof Error ? err.name : "UnknownError";
+    logPassportFailure(path, "exception", code);
+    return { ok: false, status: "exception", code };
   }
 }
 
@@ -139,17 +171,101 @@ export async function startBillingSession(
     );
     return out ? { status: 200, url: back.toString() } : { status: 502, error: "billing unavailable" };
   }
-  if (action.kind === "cancel") {
-    // Pro->Free (t_5684a208): Passport is the plan of record; cancel its subscription (trial included). The plan
-    // and trial fields flip on Passport's webhook, never here. No subscription yet is not an error for the user.
-    out = await postPassport("/v1/billing/change-plan/cancel", { organizationId: ref }, deps.passport);
-    return out ? { status: 200, url: back.toString() } : { status: 502, error: "billing unavailable" };
+  if (action.kind === "preview") {
+    const pv = await postPassport(
+      "/v1/billing/change-plan/preview",
+      { organizationId: ref, planCode: action.planCode, interval: action.interval },
+      deps.passport
+    );
+    const preview = pv ? toPlanPreview(pv) : null;
+    return preview ? { status: 200, preview } : { status: 502, error: "billing unavailable" };
   }
-  out = await postPassport(
+  if (action.kind === "cancel") {
+    // Pro->Free (t_5684a208, BILLING-1): a trial cancels now; a paid subscription ends at the period end and Passport
+    // returns that date. The plan flips on Passport's webhook, never here.
+    out = await postPassport("/v1/billing/change-plan/cancel", { organizationId: ref }, deps.passport);
+    if (!out) return { status: 502, error: "billing unavailable" };
+    const periodEnd = typeof out.periodEnd === "number" ? out.periodEnd : null;
+    const success = new URL(back);
+    if (periodEnd && out.cancelAtPeriodEnd === true) success.searchParams.set("endsAt", String(periodEnd));
+    return { status: 200, url: success.toString(), periodEnd, canceledNow: out.canceled === true };
+  }
+  const portal = await postPassportDetailed(
     "/billing/portal-session",
     { organizationId: ref, returnUrl: back.toString() },
     deps.passport
   );
-  const url = out?.portalUrl;
-  return typeof url === "string" ? { status: 200, url } : { status: 502, error: "billing unavailable" };
+  if (portal.ok && typeof portal.body.portalUrl === "string")
+    return { status: 200, url: portal.body.portalUrl };
+  // The cause was logged by postPassportDetailed; the user gets the machine code so support can find the Passport log line.
+  return { status: 502, error: "billing unavailable", code: portal.ok ? "NO_PORTAL_URL" : portal.code };
+}
+
+function toPlanPreview(b: Record<string, unknown>): PlanPreview | null {
+  const interval = b.toInterval;
+  if (interval !== "month" && interval !== "year") return null;
+  if (typeof b.toPlanCode !== "string" || typeof b.currency !== "string") return null;
+  const num = (v: unknown) => (typeof v === "number" ? v : null);
+  return {
+    direction: typeof b.direction === "string" ? b.direction : "none",
+    planCode: b.toPlanCode,
+    interval,
+    priceCents: num(b.priceCents),
+    amountDueNow: num(b.amountDueNow) ?? 0,
+    currency: b.currency,
+    nextRenewalAt: num(b.nextRenewalAt),
+    trialEnd: num(b.trialEnd),
+    endsTrial: b.endsTrial === true,
+  };
+}
+
+/** Timeway plan codes ("teams" in old entitlements) to the Passport code of the same plan. */
+export function passportPlanCode(planCode: string | null | undefined): CheckoutPlan | null {
+  const c = (planCode ?? "").toLowerCase();
+  if (c === "pro") return "pro";
+  if (c === "team" || c === "teams") return "team";
+  return null;
+}
+
+/** What the plan card shows beyond plan and status: interval, price and the next renewal (or period end). */
+export type CurrentSubscription = {
+  interval: Interval;
+  priceCents: number | null;
+  currency: string;
+  /** Unix seconds: next renewal charge, the trial end while trialing, or the period end. */
+  nextRenewalAt: number | null;
+  trialEnd: number | null;
+};
+
+/**
+ * Passport exposes no subscription read for Timeway, so the card is derived from the preview contract: asking for the
+ * current plan on Monthly reports `fromInterval`; if that is Yearly, a second ask for Yearly is a no-op change whose
+ * price and renewal are the current ones. Returns null (card omits the rows) when Passport cannot answer.
+ */
+export async function fetchCurrentSubscription(
+  orgRef: string,
+  planCode: string | null | undefined,
+  cfg: PassportConfig | null
+): Promise<CurrentSubscription | null> {
+  const plan = passportPlanCode(planCode);
+  if (!cfg || !plan) return null;
+  const ask = async (interval: Interval) =>
+    postPassport(
+      "/v1/billing/change-plan/preview",
+      { organizationId: orgRef, planCode: plan, interval },
+      cfg
+    );
+  let b = await ask("month");
+  if (b && b.fromInterval === "year") b = await ask("year");
+  if (!b || (b.fromInterval !== "month" && b.fromInterval !== "year") || b.toInterval !== b.fromInterval)
+    return null;
+  const pv = toPlanPreview(b);
+  if (!pv) return null;
+  return {
+    interval: pv.interval,
+    priceCents: pv.priceCents,
+    currency: pv.currency,
+    nextRenewalAt: pv.nextRenewalAt,
+    trialEnd: pv.trialEnd,
+  };
 }

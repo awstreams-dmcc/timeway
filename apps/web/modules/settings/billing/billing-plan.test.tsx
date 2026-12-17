@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../../../packages/i18n/locales/ar/common.json";
 import en from "../../../../../packages/i18n/locales/en/common.json";
 import BillingPlan from "./billing-plan";
@@ -42,7 +42,7 @@ describe("BillingPlan", () => {
         t={t}
       />
     );
-    expect(screen.getByTestId("billing-trial").textContent).toBe("Pro trial until 2026-12-30");
+    expect(screen.getByTestId("billing-trial").textContent).toBe(`${en.tw_billing_trial_ends}2026-12-30`);
   });
   it("checkout return shows the plan re-read from Passport, with a reload hint", () => {
     render(
@@ -53,7 +53,7 @@ describe("BillingPlan", () => {
         t={t}
       />
     );
-    expect(screen.getByTestId("billing-plan-line").textContent).toBe("Current plan: Teams");
+    expect(screen.getByTestId("billing-plan-line").textContent).toBe("Current plan: Team");
     expect(screen.getByTestId("billing-checkout-return").textContent).toBe(en.tw_checkout_return);
   });
   it("manage button only for admins", () => {
@@ -70,7 +70,7 @@ describe("BillingPlan", () => {
       />
     );
     expect(screen.getByTestId("billing-plan-line").textContent).toBe("الخطة الحالية: مجاني");
-    expect(screen.getByTestId("billing-status").textContent).toBe("الحالة: نشطة");
+    expect(screen.getByTestId("billing-status").textContent).toBe("الحالةنشطة");
     expect(container.textContent).not.toMatch(/Current plan|Status|trial/);
   });
 });
@@ -107,5 +107,117 @@ describe("ChangePlan (t_fd4be854)", () => {
   it("members get no change-plan control", () => {
     render(<BillingPlan role="member" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} t={t} />);
     expect(screen.queryByTestId("change-plan")).toBeNull();
+  });
+});
+
+describe("billing screen (BILLING-2)", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const sub = {
+    interval: "year" as const,
+    priceCents: 99000,
+    currency: "aed",
+    nextRenewalAt: 1800000000,
+    trialEnd: null,
+  };
+  it("plan card shows interval, price, renewal and the tax note", () => {
+    render(
+      <BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} sub={sub} t={t} />
+    );
+    expect(screen.getByTestId("billing-interval").textContent).toContain(en.tw_interval_year);
+    expect(screen.getByTestId("billing-price").textContent).toContain("990.00");
+    expect(screen.getByTestId("billing-renewal").textContent).toContain("2027");
+    expect(screen.getByText(en.tw_billing_tax_note)).toBeTruthy();
+  });
+  it("a scheduled downgrade shows the end date", () => {
+    render(
+      <BillingPlan
+        role="admin"
+        plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }}
+        sub={sub}
+        endsAt={1800000000}
+        t={t}
+      />
+    );
+    expect(screen.getByTestId("billing-downgrade-notice").textContent).toContain("2027");
+    expect(screen.queryByTestId("billing-renewal")).toBeNull();
+  });
+  it("renders Arabic dates and amounts with Arabic labels", () => {
+    const { container } = render(
+      <BillingPlan
+        role="admin"
+        plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }}
+        sub={sub}
+        locale="ar"
+        t={tAr}
+      />
+    );
+    expect(screen.getByTestId("billing-price").textContent).toContain(ar.tw_per_year);
+    expect(container.textContent).not.toMatch(/Price|Next renewal|per year/);
+  });
+  it("Arabic plan card renders inside an RTL container with the manage button in the card", () => {
+    const { container } = render(
+      <div dir="rtl">
+        <BillingPlan
+          role="admin"
+          plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }}
+          sub={sub}
+          locale="ar"
+          t={tAr}
+        />
+      </div>
+    );
+    const card = screen.getByTestId("billing-plan-card");
+    expect(container.firstElementChild?.getAttribute("dir")).toBe("rtl");
+    expect(card.textContent).toContain(ar.tw_billing_plan_card);
+    expect(card.textContent).toContain(ar.tw_billing_tax_note);
+    expect(card.contains(screen.getByTestId("billing-manage"))).toBe(true);
+    // logical layout only: no physical left/right utilities that would not mirror
+    expect(card.outerHTML).not.toMatch(/class="[^"]*\b(ml|mr|pl|pr|text-left|text-right)-?/);
+  });
+  it("review step shows Passport's numbers before any change is sent", async () => {
+    const f = vi.fn(
+      async (path: string) =>
+        new Response(
+          JSON.stringify({
+            preview: {
+              direction: "upgrade",
+              planCode: "team",
+              interval: "year",
+              priceCents: 99000,
+              amountDueNow: 41250,
+              currency: "aed",
+              nextRenewalAt: 1800000000,
+              trialEnd: null,
+              endsTrial: false,
+            },
+          }),
+          { status: 200 }
+        )
+    );
+    vi.stubGlobal("fetch", f);
+    render(
+      <BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} sub={sub} t={t} />
+    );
+    fireEvent.change(screen.getByTestId("change-plan-target"), { target: { value: "team" } });
+    fireEvent.change(screen.getByTestId("change-plan-interval"), { target: { value: "year" } });
+    fireEvent.click(screen.getByTestId("change-plan-review"));
+    await waitFor(() => expect(screen.getByTestId("review-today")).toBeTruthy());
+    expect(screen.getByTestId("review-today").textContent).toContain("412.50");
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(String(f.mock.calls[0]?.[0])).toBe("/api/tw-billing/preview");
+    vi.unstubAllGlobals();
+  });
+  it("a failed portal open shows the machine code", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ error: "x", code: "INTERNAL_ERROR" }), { status: 502 }))
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} t={t} />);
+    fireEvent.click(screen.getByTestId("billing-manage"));
+    await waitFor(() =>
+      expect(screen.getByTestId("billing-action-error").textContent).toContain("INTERNAL_ERROR")
+    );
+    vi.unstubAllGlobals();
   });
 });

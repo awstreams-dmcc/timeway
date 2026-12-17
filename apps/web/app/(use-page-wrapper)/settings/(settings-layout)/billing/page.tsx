@@ -1,3 +1,4 @@
+import { getLocale } from "@calcom/features/auth/lib/getLocale";
 import { getServerSession } from "@calcom/features/auth/lib/getServerSession";
 import { CustomHostnameRepository } from "@calcom/features/customHostnames/repositories/CustomHostnameRepository";
 import SettingsHeader from "@calcom/features/settings/appDir/SettingsHeader";
@@ -24,8 +25,11 @@ export const generateMetadata = async () =>
     "/settings/billing"
   );
 
-const Page = async ({ searchParams }: { searchParams?: Promise<{ checkout?: string }> }) => {
-  const checkoutReturned = (await searchParams)?.checkout === "success";
+const Page = async ({ searchParams }: { searchParams?: Promise<{ checkout?: string; endsAt?: string }> }) => {
+  const sp = await searchParams;
+  const checkoutReturned = sp?.checkout === "success";
+  const endsAtRaw = Number(sp?.endsAt);
+  const endsAt = Number.isInteger(endsAtRaw) && endsAtRaw > 0 ? endsAtRaw : null;
   const session = await getServerSession({ req: buildLegacyRequest(await headers(), await cookies()) });
   const view = await loadBillingView(session?.user?.id, twOrgIdOf(session?.user), {
     listAdminOrgIds: (userId) => new CustomHostnameRepository(prisma).listAdminOrgIds(userId),
@@ -51,11 +55,15 @@ const Page = async ({ searchParams }: { searchParams?: Promise<{ checkout?: stri
   const trialEndsAt = meta.success ? (meta.data?.planTrialEndsAt ?? null) : null;
 
   const t = await getTranslate();
+  const locale = await getLocale(buildLegacyRequest(await headers(), await cookies()));
   return (
     <SettingsHeader title={t("billing")} description={t("tw_billing_desc")} borderInShellHeader={true}>
       <BillingPlan
         role={view.role}
         plan={view.plan}
+        sub={view.sub}
+        endsAt={endsAt}
+        locale={locale}
         trialEndsAt={trialEndsAt}
         checkoutReturned={checkoutReturned}
         t={t}

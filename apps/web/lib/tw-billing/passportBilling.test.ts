@@ -109,7 +109,12 @@ describe("Pro->Free cancel (t_5684a208)", () => {
   it("posts the org to Passport's cancel endpoint and returns the billing page", async () => {
     const { d, fetchImpl } = deps({ canceled: true });
     const r = await startBillingSession(7, null, ORG, { kind: "cancel" }, d);
-    expect(r).toEqual({ status: 200, url: "https://app.timeway.test/settings/billing" });
+    expect(r).toEqual({
+      status: 200,
+      url: "https://app.timeway.test/settings/billing",
+      periodEnd: null,
+      canceledNow: true,
+    });
     const c = call(fetchImpl);
     expect(c.path).toBe("/v1/billing/change-plan/cancel");
     expect(c.body).toEqual({ organizationId: REF });
@@ -177,7 +182,7 @@ describe("passport failure logging", () => {
         })
     );
     const r = await startBillingSession(7, "a@b.co", ORG, { kind: "portal" }, fail(f));
-    expect(r).toEqual({ status: 502, error: "billing unavailable" });
+    expect(r).toEqual({ status: 502, error: "billing unavailable", code: "INTERNAL_ERROR" });
     expect(spy).toHaveBeenCalledTimes(1);
     const line = String(spy.mock.calls[0]?.[0]);
     expect(line).toBe(
@@ -214,5 +219,73 @@ describe("passport failure logging", () => {
     await startBillingSession(7, null, ORG, { kind: "portal" }, deps({ portalUrl: "https://x" }).d);
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+describe("preview + cancel dates + portal code (BILLING-2)", () => {
+  const PV = {
+    direction: "upgrade",
+    fromPlanCode: "pro",
+    fromInterval: "month",
+    toPlanCode: "team",
+    toInterval: "year",
+    priceCents: 99000,
+    amountDueNow: 41250,
+    currency: "aed",
+    nextRenewalAt: 1800000000,
+    trialEnd: null,
+    endsTrial: false,
+  };
+  it("preview posts plan+interval and maps Passport's numbers untouched", async () => {
+    const { d, fetchImpl } = deps(PV);
+    const r = await startBillingSession(
+      7,
+      null,
+      ORG,
+      { kind: "preview", planCode: "team", interval: "year" },
+      d
+    );
+    expect(call(fetchImpl).path).toBe("/v1/billing/change-plan/preview");
+    expect(call(fetchImpl).body).toEqual({ organizationId: REF, planCode: "team", interval: "year" });
+    expect(r).toEqual({
+      status: 200,
+      preview: {
+        direction: "upgrade",
+        planCode: "team",
+        interval: "year",
+        priceCents: 99000,
+        amountDueNow: 41250,
+        currency: "aed",
+        nextRenewalAt: 1800000000,
+        trialEnd: null,
+        endsTrial: false,
+      },
+    });
+  });
+  it("preview is admin-only and a malformed answer is a 502", async () => {
+    const m = deps(PV, { listAdminOrgIds: async () => [] });
+    expect(
+      (await startBillingSession(7, null, ORG, { kind: "preview", planCode: "pro", interval: "month" }, m.d))
+        .status
+    ).toBe(403);
+    expect(m.fetchImpl).not.toHaveBeenCalled();
+    const bad = deps({ toInterval: "week" });
+    expect(
+      (
+        await startBillingSession(
+          7,
+          null,
+          ORG,
+          { kind: "preview", planCode: "pro", interval: "month" },
+          bad.d
+        )
+      ).status
+    ).toBe(502);
+  });
+  it("a scheduled cancel returns the period end and puts it on the success url", async () => {
+    const { d } = deps({ canceled: false, cancelAtPeriodEnd: true, periodEnd: 1800000000 });
+    const r = await startBillingSession(7, null, ORG, { kind: "cancel" }, d);
+    expect(r).toMatchObject({ status: 200, periodEnd: 1800000000, canceledNow: false });
+    expect((r as { url: string }).url).toContain("endsAt=1800000000");
   });
 });
