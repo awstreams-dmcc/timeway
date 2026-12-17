@@ -1,6 +1,6 @@
 /** @vitest-environment node */
 import { describe, expect, it, vi } from "vitest";
-import { type BillingActionDeps, parseCheckoutBody, startBillingSession } from "./passportBilling";
+import { BILLING_ERROR, type BillingActionDeps, parseCheckoutBody, startBillingSession } from "./passportBilling";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const REF = "11111111-1111-4111-8111-111111111111";
@@ -102,5 +102,70 @@ describe("portal", () => {
       deps({}, { listAdminOrgIds: async () => [] }).d
     );
     expect(r.status).toBe(403);
+  });
+});
+
+describe("Passport failure logging", () => {
+  const checkout = { kind: "checkout", planCode: "pro", interval: "month" } as const;
+
+  it("logs exactly one line with Passport's status and error code, no secrets, and returns a clear 502", async () => {
+    const log = vi.fn();
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ statusCode: 502, code: "STRIPE_UNAVAILABLE", message: "stripe\ndown" }), {
+          status: 502,
+        })
+    );
+    const { d } = deps(null, {
+      log,
+      passport: { baseUrl: "https://passport.test", serviceKey: "svc-secret", fetchImpl: fetchImpl as never },
+    });
+    const r = await startBillingSession(7, "a@b.co", ORG, checkout, d);
+    expect(r).toEqual({ status: 502, error: BILLING_ERROR });
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith(
+      '[tw-billing] passport call failed op=/billing/checkout-session status=502 code=STRIPE_UNAVAILABLE message="stripe down"'
+    );
+    expect(log.mock.calls[0][0]).not.toContain("svc-secret");
+  });
+
+  it("logs a network failure as status=none code=network_error (portal)", async () => {
+    const log = vi.fn();
+    const { d } = deps(null, {
+      log,
+      passport: {
+        baseUrl: "https://passport.test",
+        serviceKey: "svc",
+        fetchImpl: (async () => {
+          throw new TypeError("fetch failed");
+        }) as never,
+      },
+    });
+    const r = await startBillingSession(7, "a@b.co", ORG, { kind: "portal" }, d);
+    expect(r.status).toBe(502);
+    expect(log).toHaveBeenCalledWith(
+      '[tw-billing] passport call failed op=/billing/portal-session status=none code=network_error message="fetch failed"'
+    );
+  });
+
+  it("falls back to code=unknown when the error body is not JSON", async () => {
+    const log = vi.fn();
+    const { d } = deps(null, {
+      log,
+      passport: {
+        baseUrl: "https://passport.test",
+        serviceKey: "svc",
+        fetchImpl: (async () => new Response("<html>bad gateway</html>", { status: 502 })) as never,
+      },
+    });
+    await startBillingSession(7, "a@b.co", ORG, checkout, d);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("status=502 code=unknown"));
+  });
+
+  it("does not log on success", async () => {
+    const log = vi.fn();
+    const { d } = deps({ checkoutUrl: "https://checkout.stripe.com/c/x" }, { log });
+    await startBillingSession(7, "a@b.co", ORG, checkout, d);
+    expect(log).not.toHaveBeenCalled();
   });
 });

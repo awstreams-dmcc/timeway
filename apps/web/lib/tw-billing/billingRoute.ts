@@ -8,9 +8,20 @@ import { buildLegacyRequest } from "@lib/buildLegacyCtx";
 import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { passportConfigFromEnv } from "./entitlement";
-import { type BillingAction, startBillingSession } from "./passportBilling";
+import { failureFromError, logPassportFailure } from "./passportLog";
+import { BILLING_ERROR, type BillingAction, startBillingSession } from "./passportBilling";
 
 export async function runBillingRoute(action: BillingAction | null) {
+  try {
+    return await runBillingRouteInner(action);
+  } catch (err) {
+    // An uncaught throw here surfaces as a Cloudflare Host Error; answer with JSON instead.
+    logPassportFailure(action?.kind ?? "invalid", failureFromError(err));
+    return NextResponse.json({ error: BILLING_ERROR }, { status: 502 });
+  }
+}
+
+async function runBillingRouteInner(action: BillingAction | null) {
   if (!action) return NextResponse.json({ error: "invalid plan or interval" }, { status: 400 });
   const session = await getServerSession({ req: buildLegacyRequest(await headers(), await cookies()) });
   const result = await startBillingSession(

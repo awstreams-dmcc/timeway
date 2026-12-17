@@ -7,6 +7,10 @@
  */
 
 import type { PassportConfig } from "./entitlement";
+import { failureFromError, failureFromResponse, logPassportFailure, type PassportLog } from "./passportLog";
+
+/** Shown to the client for any upstream failure; the real status and code go to the log only. */
+export const BILLING_ERROR = "Billing is temporarily unavailable. Please try again in a few minutes.";
 
 export const CHECKOUT_PLANS = ["pro", "team"] as const;
 export type CheckoutPlan = (typeof CHECKOUT_PLANS)[number];
@@ -26,6 +30,8 @@ export type BillingActionDeps = {
   passport: PassportConfig | null;
   /** Public https origin of this app, from server config, never from the request. */
   appUrl: string;
+  /** Receives the single failure line per failed Passport call; defaults to console.error. */
+  log?: PassportLog;
 };
 
 export function parseCheckoutBody(raw: unknown): { planCode: CheckoutPlan; interval: Interval } | null {
@@ -39,7 +45,8 @@ export function parseCheckoutBody(raw: unknown): { planCode: CheckoutPlan; inter
 async function postPassport(
   path: string,
   body: unknown,
-  cfg: PassportConfig
+  cfg: PassportConfig,
+  log?: PassportLog
 ): Promise<Record<string, unknown> | null> {
   const f = cfg.fetchImpl ?? fetch;
   try {
@@ -50,9 +57,14 @@ async function postPassport(
       signal: AbortSignal.timeout(cfg.timeoutMs ?? 8000),
       cache: "no-store",
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => null);
+      logPassportFailure(path, failureFromResponse(res.status, errBody), log);
+      return null;
+    }
     return (await res.json()) as Record<string, unknown>;
-  } catch {
+  } catch (err) {
+    logPassportFailure(path, failureFromError(err), log);
     return null;
   }
 }
@@ -70,7 +82,7 @@ export async function startBillingSession(
   if (!(await deps.listAdminOrgIds(userId)).includes(sessionOrgId))
     return { status: 403, error: "owner or admin only" };
   const ref = await deps.getExternalRef(sessionOrgId);
-  if (!ref || !deps.passport) return { status: 502, error: "billing unavailable" };
+  if (!ref || !deps.passport) return { status: 502, error: BILLING_ERROR };
 
   const back = new URL("/settings/billing", deps.appUrl);
   let out: Record<string, unknown> | null;
@@ -89,16 +101,18 @@ export async function startBillingSession(
         successUrl: success.toString(),
         cancelUrl: cancel.toString(),
       },
-      deps.passport
+      deps.passport,
+      deps.log
     );
     const url = out?.checkoutUrl;
-    return typeof url === "string" ? { status: 200, url } : { status: 502, error: "billing unavailable" };
+    return typeof url === "string" ? { status: 200, url } : { status: 502, error: BILLING_ERROR };
   }
   out = await postPassport(
     "/billing/portal-session",
     { organizationId: ref, returnUrl: back.toString() },
-    deps.passport
+    deps.passport,
+    deps.log
   );
   const url = out?.portalUrl;
-  return typeof url === "string" ? { status: 200, url } : { status: 502, error: "billing unavailable" };
+  return typeof url === "string" ? { status: 200, url } : { status: 502, error: BILLING_ERROR };
 }
