@@ -162,9 +162,11 @@ const _eventTypeMetaDataSchemaWithoutApps = z.object({
   // J3-2: per-event-type WhatsApp confirmation workflow (read by tw-whatsapp, edited by the J6 screen).
   twWhatsapp: z
     .object({
-      enabled: z.boolean(),
-      confirmation: z.boolean(),
-      reminderWindows: z.number().int().positive().array(),
+      // Seeded / older rows may lack any key: the J3-2 default workflow applies (mirrors SEED_WHATSAPP_WORKFLOW,
+      // pinned by zod-utils.test.ts). A missing key must never fail event-type metadata parsing (500 on the booking page).
+      enabled: z.boolean().default(true),
+      confirmation: z.boolean().default(true),
+      reminderWindows: z.number().int().positive().array().default([1440]),
     })
     .optional(),
 });

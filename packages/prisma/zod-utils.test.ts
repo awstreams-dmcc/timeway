@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import z from "zod";
 
-import { excludeOrRequireEmailSchema } from "./zod-utils";
+import { EventTypeMetaDataSchema, excludeOrRequireEmailSchema } from "./zod-utils";
+import { SEED_WHATSAPP_WORKFLOW } from "../features/tw-onboarding/seed";
 
 describe("excludeOrRequireEmailSchema", () => {
   const parse = (input: string) => z.object({ v: excludeOrRequireEmailSchema }).safeParse({ v: input });
@@ -87,5 +88,24 @@ describe("excludeOrRequireEmailSchema", () => {
     it("rejects Unicode domains (ASCII-only)", () => {
       expect(parse("münchen.de").success).toBe(false);
     });
+  });
+});
+
+describe("EventTypeMetaDataSchema twWhatsapp", () => {
+  it("tolerates a seeded row without confirmation (defaults apply)", () => {
+    const r = EventTypeMetaDataSchema.safeParse({ twWhatsapp: { enabled: true, reminderWindows: [60] } });
+    expect(r.success).toBe(true);
+    expect(r.success && r.data?.twWhatsapp?.confirmation).toBe(true);
+  });
+  it("fills every missing key from the seed workflow", () => {
+    const r = EventTypeMetaDataSchema.safeParse({ twWhatsapp: {} });
+    expect(r.success && r.data?.twWhatsapp).toEqual(SEED_WHATSAPP_WORKFLOW);
+  });
+  it("keeps explicit values and still rejects wrong types", () => {
+    const ok = EventTypeMetaDataSchema.safeParse({
+      twWhatsapp: { enabled: false, confirmation: false, reminderWindows: [30] },
+    });
+    expect(ok.success && ok.data?.twWhatsapp).toEqual({ enabled: false, confirmation: false, reminderWindows: [30] });
+    expect(EventTypeMetaDataSchema.safeParse({ twWhatsapp: { confirmation: "yes" } }).success).toBe(false);
   });
 });
