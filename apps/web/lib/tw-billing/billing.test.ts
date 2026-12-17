@@ -115,3 +115,22 @@ describe("loadBillingView", () => {
     expect(await loadBillingView(3, ORG, deps())).toEqual({ kind: "notFound" });
   });
 });
+
+describe("fetchPlan failure logging (t_588915ae)", () => {
+  it("logs one line with Passport's status and code, no secret, and stays unreachable", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const cfg: PassportConfig = {
+      baseUrl: "https://passport.test",
+      serviceKey: "svc-secret",
+      fetchImpl: vi.fn(
+        async () => new Response(JSON.stringify({ code: "ENTITLEMENT_DOWN", message: "x" }), { status: 502 })
+      ) as never,
+    };
+    expect(await fetchPlan(REF, cfg)).toEqual({ state: "unreachable" });
+    expect(spy).toHaveBeenCalledTimes(1);
+    const line = String(spy.mock.calls[0]?.[0]);
+    expect(line).toBe("[tw-billing] passport call failed path=/entitlements status=502 code=ENTITLEMENT_DOWN");
+    expect(line).not.toContain("svc-secret");
+    spy.mockRestore();
+  });
+});

@@ -9,8 +9,19 @@ import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { passportConfigFromEnv } from "./entitlement";
 import { type BillingAction, startBillingSession } from "./passportBilling";
+import { logPassportFailure } from "./passportLog";
 
 export async function runBillingRoute(action: BillingAction | null) {
+  try {
+    return await runBillingRouteInner(action);
+  } catch (err) {
+    // An uncaught throw would surface as a Cloudflare Host Error; answer with JSON instead.
+    logPassportFailure(`route:${action?.kind ?? "invalid"}`, "exception", err instanceof Error ? err.name : "UnknownError");
+    return NextResponse.json({ error: "billing unavailable" }, { status: 502 });
+  }
+}
+
+async function runBillingRouteInner(action: BillingAction | null) {
   if (!action) return NextResponse.json({ error: "invalid plan or interval" }, { status: 400 });
   const session = await getServerSession({ req: buildLegacyRequest(await headers(), await cookies()) });
   const result = await startBillingSession(
