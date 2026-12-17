@@ -4,8 +4,6 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AcceptInviteClient } from "~/members/accept-invite-client";
 
-import { inviteLandingPath } from "@lib/tw-invite";
-
 export const dynamic = "force-dynamic";
 
 const Page = async ({ searchParams }: { searchParams: Promise<{ token?: string }> }) => {
@@ -13,7 +11,7 @@ const Page = async ({ searchParams }: { searchParams: Promise<{ token?: string }
   if (!token) return redirect("/members");
   const session = await getServerSession({ req: buildLegacyRequest(await headers(), await cookies()) });
   if (!session?.user?.id) {
-    return redirect(await inviteLandingPath(token));
+    return redirect(`/members/accept?token=${encodeURIComponent(token)}`);
   }
   return <AcceptInviteClient token={token} />;
 };

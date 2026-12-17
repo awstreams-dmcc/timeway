@@ -108,4 +108,54 @@ test.describe("J9 invite accept → membership", () => {
     await expect(page.getByTestId("dashboard-shell").getByTestId("members-table")).toContainText(invitee.email);
     await expect(page.getByTestId("dashboard-shell").getByTestId("invites-table")).toHaveCount(0);
   });
+
+  test("first visit with no account: the emailed link lands on pre-filled sign-up, not login (one pass)", async ({
+    page,
+    users,
+    prisma,
+    emails,
+  }) => {
+    const owner = await users.create({ name: "J9 Owner 2" });
+    const newEmail = `j12-${Date.now()}@example.com`;
+    await withTwPlatform(prisma, "e2e fixture", async (tx) => {
+      const mine = await tx.organizationMember.findFirst({
+        where: { userId: owner.id },
+        select: { orgId: true },
+      });
+      if (!mine) throw new Error("fixture: owner has no org");
+      await tx.organizationMember.updateMany({
+        where: { orgId: mine.orgId, userId: owner.id },
+        data: { role: "owner" },
+      });
+    });
+    await owner.apiLogin();
+    await page.goto("/members");
+    await page.getByTestId("dashboard-shell").getByTestId("invite-member").click();
+    await page.locator('input[name="invite-email"]').fill(newEmail);
+    await page.getByRole("button", { name: "Send invite" }).click();
+    await expect(page.getByTestId("dashboard-shell").getByTestId("invites-table")).toContainText(newEmail);
+    const received = await getEmailsReceivedByUser({ emails, userEmail: newEmail });
+    const href = new JSDOM(received?.items[0].html ?? "").window.document
+      .querySelector('a[href*="/members/accept?token="]')
+      ?.getAttribute("href");
+    expect(href).toBeTruthy();
+    const link = new URL(href as string);
+
+    // A visitor with no session and no account (fresh browser context).
+    const ctx = await page.context().browser()?.newContext();
+    if (!ctx) throw new Error("no browser");
+    const p2 = await ctx.newPage();
+    try {
+      const res = await p2.request.get(`${link.pathname}${link.search}`, { maxRedirects: 0 });
+      expect(res.status(), "link answers with a real redirect on the first request").toBe(307);
+      expect(res.headers().location).toContain("/signup?inviteToken=");
+      await p2.goto(`${link.pathname}${link.search}`);
+      await p2.waitForURL("**/signup?inviteToken=**");
+      await p2.waitForTimeout(2500); // the shell must not bounce an unauthenticated invitee on to /auth/login
+      expect(p2.url()).toContain("/signup?inviteToken=");
+      await expect(p2.getByTestId("invite-org-banner")).toBeVisible();
+    } finally {
+      await ctx.close();
+    }
+  });
 });
