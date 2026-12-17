@@ -50,11 +50,30 @@ async function postPassport(
       signal: AbortSignal.timeout(cfg.timeoutMs ?? 8000),
       cache: "no-store",
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      logPassportFailure(path, res.status, await readErrorCode(res));
+      return null;
+    }
     return (await res.json()) as Record<string, unknown>;
-  } catch {
+  } catch (err) {
+    logPassportFailure(path, "exception", err instanceof Error ? err.name : "UnknownError");
     return null;
   }
+}
+
+/** Only the machine code from the error body is kept, and only if it looks like one: never body text. */
+async function readErrorCode(res: Response): Promise<string> {
+  try {
+    const code = ((await res.json()) as { code?: unknown } | null)?.code;
+    return typeof code === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(code) ? code : "none";
+  } catch {
+    return "none";
+  }
+}
+
+// Passport's 4xx/5xx used to vanish into a bare 502 (J8); one line, no body, keys or email.
+function logPassportFailure(path: string, status: number | "exception", code: string): void {
+  console.error(`[tw-billing] passport call failed path=${path} status=${status} code=${code}`);
 }
 
 /** Owner/admin of the SESSION org only; the org is never taken from the request. */
