@@ -100,22 +100,24 @@ test("J7 round-robin team booking: three bookings alternate A/B/A, notify the ri
 
   await test.step("each host gets the right notification, the other host gets none", async () => {
     // Mailhog is on in CI (E2E_TEST_MAILHOG_ENABLED=1); the fixture is a no-op elsewhere.
-    for (const b of bookings) {
-      const hostMail = await getEmailsReceivedByUser({ emails, userEmail: emailOf(b.userId), waitForEmailMs: 1000 });
-      const visitorMail = await getEmailsReceivedByUser({ emails, userEmail: b.attendee, waitForEmailMs: 1000 });
-      if (!hostMail || !visitorMail) continue;
-      expect(visitorMail.total, `visitor ${b.attendee} confirmation`).toBeGreaterThanOrEqual(1);
-      const hostSubjects = hostMail.items.map((m) => m.subject).join("\n");
-      expect(hostSubjects, "assigned host is notified of this visitor").toContain(`and J7 Visitor`);
-    }
-    const [aHostMail, bHostMail] = await Promise.all(
-      hostIds.map((id) => getEmailsReceivedByUser({ emails, userEmail: emailOf(id), waitForEmailMs: 0 }))
-    );
-    if (aHostMail && bHostMail) {
-      for (const [i, id] of hostIds.entries()) {
-        const expected = bookings.filter((b) => b.userId === id).length;
-        const got = [aHostMail, bHostMail][i].total;
-        expect(got, `host ${id} receives one email per own booking`).toBe(expected);
+    const subjectsOf = async (email: string) =>
+      (await getEmailsReceivedByUser({ emails, userEmail: email, waitForEmailMs: 2000 }))?.items.map(
+        (m) => m.subject
+      );
+    const hostSubjects = new Map<number, string[] | undefined>();
+    for (const id of hostIds) hostSubjects.set(id, await subjectsOf(emailOf(id)));
+    for (const [n, b] of bookings.entries()) {
+      const visitorSubjects = await subjectsOf(b.attendee);
+      if (visitorSubjects) {
+        expect(visitorSubjects.length, `visitor ${n + 1} confirmation`).toBeGreaterThanOrEqual(1);
+      }
+      const marker = `J7 Visitor ${n + 1}`;
+      for (const id of hostIds) {
+        const subjects = hostSubjects.get(id);
+        if (!subjects) continue;
+        const mentions = subjects.some((subj) => subj.includes(marker));
+        if (id === b.userId) expect(mentions, `assigned host ${id} notified of ${marker}`).toBe(true);
+        else expect(mentions, `other host ${id} must not be notified of ${marker}`).toBe(false);
       }
     }
   });
