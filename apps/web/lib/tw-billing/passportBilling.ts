@@ -15,7 +15,8 @@ export type Interval = "month" | "year";
 export type BillingAction =
   | { kind: "checkout"; planCode: CheckoutPlan; interval: Interval }
   | { kind: "portal" }
-  | { kind: "cancel" };
+  | { kind: "cancel" }
+  | { kind: "change"; planCode: CheckoutPlan; interval: Interval };
 
 export type BillingResult =
   | { status: 200; url: string }
@@ -82,7 +83,10 @@ function logPassportFailure(path: string, status: number | "exception", code: st
  * subscription (trial included). Timeway never writes the plan itself; Passport's webhook sets free + no trial.
  * Returns false (and logs one line) when Passport refuses; the caller keeps the user's Free choice either way.
  */
-export async function cancelPassportSubscription(orgRef: string, cfg: PassportConfig | null): Promise<boolean> {
+export async function cancelPassportSubscription(
+  orgRef: string,
+  cfg: PassportConfig | null
+): Promise<boolean> {
   if (!cfg) return false;
   const out = await postPassport("/v1/billing/change-plan/cancel", { organizationId: orgRef }, cfg);
   return out !== null;
@@ -124,6 +128,16 @@ export async function startBillingSession(
     );
     const url = out?.checkoutUrl;
     return typeof url === "string" ? { status: 200, url } : { status: 502, error: "billing unavailable" };
+  }
+  if (action.kind === "change") {
+    // Upgrade / interval switch for an org that already has a Passport subscription (t_fd4be854). Passport prices it
+    // (plan + interval, never an amount); the plan flips on its webhook, never here.
+    out = await postPassport(
+      "/v1/billing/change-plan",
+      { organizationId: ref, planCode: action.planCode, interval: action.interval },
+      deps.passport
+    );
+    return out ? { status: 200, url: back.toString() } : { status: 502, error: "billing unavailable" };
   }
   if (action.kind === "cancel") {
     // Pro->Free (t_5684a208): Passport is the plan of record; cancel its subscription (trial included). The plan

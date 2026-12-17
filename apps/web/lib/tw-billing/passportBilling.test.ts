@@ -121,6 +121,46 @@ describe("Pro->Free cancel (t_5684a208)", () => {
   });
 });
 
+describe("change plan (t_fd4be854)", () => {
+  it("posts plan + interval to Passport's change-plan and returns the billing page", async () => {
+    const { d, fetchImpl } = deps({ subscriptionId: "sub_x" });
+    const r = await startBillingSession(
+      7,
+      null,
+      ORG,
+      { kind: "change", planCode: "team", interval: "year" },
+      d
+    );
+    expect(r).toEqual({ status: 200, url: "https://app.timeway.test/settings/billing" });
+    const c = call(fetchImpl);
+    expect(c.path).toBe("/v1/billing/change-plan");
+    expect(c.body).toEqual({ organizationId: REF, planCode: "team", interval: "year" });
+  });
+  it("members are refused and Passport is never called", async () => {
+    const { d, fetchImpl } = deps({}, { listAdminOrgIds: async () => [] });
+    const a = { kind: "change", planCode: "pro", interval: "month" } as const;
+    expect((await startBillingSession(7, null, ORG, a, d)).status).toBe(403);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+  it("502 when Passport refuses", async () => {
+    const f = vi.fn(async () => new Response("{}", { status: 400 }));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { d } = deps(
+      {},
+      { passport: { baseUrl: "https://p.test", serviceKey: "k", fetchImpl: f as never } }
+    );
+    const r = await startBillingSession(
+      7,
+      null,
+      ORG,
+      { kind: "change", planCode: "pro", interval: "year" },
+      d
+    );
+    spy.mockRestore();
+    expect(r.status).toBe(502);
+  });
+});
+
 describe("passport failure logging", () => {
   const fail = (fetchImpl: unknown) =>
     deps(
