@@ -336,6 +336,8 @@ export default function Signup({
       };
 
       const constructCallBackUrl = () => {
+        // Invitee with verification off: membership was created at sign-up, so go straight into the org.
+        if (inviteToken && !emailVerificationEnabled) return `${WEBAPP_URL}/event-types`;
         const callbackUrlSearchParams = searchParams?.get("callbackUrl");
         return callbackUrlSearchParams ? constructCallBackIfUrlPresent() : constructCallBackIfUrlNotPresent();
       };
