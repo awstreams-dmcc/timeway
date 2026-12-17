@@ -280,7 +280,7 @@ function EventTypeSingleLayout({
             loading={isUpdateMutationLoading}
             disabled={!formMethods.formState.isDirty}
             data-testid="update-eventtype"
-            onClick={submitVisibleEventTypeForm}>
+            onClick={() => submitVisibleEventTypeForm()}>
             {t("save")}
           </Button>
         </div>
