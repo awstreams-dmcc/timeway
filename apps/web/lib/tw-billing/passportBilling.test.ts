@@ -1,6 +1,6 @@
 /** @vitest-environment node */
 import { describe, expect, it, vi } from "vitest";
-import { BILLING_ERROR, type BillingActionDeps, parseCheckoutBody, startBillingSession } from "./passportBilling";
+import { type BillingActionDeps, parseCheckoutBody, startBillingSession } from "./passportBilling";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const REF = "11111111-1111-4111-8111-111111111111";
@@ -105,67 +105,58 @@ describe("portal", () => {
   });
 });
 
-describe("Passport failure logging", () => {
-  const checkout = { kind: "checkout", planCode: "pro", interval: "month" } as const;
+describe("passport failure logging", () => {
+  const fail = (fetchImpl: unknown) =>
+    deps(
+      {},
+      { passport: { baseUrl: "https://passport.test", serviceKey: "svc", fetchImpl: fetchImpl as never } }
+    ).d;
 
-  it("logs exactly one line with Passport's status and error code, no secrets, and returns a clear 502", async () => {
-    const log = vi.fn();
-    const fetchImpl = vi.fn(
+  it("logs one line with path, status and code for a 500, and still returns 502", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const f = vi.fn(
       async () =>
-        new Response(JSON.stringify({ statusCode: 502, code: "STRIPE_UNAVAILABLE", message: "stripe\ndown" }), {
-          status: 502,
+        new Response(JSON.stringify({ code: "INTERNAL_ERROR", message: "secret sk_live_x a@b.co" }), {
+          status: 500,
         })
     );
-    const { d } = deps(null, {
-      log,
-      passport: { baseUrl: "https://passport.test", serviceKey: "svc-secret", fetchImpl: fetchImpl as never },
-    });
-    const r = await startBillingSession(7, "a@b.co", ORG, checkout, d);
-    expect(r).toEqual({ status: 502, error: BILLING_ERROR });
-    expect(log).toHaveBeenCalledTimes(1);
-    expect(log).toHaveBeenCalledWith(
-      '[tw-billing] passport call failed op=/billing/checkout-session status=502 code=STRIPE_UNAVAILABLE message="stripe down"'
+    const r = await startBillingSession(7, "a@b.co", ORG, { kind: "portal" }, fail(f));
+    expect(r).toEqual({ status: 502, error: "billing unavailable" });
+    expect(spy).toHaveBeenCalledTimes(1);
+    const line = String(spy.mock.calls[0]?.[0]);
+    expect(line).toBe(
+      "[tw-billing] passport call failed path=/billing/portal-session status=500 code=INTERNAL_ERROR"
     );
-    expect(log.mock.calls[0][0]).not.toContain("svc-secret");
+    expect(line).not.toMatch(/sk_live|a@b\.co|svc/);
+    spy.mockRestore();
   });
-
-  it("logs a network failure as status=none code=network_error (portal)", async () => {
-    const log = vi.fn();
-    const { d } = deps(null, {
-      log,
-      passport: {
-        baseUrl: "https://passport.test",
-        serviceKey: "svc",
-        fetchImpl: (async () => {
-          throw new TypeError("fetch failed");
-        }) as never,
-      },
+  it("logs the exception name for a timeout on checkout", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const f = vi.fn(async () => {
+      throw new DOMException("timed out", "TimeoutError");
     });
-    const r = await startBillingSession(7, "a@b.co", ORG, { kind: "portal" }, d);
+    const r = await startBillingSession(
+      7,
+      "a@b.co",
+      ORG,
+      { kind: "checkout", planCode: "pro", interval: "month" },
+      fail(f)
+    );
     expect(r.status).toBe(502);
-    expect(log).toHaveBeenCalledWith(
-      '[tw-billing] passport call failed op=/billing/portal-session status=none code=network_error message="fetch failed"'
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(String(spy.mock.calls[0]?.[0])).toBe(
+      "[tw-billing] passport call failed path=/billing/checkout-session status=exception code=TimeoutError"
     );
+    spy.mockRestore();
   });
-
-  it("falls back to code=unknown when the error body is not JSON", async () => {
-    const log = vi.fn();
-    const { d } = deps(null, {
-      log,
-      passport: {
-        baseUrl: "https://passport.test",
-        serviceKey: "svc",
-        fetchImpl: (async () => new Response("<html>bad gateway</html>", { status: 502 })) as never,
-      },
-    });
-    await startBillingSession(7, "a@b.co", ORG, checkout, d);
-    expect(log).toHaveBeenCalledWith(expect.stringContaining("status=502 code=unknown"));
-  });
-
-  it("does not log on success", async () => {
-    const log = vi.fn();
-    const { d } = deps({ checkoutUrl: "https://checkout.stripe.com/c/x" }, { log });
-    await startBillingSession(7, "a@b.co", ORG, checkout, d);
-    expect(log).not.toHaveBeenCalled();
+  it("logs code=none for a non-JSON error body and nothing on success", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const f = vi.fn(async () => new Response("<html>oops</html>", { status: 502 }));
+    await startBillingSession(7, null, ORG, { kind: "portal" }, fail(f));
+    expect(String(spy.mock.calls[0]?.[0])).toContain("status=502 code=none");
+    spy.mockClear();
+    await startBillingSession(7, null, ORG, { kind: "portal" }, deps({ portalUrl: "https://x" }).d);
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 });

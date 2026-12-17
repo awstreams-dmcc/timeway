@@ -6,7 +6,7 @@
  */
 
 import process from "node:process";
-import { failureFromError, failureFromResponse, logPassportFailure } from "./passportLog";
+import { logPassportFailure, readErrorCode } from "./passportLog";
 import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from "jose";
 
 export const ENTITLEMENT_TYP = "passport-entitlements+jwt";
@@ -64,7 +64,7 @@ export async function fetchPlan(orgRef: string, cfg: PassportConfig | null): Pro
       cache: "no-store",
     });
     if (!res.ok) {
-      logPassportFailure("/entitlements", failureFromResponse(res.status, await res.json().catch(() => null)));
+      logPassportFailure("/entitlements", res.status, await readErrorCode(res));
       return { state: "unreachable" };
     }
     const body = (await res.json()) as { token?: string };
@@ -82,7 +82,7 @@ export async function fetchPlan(orgRef: string, cfg: PassportConfig | null): Pro
     if (ent.product && ent.product.toLowerCase() !== product.toLowerCase()) return { state: "unreachable" };
     return { state: "ok", planCode: ent.planCode ?? null, status: ent.status ?? "NONE" };
   } catch (err) {
-    logPassportFailure("/entitlements", failureFromError(err));
+    logPassportFailure("/entitlements", "exception", err instanceof Error ? err.name : "UnknownError");
     return { state: "unreachable" };
   }
 }

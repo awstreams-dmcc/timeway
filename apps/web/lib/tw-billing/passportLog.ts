@@ -1,38 +1,16 @@
-/** One log line per failed Passport call: HTTP status + error code + short message. Never headers, keys or bodies. */
+/** One-line Passport failure logging for tw-billing (J8): status + machine code only. */
 
-export type PassportFailure = { status: number | null; code: string; message: string };
-
-const MAX_MESSAGE = 200;
-
-function clean(v: unknown): string {
-  return String(v).replace(/\s+/g, " ").trim().slice(0, MAX_MESSAGE);
+/** Only the machine code from the error body is kept, and only if it looks like one: never body text. */
+export async function readErrorCode(res: Response): Promise<string> {
+  try {
+    const code = ((await res.json()) as { code?: unknown } | null)?.code;
+    return typeof code === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(code) ? code : "none";
+  } catch {
+    return "none";
+  }
 }
 
-/** Reads the code/message Passport put in an error body (Nest `{statusCode,message,error}` or `{code,message}`). */
-export function failureFromResponse(status: number, body: unknown): PassportFailure {
-  const b = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
-  const nested = b.error && typeof b.error === "object" ? (b.error as Record<string, unknown>) : {};
-  const code = b.code ?? nested.code ?? (typeof b.error === "string" ? b.error : undefined) ?? "unknown";
-  const msg = b.message ?? nested.message ?? "";
-  return { status, code: clean(code), message: clean(Array.isArray(msg) ? msg.join("; ") : msg) };
-}
-
-export function failureFromError(err: unknown): PassportFailure {
-  const e = err as { name?: unknown; message?: unknown } | null;
-  const name = e && typeof e.name === "string" ? e.name : "error";
-  return {
-    status: null,
-    code: name === "TimeoutError" || name === "AbortError" ? "timeout" : "network_error",
-    message: clean(e?.message ?? ""),
-  };
-}
-
-export function formatPassportFailure(op: string, f: PassportFailure): string {
-  return `[tw-billing] passport call failed op=${op} status=${f.status ?? "none"} code=${f.code} message=${JSON.stringify(f.message)}`;
-}
-
-export type PassportLog = (line: string) => void;
-
-export function logPassportFailure(op: string, f: PassportFailure, log: PassportLog = console.error): void {
-  log(formatPassportFailure(op, f));
+// Passport's 4xx/5xx used to vanish into a bare 502 (J8); one line, no body, keys or email.
+export function logPassportFailure(path: string, status: number | "exception", code: string): void {
+  console.error(`[tw-billing] passport call failed path=${path} status=${status} code=${code}`);
 }
