@@ -1,5 +1,6 @@
 import { type PlanView, planLabel } from "@lib/tw-billing/entitlement";
 import { ManagePlanButton } from "./billing-actions";
+import { ChangePlan } from "./change-plan";
 
 type T = (key: string, options?: Record<string, unknown>) => string;
 
@@ -44,11 +45,32 @@ export default function BillingPlan({
       <p data-testid="billing-plan-line">{line}</p>
       <p data-testid="billing-status">{t("tw_billing_status", { status, ...plain })}</p>
       {trial}
-      {checkoutReturned && (
-        <p data-testid="billing-checkout-return">
-          {t("tw_checkout_return")}
-        </p>
-      )}
+      {checkoutReturned && <p data-testid="billing-checkout-return">{t("tw_checkout_return")}</p>}
+      <ChangePlan
+        currentPlan={plan.planCode}
+        hasPaidSubscription={
+          !!plan.planCode &&
+          plan.planCode.toLowerCase() !== "free" &&
+          ["ACTIVE", "TRIALING", "PAST_DUE"].includes(plan.status.toUpperCase())
+        }
+        labels={{
+          title: t("tw_change_plan"),
+          plan: t("tw_change_plan_plan"),
+          interval: t("tw_change_plan_interval"),
+          month: t("tw_interval_month"),
+          year: t("tw_interval_year"),
+          free: t("tw_plan_free"),
+          pro: t("tw_plan_pro"),
+          team: t("tw_plan_teams"),
+          review: t("tw_change_plan_review"),
+          confirmTitle: t("tw_change_plan_confirm_title"),
+          confirmFree: t("tw_change_plan_confirm_free"),
+          confirmPaid: t("tw_change_plan_confirm_paid"),
+          confirm: t("tw_change_plan_confirm"),
+          back: t("tw_change_plan_back"),
+          error: t("tw_billing_action_error"),
+        }}
+      />
       <ManagePlanButton labels={{ manage: t("tw_manage_plan"), error: t("tw_billing_action_error") }} />
     </section>
   );

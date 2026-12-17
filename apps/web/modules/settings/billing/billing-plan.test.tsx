@@ -1,9 +1,10 @@
 /** @vitest-environment jsdom */
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import en from "../../../../../packages/i18n/locales/en/common.json";
 import ar from "../../../../../packages/i18n/locales/ar/common.json";
+import en from "../../../../../packages/i18n/locales/en/common.json";
 import BillingPlan from "./billing-plan";
+import { routeFor } from "./change-plan";
 
 const tFor =
   (dict: Record<string, string>) =>
@@ -71,5 +72,40 @@ describe("BillingPlan", () => {
     expect(screen.getByTestId("billing-plan-line").textContent).toBe("الخطة الحالية: مجاني");
     expect(screen.getByTestId("billing-status").textContent).toBe("الحالة: نشطة");
     expect(container.textContent).not.toMatch(/Current plan|Status|trial/);
+  });
+});
+
+describe("ChangePlan (t_fd4be854)", () => {
+  const adminPaid = (
+    <BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} t={t} />
+  );
+  it("review step must precede any request, and Free is offered only from a paid plan", () => {
+    render(adminPaid);
+    const sel = screen.getByTestId("change-plan-target") as HTMLSelectElement;
+    expect(Array.from(sel.options).map((o) => o.value)).toEqual(["pro", "team", "free"]);
+    expect(screen.queryByTestId("change-plan-confirm")).toBeNull();
+  });
+  it("Free shows the confirmation text and no interval", () => {
+    render(adminPaid);
+    fireEvent.change(screen.getByTestId("change-plan-target"), { target: { value: "free" } });
+    expect(screen.queryByTestId("change-plan-interval")).toBeNull();
+    fireEvent.click(screen.getByTestId("change-plan-review"));
+    expect(screen.getByTestId("change-plan-summary").textContent).toMatch(/Switch to Free/);
+    fireEvent.click(screen.getByTestId("change-plan-confirm-back"));
+    expect(screen.queryByTestId("change-plan-confirm")).toBeNull();
+  });
+  it("routes: free -> downgrade, paid with sub -> change-plan, paid without -> checkout", () => {
+    expect(routeFor("free", true)).toBe("/api/tw-billing/downgrade");
+    expect(routeFor("team", true)).toBe("/api/tw-billing/change-plan");
+    expect(routeFor("pro", false)).toBe("/api/tw-billing/checkout");
+  });
+  it("a Free org cannot pick Free", () => {
+    render(<BillingPlan role="admin" plan={{ state: "ok", planCode: "free", status: "ACTIVE" }} t={t} />);
+    const sel = screen.getByTestId("change-plan-target") as HTMLSelectElement;
+    expect(Array.from(sel.options).map((o) => o.value)).toEqual(["pro", "team"]);
+  });
+  it("members get no change-plan control", () => {
+    render(<BillingPlan role="member" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} t={t} />);
+    expect(screen.queryByTestId("change-plan")).toBeNull();
   });
 });
