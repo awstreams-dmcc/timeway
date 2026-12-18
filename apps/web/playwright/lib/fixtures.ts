@@ -57,6 +57,19 @@ declare global {
 /**
  *  @see https://playwright.dev/docs/test-fixtures
  */
+/**
+ * Hydration registers the booker's interaction listeners after DOMContentLoaded, so one early event is lost:
+ * keep sending it until the booker has replaced the shell (or 20 s pass). Exported for specs that open their own
+ * browser context.
+ */
+export const warmBookerScript = () => {
+  const started = Date.now();
+  const timer = setInterval(() => {
+    window.dispatchEvent(new Event("pointermove"));
+    if (Date.now() - started > 20000) clearInterval(timer);
+  }, 200);
+};
+
 export const test = base.extend<Fixtures>({
   warmBooker: [true, { option: true }],
   // PERF-5b-b (#317) loads the public booker chunk on the first user interaction (or after a 15 s idle
@@ -64,19 +77,10 @@ export const test = base.extend<Fixtures>({
   // waits for the month picker does not. Send the pointer event a real visitor would, once the page has
   // parsed, so booking specs reach the booker. Specs that measure the cold first paint opt out with
   // test.use({ warmBooker: false }).
-  page: async ({ page, warmBooker }, use) => {
-    if (warmBooker) {
-      await page.addInitScript(() => {
-        // Hydration registers the interaction listeners after DOMContentLoaded, so one early event is lost:
-        // keep sending it until the booker has replaced the shell (or 20 s pass).
-        const started = Date.now();
-        const timer = setInterval(() => {
-          window.dispatchEvent(new Event("pointermove"));
-          if (Date.now() - started > 20000) clearInterval(timer);
-        }, 200);
-      });
-    }
-    await use(page);
+  // Context-level so popups (preview tabs) get it too.
+  context: async ({ context, warmBooker }, use) => {
+    if (warmBooker) await context.addInitScript(warmBookerScript);
+    await use(context);
   },
   orgs: async ({ page }, use) => {
     const orgsFixture = createOrgsFixture(page);

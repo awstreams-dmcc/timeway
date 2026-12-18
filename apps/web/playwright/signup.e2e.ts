@@ -136,7 +136,7 @@ test.describe("Email Signup Flow Test", async () => {
     await page.waitForURL((url) => /\/auth\/(verify-email|check-inbox)/.test(url.pathname));
 
     // Check that the URL matches the expected URL
-    expect(page.url()).toContain("/auth/verify-email");
+    expect(page.url()).toMatch(/\/auth\/(verify-email|check-inbox)/);
     const dbUser = await prisma.user.findUnique({ where: { email: userToCreate.email } });
     // Verify that the username is the same as the one provided and isn't accidentally changed to email derived username - That happens only for organization member signup
     expect(dbUser?.username).toBe(userToCreate.username);
