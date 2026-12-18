@@ -15,6 +15,9 @@ type Props = Pick<EventTypeSetupProps, "teamMembers" | "team" | "eventType"> & {
 export default function EventTeamAssignmentTab({ teamMembers, eventType }: Props) {
   const { t } = useLocale();
   const { control } = useFormContext<FormValues>();
+  // Collective hosts are all fixed (everyone attends). Round-robin hosts must NOT be fixed: a fixed host
+  // is on every booking and defeats the rotation. J7: new RR hosts were added as isFixed=true.
+  const isCollective = eventType.schedulingType === SchedulingType.COLLECTIVE;
   const label =
     eventType.schedulingType === SchedulingType.COLLECTIVE
       ? "Collective: every assigned host attends every booking"
@@ -52,7 +55,7 @@ export default function EventTeamAssignmentTab({ teamMembers, eventType }: Props
                           onChange([
                             ...hosts,
                             {
-                              isFixed: true,
+                              isFixed: isCollective,
                               userId: m.id,
                               priority: Math.max(1, 4 - idx),
                               weight: 100,

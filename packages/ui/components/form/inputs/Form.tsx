@@ -1,6 +1,6 @@
 import type { ReactElement, Ref } from "react";
 import React, { forwardRef } from "react";
-import type { FieldValues, SubmitHandler, UseFormReturn } from "react-hook-form";
+import type { FieldValues, SubmitErrorHandler, SubmitHandler, UseFormReturn } from "react-hook-form";
 import { FormProvider } from "react-hook-form";
 
 import { getErrorFromUnknown } from "@calcom/lib/errors";
@@ -10,13 +10,18 @@ import { getErrorFromUnknown } from "@calcom/lib/errors";
 const showErrorToast = (message: string) =>
   void import("../../toast").then(({ showToast }) => showToast(message, "error")).catch(() => undefined);
 
-type FormProps<T extends object> = { form: UseFormReturn<T>; handleSubmit: SubmitHandler<T> } & Omit<
+type FormProps<T extends object> = {
+  form: UseFormReturn<T>;
+  handleSubmit: SubmitHandler<T>;
+  /** Called when client-side validation blocks submit (otherwise Save looks dead: no request, no message). */
+  handleInvalid?: SubmitErrorHandler<T>;
+} & Omit<
   JSX.IntrinsicElements["form"],
   "onSubmit"
 >;
 
 const PlainForm = <T extends FieldValues>(props: FormProps<T>, ref: Ref<HTMLFormElement>) => {
-  const { form, handleSubmit, ...passThrough } = props;
+  const { form, handleSubmit, handleInvalid, ...passThrough } = props;
 
   return (
     <FormProvider {...form}>
@@ -27,7 +32,7 @@ const PlainForm = <T extends FieldValues>(props: FormProps<T>, ref: Ref<HTMLForm
           event.stopPropagation();
 
           form
-            .handleSubmit(handleSubmit)(event)
+            .handleSubmit(handleSubmit, handleInvalid)(event)
             .catch((err) => {
               // FIXME: Booking Pages don't have toast, so this error is never shown
               showErrorToast(`${getErrorFromUnknown(err).message}`);

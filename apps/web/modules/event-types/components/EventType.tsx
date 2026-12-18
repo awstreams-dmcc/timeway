@@ -10,6 +10,7 @@ import type {
 import type { customInputSchema } from "@calcom/prisma/zod-utils";
 import type { RouterOutputs } from "@calcom/trpc/react";
 import { Form } from "@calcom/ui/components/form";
+import { showToast } from "@calcom/ui/components/toast";
 import type { VerticalTabItemProps } from "@calcom/ui/components/navigation";
 /* eslint-disable @typescript-eslint/no-empty-function */
 import { useAutoAnimate } from "@formkit/auto-animate/react";
@@ -99,7 +100,14 @@ export const EventType = ({
         allowDelete={allowDelete}
         tabsNavigation={tabsNavigation}
         saveButtonRef={saveButtonRef}>
-        <Form form={formMethods} id="event-type-form" handleSubmit={handleSubmit}>
+        <Form
+          form={formMethods}
+          id="event-type-form"
+          handleSubmit={handleSubmit}
+          handleInvalid={(errors) => {
+            // Validation blocked the submit: say which fields instead of a silent dead Save.
+            showToast(`Cannot save: check ${Object.keys(errors).join(", ")}`, "error");
+          }}>
           <div ref={animationParentRef}>{tabMap[tabName]}</div>
         </Form>
       </EventTypeSingleLayout>
