@@ -143,6 +143,12 @@ const buildWhereClauseForActiveBookings = ({
         },
       },
     },
+    // J7: bookings whose explicit round-robin host is one of the candidates.
+    {
+      rrHostUserId: {
+        in: users.map((user) => user.id),
+      },
+    },
   ],
   ...(!includeNoShowInRRCalculation ? { attendees: { some: { noShow: false } } } : {}),
   status: BookingStatus.ACCEPTED,
@@ -828,6 +834,7 @@ export class BookingRepository implements IBookingRepository {
         id: true,
         attendees: true,
         userId: true,
+        rrHostUserId: true,
         createdAt: true,
         status: true,
         startTime: true,
