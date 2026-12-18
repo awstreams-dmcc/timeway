@@ -109,7 +109,7 @@ test.describe("Embed Pages", () => {
         window.name = "cal-embed=";
       });
       await page.goto("http://localhost:3000/free/30min?theme=dark");
-      await page.waitForFunction(() => typeof window.getEmbedTheme === "function");
+      await page.waitForFunction(() => typeof window.getEmbedTheme === "function" && !!window.CalEmbed?.embedStore);
       let embedTheme = await page.evaluate(() => {
         return window?.getEmbedTheme?.();
       });
