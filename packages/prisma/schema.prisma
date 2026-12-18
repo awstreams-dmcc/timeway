@@ -2949,6 +2949,7 @@ model Organization {
 
   members          OrganizationMember[]
   invites          OrganizationInvite[]
+  waDeliveries     WhatsappDelivery[]
   apiKeys          OrgApiKey[]
   customHostname   TwCustomHostname?
   activationEvents ActivationEvent[]
@@ -3018,6 +3019,22 @@ model OrganizationInvite {
 
   @@unique([orgId, email])
   @@map("tw_organization_invite")
+}
+
+/// WA-METER-b: one row per DELIVERED Timeway message (unique message id); the month's units feed the billing meter.
+model WhatsappDelivery {
+  id          String       @id @default(uuid()) @db.Uuid
+  orgId       String       @db.Uuid
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  messageId   String       @unique
+  channel     String       @default("whatsapp")
+  units       Int          @default(1)
+  period      String
+  deliveredAt DateTime
+  createdAt   DateTime     @default(now())
+
+  @@index([orgId, period])
+  @@map("tw_whatsapp_delivery")
 }
 
 model OrgApiKey {

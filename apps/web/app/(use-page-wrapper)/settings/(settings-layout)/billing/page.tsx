@@ -4,8 +4,8 @@ import { CustomHostnameRepository } from "@calcom/features/customHostnames/repos
 import SettingsHeader from "@calcom/features/settings/appDir/SettingsHeader";
 import { twOrgIdOf } from "@calcom/lib/server/tw-org-scope/session";
 import { prisma } from "@calcom/prisma";
-import { userMetadata } from "@calcom/prisma/zod-utils";
 import { withTwOrg } from "@calcom/prisma/tw-org-context";
+import { userMetadata } from "@calcom/prisma/zod-utils";
 import { buildLegacyRequest } from "@lib/buildLegacyCtx";
 import { loadBillingView } from "@lib/tw-billing/billingView";
 import { getOrProvisionExternalRef } from "@lib/tw-billing/externalRef";
@@ -42,6 +42,11 @@ const Page = async ({ searchParams }: { searchParams?: Promise<{ checkout?: stri
     },
     getExternalRef: (orgId) => getOrProvisionExternalRef(orgId, passportConfigFromEnv()),
     passport: passportConfigFromEnv(),
+    getUsedUnits: (orgId, period) =>
+      withTwOrg(prisma, orgId, async (tx) => {
+        const a = await tx.whatsappDelivery.aggregate({ where: { orgId, period }, _sum: { units: true } });
+        return a._sum.units ?? 0;
+      }),
   });
   if (view.kind === "login") redirect("/auth/login");
   if (view.kind === "notFound") notFound();
@@ -58,6 +63,7 @@ const Page = async ({ searchParams }: { searchParams?: Promise<{ checkout?: stri
         role={view.role}
         plan={view.plan}
         sub={view.sub}
+        meter={view.meter}
         endsAt={endsAt}
         locale={locale}
         trialEndsAt={trialEndsAt}

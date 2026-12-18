@@ -64,7 +64,7 @@ describe("runWhatsappReminders logging (J6 t_070ca8c9)", () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ data: { id: "wamid.1" } }) });
     vi.stubGlobal("fetch", fetchMock);
     const out = await runWhatsappReminders(NOW);
-    expect(out).toEqual({ sent: 1, skipped: 0, failures: [] });
+    expect(out).toEqual({ sent: 1, skipped: 0, failures: [], emailFallback: 0, capBlocked: 0 });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const l = lines();
     expect(l.some((x) => x.startsWith("tw-wa-reminder whatsaff_response") && x.includes('"status":200'))).toBe(true);
@@ -95,5 +95,68 @@ describe("runWhatsappReminders logging (J6 t_070ca8c9)", () => {
     await runWhatsappReminders(NOW);
     expect(lines().some((x) => x.startsWith("tw-wa-reminder skip_event_type_window"))).toBe(true);
     expect(h.prisma.reminderMail.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("runWhatsappReminders enforcement gate (WA-METER-c)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.assign(process.env, {
+      WHATSAFF_API_URL: "https://wa.example",
+      WHATSAFF_API_KEY: "k",
+      WHATSAFF_SENDER_PHONE_NUMBER_ID: "sender-1",
+      TW_WA_PAYLOAD_SECRET: "s",
+      TW_WA_REMINDER_WINDOWS: "1440",
+    });
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    h.prisma.eventType.findMany.mockResolvedValue([]);
+    h.prisma.reminderMail.findMany.mockResolvedValue([]);
+    h.prisma.reminderMail.create.mockResolvedValue({});
+    h.prisma.booking.findMany.mockResolvedValue([booking({ twOrgId: "org1" })]);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const gate = (channel: "whatsapp" | "email", reason: string, covered = true) => ({
+    decide: vi.fn().mockResolvedValue({ channel, reason, notifyOwner: reason === "hard_cap_no_card", used: 900, allowance: 300 }),
+    emailFallback: vi.fn().mockResolvedValue(covered),
+    notifyOwner: vi.fn().mockResolvedValue(undefined),
+  });
+
+  it("redirects to email without calling Whatsaff when allowance is used and there is no card", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const g = gate("email", "allowance_no_card");
+    const out = await runWhatsappReminders(NOW, g as never);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(out).toMatchObject({ sent: 0, emailFallback: 1, capBlocked: 0, failures: [] });
+    expect(g.emailFallback).toHaveBeenCalledTimes(1);
+    expect(g.notifyOwner).not.toHaveBeenCalled();
+  });
+
+  it("at the hard cap: blocks WhatsApp, falls back to email and notifies the owner once", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    h.prisma.booking.findMany.mockResolvedValue([booking({ twOrgId: "org1" }), booking({ id: 8, uid: "uid8", twOrgId: "org1" })]);
+    const g = gate("email", "hard_cap_no_card");
+    const out = await runWhatsappReminders(NOW, g as never);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(out).toMatchObject({ emailFallback: 2, capBlocked: 2 });
+    expect(g.notifyOwner).toHaveBeenCalledTimes(1);
+    expect(g.notifyOwner).toHaveBeenCalledWith("org1", { period: "2026-12", used: 900, allowance: 300 });
+  });
+
+  it("an uncovered fallback is a failure, never a silent drop", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    const out = await runWhatsappReminders(NOW, gate("email", "allowance_no_card", false) as never);
+    expect(out.failures).toEqual(["uid7:email-fallback:1440"]);
+    expect(out.emailFallback).toBe(0);
+  });
+
+  it("with a card the message is sent on WhatsApp", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ data: { id: "w1" } }) });
+    vi.stubGlobal("fetch", fetchMock);
+    const g = gate("whatsapp", "overage_billed");
+    const out = await runWhatsappReminders(NOW, g as never);
+    expect(out).toMatchObject({ sent: 1, emailFallback: 0 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

@@ -85,11 +85,22 @@ export function parseSenderChoice(input: unknown): SenderChoice | null {
   return null;
 }
 
+// WA-METER-c: the 60-minute reminder is a per-event-type opt-in, default off. Only a stored reminderWindows array
+// that lists it enables it; the env windows (TW_WA_REMINDER_WINDOWS) never switch it on for event types that did not opt in.
+export const HOUR_REMINDER_MIN = 60;
+
 // J6: per-booking window filter used by the reminders cron. A stored reminderWindows array restricts the
 // event to those windows; no stored array = only the env windows apply (never another org's windows).
 export function shouldSendAtWindow(metadata: unknown, windowMin: number, envWindows: number[]): boolean {
   const wa = (metadata as { twWhatsapp?: { enabled?: unknown; reminderWindows?: unknown } } | null)?.twWhatsapp;
   if (wa?.enabled === false) return false;
   if (Array.isArray(wa?.reminderWindows)) return wa.reminderWindows.includes(windowMin);
+  if (windowMin === HOUR_REMINDER_MIN) return false;
   return envWindows.includes(windowMin);
+}
+
+/** Toggles the 60-minute reminder in a stored window list, keeping the others (sorted descending, capped). */
+export function withHourReminder(windows: number[], on: boolean): number[] {
+  const rest = windows.filter((w) => w !== HOUR_REMINDER_MIN);
+  return (on ? [...rest, HOUR_REMINDER_MIN] : rest).sort((a, b) => b - a).slice(0, MAX_WINDOWS);
 }
