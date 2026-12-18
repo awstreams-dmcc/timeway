@@ -81,6 +81,8 @@ export const CancelBookingDialog = (props: ICancelBookingDialog) => {
           amount: booking.payment[0].amount,
           currency: booking.payment[0].currency,
           appId: booking.payment[0].appId || null,
+          success: booking.payment[0].success,
+          refunded: booking.payment[0].refunded,
         }
       : null;
 
