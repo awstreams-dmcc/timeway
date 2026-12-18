@@ -29,7 +29,14 @@ import { CredentialRepository } from "@calcom/features/credentials/repositories/
 import { symmetricDecrypt } from "@calcom/lib/crypto";
 import type { DestinationCalendar } from "@calcom/prisma/client";
 import type { CredentialForCalendarService } from "@calcom/types/Credential";
+import { createMeeting } from "@calcom/features/conferencing/lib/videoClient";
 import EventManager from "./EventManager";
+
+vi.mock("@calcom/features/conferencing/lib/videoClient", () => ({
+  createMeeting: vi.fn(),
+  updateMeeting: vi.fn(),
+  deleteMeeting: vi.fn(),
+}));
 
 vi.mock("@calcom/prisma", () => ({
   prisma,
@@ -593,6 +600,37 @@ describe("EventManager credential lookup methods", () => {
       eventManager = new EventManager({ credentials: [], destinationCalendar: null });
       const result = (eventManager as any).getVideoCredentialByCalendarEvent({ location: "integrations:camv" });
       expect(result).toMatchObject({ type: "livekit_video", appId: "camv" });
+    });
+  });
+
+  describe("create() on the paid path (handlePaymentSuccess passes no conferenceCredentialId)", () => {
+    it("creates the Camv room and writes the link to the booking reference to persist", async () => {
+      const mockedCreateMeeting = vi.mocked(createMeeting);
+      mockedCreateMeeting.mockImplementation(async (credential, event) => ({
+        appName: "camv",
+        type: "livekit_video",
+        success: true,
+        uid: "pdnTEST",
+        originalEvent: event,
+        createdEvent: { type: "livekit_video", id: "pdnTEST", password: "", url: "https://camv.co/r/pdnTEST" },
+        credentialId: credential.id,
+      }) as never);
+      eventManager = new EventManager({ credentials: [], destinationCalendar: null });
+      const evt = { location: "integrations:camv", uid: "pdnTEST", responses: {} } as any;
+      const result = await eventManager.create(evt);
+      // Camv credential is used, never Cal Video
+      expect(mockedCreateMeeting).toHaveBeenCalledTimes(1);
+      expect(mockedCreateMeeting.mock.calls[0][0]).toMatchObject({ type: "livekit_video" });
+      // credentialId 0 (keyless) must not be written as an FK
+      expect(result.referencesToCreate).toEqual([
+        expect.objectContaining({
+          type: "livekit_video",
+          meetingId: "pdnTEST",
+          meetingUrl: "https://camv.co/r/pdnTEST",
+          credentialId: undefined,
+        }),
+      ]);
+      expect(evt.videoCallData).toMatchObject({ url: "https://camv.co/r/pdnTEST" });
     });
   });
 
