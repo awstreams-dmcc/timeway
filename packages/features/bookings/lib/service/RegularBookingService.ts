@@ -817,6 +817,8 @@ async function handler(
   }
 
   let luckyUserResponse;
+  // J7: the assigned round-robin host(s); the first is stored on the booking as rrHostUserId.
+  let assignedRRHostIds: number[] = [];
   let isFirstSeat = true;
   let availableUsers: IsFixedAwareUser[] = [];
 
@@ -1123,6 +1125,7 @@ async function handler(
       // Pushing fixed user before the luckyUser guarantees the (first) fixed user as the organizer.
       users = [...fixedUserPool, ...luckyUsers];
       luckyUserResponse = { luckyUsers: luckyUsers.map((u) => u.id) };
+      assignedRRHostIds = luckyUsers.map((u) => u.id);
       troubleshooterData = {
         ...troubleshooterData,
         luckyUsers: luckyUsers.map((u) => u.id),
@@ -1141,6 +1144,7 @@ async function handler(
         : [];
       const fixedHosts = eventTypeWithUsers.users.filter((user: IsFixedAwareUser) => user.isFixed);
       users = [...fixedHosts, ...luckyUsersFromFirstBooking];
+      assignedRRHostIds = luckyUsersFromFirstBooking.map((u) => u.id);
       troubleshooterData = {
         ...troubleshooterData,
         luckyUsersFromFirstBooking: luckyUsersFromFirstBooking.map((u) => u.id),
@@ -1734,6 +1738,7 @@ async function handler(
           organizerUser,
           isConfirmedByDefault,
           paymentAppData,
+          rrHostUserId: assignedRRHostIds[0] ?? null,
         },
         input: {
           bookerEmail,

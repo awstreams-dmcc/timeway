@@ -873,6 +873,8 @@ model Booking {
   idempotencyKey         String?                    @unique
   user                   User?                      @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId                 Int?
+  /// J7 / t_ae0176a0 (expand): the round-robin host assigned to this booking, stored explicitly so the rotation credits it even when a fixed host is the organiser. Null on legacy rows and non-RR bookings.
+  rrHostUserId           Int?
   // User's email at the time of booking
   /// @zod.import(["import { emailSchema } from '../../zod-utils'"]).custom.use(emailSchema)
   userPrimaryEmail       String?
@@ -946,6 +948,7 @@ model Booking {
   @@index([userId, status, startTime])
   @@index([eventTypeId, status])
   @@index([userId, createdAt])
+  @@index([eventTypeId, rrHostUserId])
 }
 
 model Tracking {

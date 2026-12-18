@@ -16,7 +16,16 @@ const log = logger.getSubLogger({ prefix: ["getLuckyUser"] });
 
 type PartialBooking = Pick<Booking, "id" | "createdAt" | "userId" | "status"> & {
   attendees: { email: string | null }[];
+  /** J7: the round-robin host explicitly assigned to the booking (null on legacy rows). */
+  rrHostUserId?: number | null;
 };
+
+// J7: who a booking counts toward. An explicit rrHostUserId wins over organiser and attendee matching, so a fixed
+// organiser neither takes the turn nor hides the assigned RR host. Legacy rows (null) keep the old matching.
+const bookingCreditsUser = (booking: PartialBooking, user: { id: number; email: string }) =>
+  booking.rrHostUserId != null
+    ? booking.rrHostUserId === user.id
+    : booking.userId === user.id || booking.attendees.some((attendee) => attendee.email === user.email);
 
 type PartialUser = Pick<User, "id" | "email">;
 
@@ -189,6 +198,18 @@ export class LuckyUserService implements ILuckyUserService {
     const candidateIds = new Set(availableUsers.map((user) => user.id));
     const attendeeUserIdAndAtCreatedPair = bookingsOfAvailableUsers.reduce(
       (aggregate: { [userId: number]: Date }, booking) => {
+        if (booking.rrHostUserId != null) {
+          // Explicit host: credit exactly that host (bookings arrive newest first, so the first one seen wins).
+          const hostId = booking.rrHostUserId;
+          if (
+            candidateIds.has(hostId) &&
+            !aggregate[hostId] &&
+            !(organizerIdAndAtCreatedPair[hostId] > booking.createdAt)
+          ) {
+            aggregate[hostId] = booking.createdAt;
+          }
+          return aggregate;
+        }
         if (booking.userId !== null && candidateIds.has(booking.userId)) return aggregate;
         availableUsers.forEach((user) => {
           if (aggregate[user.id]) return;
@@ -387,7 +408,7 @@ export class LuckyUserService implements ILuckyUserService {
       const targetPercentage = userWeight / totalWeight;
       const userBookings = bookingsOfAvailableUsersOfInterval.filter(
         (booking) =>
-          booking.userId === user.id || booking.attendees.some((attendee) => attendee.email === user.email)
+          bookingCreditsUser(booking, user)
       );
 
       const targetNumberOfBookings = (allBookings.length + totalCalibration) * targetPercentage;

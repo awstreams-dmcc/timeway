@@ -1345,7 +1345,7 @@ export class UserRepository {
   }
 
   async findUsersWithLastBooking({ userIds, eventTypeId }: { userIds: number[]; eventTypeId: number }) {
-    return this.prismaClient.user.findMany({
+    const users = await this.prismaClient.user.findMany({
       where: {
         id: {
           in: userIds,
@@ -1356,6 +1356,7 @@ export class UserRepository {
         bookings: {
           select: {
             createdAt: true,
+            rrHostUserId: true,
           },
           where: {
             eventTypeId,
@@ -1377,10 +1378,19 @@ export class UserRepository {
           orderBy: {
             createdAt: "desc",
           },
-          take: 1,
+          // J7: a few rows, so bookings whose explicit round-robin host is someone else can be skipped below.
+          take: 20,
         },
       },
     });
+    // J7: a booking whose explicit round-robin host is someone else is that host's turn, not the organiser's.
+    return users.map((user) => ({
+      ...user,
+      bookings: user.bookings
+        .filter((booking) => booking.rrHostUserId == null || booking.rrHostUserId === user.id)
+        .slice(0, 1)
+        .map(({ createdAt }) => ({ createdAt })),
+    }));
   }
 
   async findUserWithHideBranding({ userId }: { userId: number }) {
