@@ -499,6 +499,11 @@ jobs:
         if: needs.trust-check.outputs.is-trusted == 'true' && github.event.pull_request.draft != true && needs.cc13.result != 'success'
       - name: Fail if conditional jobs failed
         run: exit 1
+        # R-177 clarified (Ahmed 2026-12-18 09:40): the upstream Cal.com E2E shards (e2e, e2e-api-v2, e2e-embed,
+        # e2e-embed-react, e2e-app-store) are ADVISORY until green again. They still run and report on the
+        # PR, and stay in `needs` so this gate waits for them, but their result does not fail `required`.
+        # The ready-for-e2e label must not flip them into required. Re-add them when t_182f78c3 proves a
+        # labelled PR with 0 failed shards.
         # e2e/build/integration jobs only run when the PR carries 'ready-for-e2e' (prepare.run-e2e).
         # When they are skipped by design, their result is 'skipped' and must not fail the gate.
         if: |
@@ -516,12 +521,7 @@ jobs:
               needs.build-api-v2.result != 'success' ||
               needs.build-atoms.result != 'success' ||
               needs.setup-db.result != 'success' ||
-              needs.integration-test.result != 'success' ||
-              needs.e2e.result != 'success' ||
-              needs.e2e-api-v2.result != 'success' ||
-              needs.e2e-embed.result != 'success' ||
-              needs.e2e-embed-react.result != 'success' ||
-              needs.e2e-app-store.result != 'success'
+              needs.integration-test.result != 'success'
             ))
             )
           )
