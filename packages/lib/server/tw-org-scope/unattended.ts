@@ -58,6 +58,7 @@ export const TW_UNATTENDED_PLATFORM_REASONS = [
   "vital-webhook",
   "payment-page", // /payment/[uid]: public page, Payment found by its unguessable uid (no booking uid in the URL)
   "whatsapp-buttons-webhook", // Whatsaff button callback: booking named by signed uid, org not known up front
+  "whatsapp-delivery-webhook", // Whatsaff delivered status: booking named by the tw: tag, org resolved through the definer function
   "daily-recording-webhook", // Daily recording webhook: booking found by room name
   "helpscout-sync-webhook", // Helpscout sync: user found by email
 ] as const;

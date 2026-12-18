@@ -1,3 +1,4 @@
+import type { UsageMeter } from "@calcom/features/tw-whatsapp/delivery";
 import { type PlanView, planLabel } from "@lib/tw-billing/entitlement";
 import type { CurrentSubscription } from "@lib/tw-billing/passportBilling";
 import { ManagePlanButton } from "./billing-actions";
@@ -23,6 +24,7 @@ export default function BillingPlan({
   plan,
   sub = null,
   trialEndsAt,
+  meter = null,
   endsAt = null,
   checkoutReturned = false,
   locale = "en",
@@ -36,6 +38,8 @@ export default function BillingPlan({
   trialEndsAt?: string | null;
   /** Unix seconds a just-requested downgrade takes effect (returned by Passport, passed through the redirect). */
   endsAt?: number | null;
+  /** Delivered WhatsApp messages this month vs the plan allowance (WA-METER-b). */
+  meter?: UsageMeter | null;
   checkoutReturned?: boolean;
   /** App locale of the request (en, ar): dates and money are formatted in it. */
   locale?: string;
@@ -57,6 +61,7 @@ export default function BillingPlan({
   const line = planName ? t("tw_current_plan", { plan: planName, ...plain }) : t("tw_no_active_plan");
   const status = t(`tw_status_${plan.status.toLowerCase()}`, { defaultValue: plan.status });
   if (role === "member") return <p data-testid="billing-plan-line">{line}</p>;
+  const nf = new Intl.NumberFormat(locale);
 
   const hasPaid =
     !!plan.planCode &&
@@ -131,6 +136,24 @@ export default function BillingPlan({
           />
         </div>
       </div>
+      {meter && (
+        <div className={CARD} data-testid="billing-meter-card">
+          <h2 className="text-emphasis text-base font-semibold">{t("tw_meter_title")}</h2>
+          <dl>
+            <Row
+              id="billing-meter-wa"
+              label={t("tw_meter_wa_label")}
+              value={t("tw_meter_used", {
+                used: nf.format(meter.used),
+                allowance: nf.format(meter.allowance ?? 0),
+                ...plain,
+              })}
+            />
+            <Row id="billing-meter-sms" label={t("tw_meter_sms_label")} value={t("tw_meter_sms_coming")} />
+          </dl>
+          <p className="text-subtle mt-2 text-xs">{t("tw_meter_note")}</p>
+        </div>
+      )}
       <ChangePlan
         currentPlan={plan.planCode}
         hasPaidSubscription={hasPaid}

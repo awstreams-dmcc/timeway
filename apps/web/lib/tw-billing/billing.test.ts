@@ -114,4 +114,24 @@ describe("loadBillingView", () => {
     expect(await loadBillingView(3, null, deps())).toEqual({ kind: "notFound" });
     expect(await loadBillingView(3, ORG, deps())).toEqual({ kind: "notFound" });
   });
+  it("meter: used units vs the plan allowance (WA-METER-b); none for Free or without a reader", async () => {
+    const mk = async (plan: string, used?: () => Promise<number>) =>
+      loadBillingView(
+        1,
+        ORG,
+        deps(
+          {
+            listAdminOrgIds: async () => [ORG],
+            ...(used ? { getUsedUnits: used, now: () => new Date("2026-12-18T00:00:00Z") } : {}),
+          },
+          await setup(plan)
+        )
+      );
+    expect(await mk("pro", async () => 42)).toMatchObject({
+      meter: { period: "2026-12", used: 42, allowance: 300 },
+    });
+    expect(await mk("team", async () => 7)).toMatchObject({ meter: { allowance: 1500 } });
+    expect(await mk("free", async () => 7)).toMatchObject({ meter: null });
+    expect(await mk("pro")).toMatchObject({ meter: null });
+  });
 });

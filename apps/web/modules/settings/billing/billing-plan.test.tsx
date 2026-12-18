@@ -220,4 +220,41 @@ describe("billing screen (BILLING-2)", () => {
     );
     vi.unstubAllGlobals();
   });
+  it("meter reads x of 300 used (Pro) with SMS coming, EN and AR", () => {
+    const meter = { period: "2026-12", used: 120, allowance: 300 };
+    const { unmount } = render(
+      <BillingPlan
+        role="admin"
+        plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }}
+        meter={meter}
+        t={t}
+      />
+    );
+    expect(screen.getByTestId("billing-meter-wa").textContent).toContain("120 of 300 used");
+    expect(screen.getByTestId("billing-meter-sms").textContent).toContain("SMS coming");
+    unmount();
+    render(
+      <BillingPlan
+        role="admin"
+        plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }}
+        meter={meter}
+        t={tAr}
+      />
+    );
+    expect(screen.getByTestId("billing-meter-sms").textContent).toContain(ar.tw_meter_sms_coming);
+  });
+  it("Team meter shows 1,500; no meter and no member view render nothing", () => {
+    const { unmount } = render(
+      <BillingPlan
+        role="admin"
+        plan={{ state: "ok", planCode: "team", status: "ACTIVE" }}
+        meter={{ period: "2026-12", used: 0, allowance: 1500 }}
+        t={t}
+      />
+    );
+    expect(screen.getByTestId("billing-meter-wa").textContent).toContain("0 of 1,500 used");
+    unmount();
+    render(<BillingPlan role="admin" plan={{ state: "ok", planCode: "free", status: "ACTIVE" }} t={t} />);
+    expect(screen.queryByTestId("billing-meter-card")).toBeNull();
+  });
 });
