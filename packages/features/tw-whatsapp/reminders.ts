@@ -5,17 +5,27 @@ import { BookingStatus, ReminderType } from "@calcom/prisma/enums";
 
 import { reminderWindowsFromEnv, sendWhatsappReminder, whatsaffConfigFromEnv } from "./sender";
 import { shouldSendAtWindow } from "./settings";
+import { periodOf } from "./delivery";
+import type { SendGate } from "./enforcement";
 import { configForOrg, loadOrgSender, type OrgWaSender } from "./senderResolver";
 
 // WC-TW-10a: WhatsApp leg of the TW-WF-1 reminder cron. Same claim table as the email leg; the WhatsApp
 // claim uses elapsedMinutes = -window so the two channels never block each other (no schema change).
 export const waClaimMinutes = (windowMin: number) => -windowMin;
 
-export async function runWhatsappReminders(
-  now = new Date()
-): Promise<{ sent: number; skipped: number; failures: string[] }> {
+export type WhatsappRunResult = {
+  sent: number;
+  skipped: number;
+  failures: string[];
+  /** WA-METER-c: reminders redirected to email, and those redirected because the 3x hard cap blocked WhatsApp. */
+  emailFallback: number;
+  capBlocked: number;
+};
+
+export async function runWhatsappReminders(now = new Date(), gate?: SendGate): Promise<WhatsappRunResult> {
   const cfg = whatsaffConfigFromEnv();
-  const out = { sent: 0, skipped: 0, failures: [] as string[] };
+  const out: WhatsappRunResult = { sent: 0, skipped: 0, failures: [], emailFallback: 0, capBlocked: 0 };
+  const notified = new Set<string>();
   // J6 (t_070ca8c9): one line per outcome so a missing send is visible in the container log. No phone numbers, no secrets.
   const log = (event: string, data: Record<string, unknown> = {}) =>
     console.log(`tw-wa-reminder ${event} ${JSON.stringify(data)}`);
@@ -121,6 +131,24 @@ export async function runWhatsappReminders(
             elapsedMinutes: waClaimMinutes(windowMin),
           },
         });
+        if (gate && phone) {
+          const d = await gate.decide(b.twOrgId, now);
+          if (d.channel === "email") {
+            const ok = await gate.emailFallback({ id: b.id, twOrgId: b.twOrgId }, windowMin, d, now);
+            log("email_fallback", { bookingId: b.id, windowMin, reason: d.reason, emailed: ok });
+            if (ok) out.emailFallback++;
+            else out.failures.push(`${b.uid}:email-fallback:${windowMin}`);
+            if (d.reason === "hard_cap_no_card") {
+              out.capBlocked++;
+              if (b.twOrgId && !notified.has(b.twOrgId)) {
+                notified.add(b.twOrgId);
+                log("hard_cap_blocked", { orgId: b.twOrgId, windowMin });
+                await gate.notifyOwner(b.twOrgId, { period: periodOf(now), used: d.used ?? 0, allowance: d.allowance ?? 0 }).catch(() => undefined);
+              }
+            }
+            continue;
+          }
+        }
         const r = await sendWhatsappReminder(
           {
             uid: b.uid,

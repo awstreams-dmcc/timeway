@@ -9,10 +9,13 @@ import {
   type ReminderWindow,
 } from "@calcom/emails/templates/booking-reminder-email";
 import { getCalEventResponses } from "@calcom/features/bookings/lib/getCalEventResponses";
+import { fetchHasCard, makeGate } from "@calcom/features/tw-whatsapp/enforcement";
 import { runWhatsappReminders } from "@calcom/features/tw-whatsapp/reminders";
 import { getTranslation } from "@calcom/i18n/server";
 import { withTwPlatformJob } from "@calcom/lib/server/tw-org-scope/unattended";
 import prisma from "@calcom/prisma";
+import { withTwOrg } from "@calcom/prisma/tw-org-context";
+import { fetchPlan, passportConfigFromEnv } from "@lib/tw-billing/entitlement";
 import { BookingStatus, ReminderType } from "@calcom/prisma/enums";
 import type { CalendarEvent, Person } from "@calcom/types/Calendar";
 import { isCronAuthorized } from "@calcom/lib/server/cronAuth";
@@ -139,9 +142,41 @@ async function postHandler(request: NextRequest) {
   }
 
   // WC-TW-10a: WhatsApp leg; a no-op until the WHATSAFF_* / TW_WA_* env is set.
-  const whatsapp = await runWhatsappReminders(now.toDate()).catch((e: unknown) => {
+  // WA-METER-c: allowance / 3x cap / card-on-file gate in front of each WhatsApp send.
+  const passport = passportConfigFromEnv();
+  const gate = makeGate(
+    {
+      used: (orgId, period) =>
+        withTwOrg(prisma, orgId, async (tx) => {
+          const a = await tx.whatsappDelivery.aggregate({ where: { orgId, period }, _sum: { units: true } });
+          return a._sum.units ?? 0;
+        }),
+      externalRef: (orgId) =>
+        withTwOrg(prisma, orgId, async (tx) => {
+          const o = await tx.organization.findUnique({ where: { id: orgId }, select: { externalRef: true } });
+          return o?.externalRef ?? null;
+        }),
+      planCode: async (ref) => {
+        const p = await fetchPlan(ref, passport);
+        return p.state === "ok" ? p.planCode : null;
+      },
+      hasCard: (ref) => fetchHasCard(passport, ref),
+    },
+    {
+      // Zero-unit marker rows in tw_whatsapp_delivery (unique message id): durable record, never counted against the allowance.
+      mark: (orgId, messageId, channel, period, at) =>
+        withTwOrg(prisma, orgId, async (tx) => {
+          const r = await tx.whatsappDelivery.createMany({
+            data: [{ orgId, messageId, channel, units: 0, period, deliveredAt: at }],
+            skipDuplicates: true,
+          });
+          return r.count === 1;
+        }),
+    }
+  );
+  const whatsapp = await runWhatsappReminders(now.toDate(), gate).catch((e: unknown) => {
     console.error("whatsapp reminders failed", e instanceof Error ? e.message : "error");
-    return { sent: 0, skipped: 0, failures: ["whatsapp:run"] };
+    return { sent: 0, skipped: 0, failures: ["whatsapp:run"], emailFallback: 0, capBlocked: 0 };
   });
 
   return NextResponse.json({ sent, failures, whatsapp });
