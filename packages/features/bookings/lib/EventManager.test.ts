@@ -581,6 +581,21 @@ describe("EventManager credential lookup methods", () => {
     });
   });
 
+  describe("getVideoCredentialByCalendarEvent (Camv)", () => {
+    it("resolves the livekit_video credential for integrations:camv without a conferenceCredentialId (paid path)", () => {
+      const camv = buildVideoCredential({ id: 26, type: "livekit_video" });
+      eventManager = new EventManager({ credentials: [camv], destinationCalendar: null });
+      const result = (eventManager as any).getVideoCredentialByCalendarEvent({ location: "integrations:camv" });
+      expect(result).toMatchObject({ id: 26, type: "livekit_video" });
+    });
+
+    it("falls back to a keyless Camv credential, never Cal Video, when the user has none", () => {
+      eventManager = new EventManager({ credentials: [], destinationCalendar: null });
+      const result = (eventManager as any).getVideoCredentialByCalendarEvent({ location: "integrations:camv" });
+      expect(result).toMatchObject({ type: "livekit_video", appId: "camv" });
+    });
+  });
+
   describe("getCalendarCredential", () => {
     it("prefers delegation credentials when delegationCredentialId is provided", async () => {
       const delegatedCredential = buildCalendarCredential({
