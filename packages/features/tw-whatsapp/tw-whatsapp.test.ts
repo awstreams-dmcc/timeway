@@ -3,9 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { handleButtonEvent, verifyWebhookSignature, type BookingForAction, type ButtonDeps } from "./buttons";
 import { signButtonPayload, verifyButtonPayload } from "./payload";
-import { buildReminderSend, normalizePhone, renderedFields, sendWhatsappReminder, whatsaffConfigFromEnv } from "./sender";
-import { ALL_REMINDER_TEMPLATES, BUTTON_ORDER, pickLang, reminderSendComponents } from "./templates";
+import { buildConfirmationSend, sendWhatsappConfirmation, buildReminderSend, normalizePhone, renderedFields, sendWhatsappReminder, whatsaffConfigFromEnv } from "./sender";
+import { ALL_CONFIRMATION_TEMPLATES, ALL_REMINDER_TEMPLATES, BUTTON_ORDER, pickLang, reminderSendComponents } from "./templates";
 import committedMetaTemplates from "./templates.meta.json";
+import committedConfirmation from "./templates.confirmation.meta.json";
 
 const SECRET = "test-secret-not-real";
 const NOW = new Date("2026-11-01T08:00:00Z");
@@ -242,5 +243,52 @@ describe("renderedFields (send log, t_b7261a92)", () => {
     expect(f.lang).toBe(lang);
     expect(f.title).toContain("Consult");
     expect(f.when).toContain("Asia/Dubai");
+  });
+});
+
+describe("tw_booking_confirmation_v1 (t_4998b64c)", () => {
+  const booking = {
+    uid: UID,
+    title: "x",
+    eventTitle: "Consultation",
+    startTime: START,
+    hostName: "Dr Noor",
+    attendee: { name: "Sara", phone: "+966 50 123 4567", locale: "ar", timeZone: "Asia/Riyadh" },
+  };
+
+  it("is UTILITY, en+ar, no promo words, mirrors the approved text, committed json matches", () => {
+    expect(ALL_CONFIRMATION_TEMPLATES.map((t) => t.language)).toEqual(["en", "ar"]);
+    for (const t of ALL_CONFIRMATION_TEMPLATES) {
+      expect(t.name).toBe("tw_booking_confirmation_v1");
+      expect(t.category).toBe("UTILITY");
+      expect(JSON.stringify(t)).not.toMatch(/offer|discount|sale|promo|%|free/i);
+    }
+    expect(committedConfirmation).toEqual(JSON.parse(JSON.stringify(ALL_CONFIRMATION_TEMPLATES)));
+  });
+
+  it("sends once, with the ledger tag, and logs rendered title/date/language", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const fetchImpl = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: { wa_message_id: "wamid.X" } }) }));
+    const cfg = { apiUrl: "https://w.example", apiKey: "k", senderId: "1", payloadSecret: "s" };
+    expect(buildConfirmationSend({ ...booking, attendee: { ...booking.attendee, phone: null } }, "s")).toBeNull();
+    expect(await sendWhatsappConfirmation({ ...booking, joinUrl: "https://meet.example/x" }, cfg, fetchImpl)).toBe("sent");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const sent = JSON.parse((fetchImpl.mock.calls[0] as unknown as [string, { body: string }])[1].body);
+    expect(sent.templateName).toBe("tw_booking_confirmation_v1");
+    expect(sent.languageCode).toBe("ar");
+    expect(sent.biz_opaque_callback_data).toBe(`tw:${UID}`);
+    expect(sent.templateComponents[0].parameters.map((p: { text: string }) => p.text)).toEqual([
+      "Dr Noor",
+      "Consultation",
+      expect.stringContaining("Asia/Riyadh"),
+      "https://meet.example/x",
+    ]);
+    expect(sent.templateComponents[1]).toMatchObject({ type: "button", index: "0" });
+    const line = String(log.mock.calls[0][0]);
+    expect(line).toContain("tw-wa-confirmation whatsaff_response");
+    expect(line).toContain('"lang":"ar"');
+    expect(line).toContain("Consultation");
+    expect(line).toContain("wamid.X");
+    log.mockRestore();
   });
 });

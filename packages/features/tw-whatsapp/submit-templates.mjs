@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // WC-TW-10a: submits templates.meta.json (EN + AR) to Meta on one WABA. Dry-run by default.
-// Usage: WABA_ID=<id> WABA_TOKEN=<token> node submit-templates.mjs [--apply]
+// Usage: WABA_ID=<id> WABA_TOKEN=<token> node submit-templates.mjs [--apply] [--file=templates.confirmation.meta.json]
+// Submissions are spaced 90 s apart (t_4998b64c).
 // Env names only; the token is read from the environment and never printed.
 import { readFileSync } from "node:fs";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
-const templates = JSON.parse(readFileSync(new URL("./templates.meta.json", import.meta.url), "utf8"));
+const templates = JSON.parse(readFileSync(new URL(`./${process.argv.find((a) => a.startsWith("--file="))?.slice(7) ?? "templates.meta.json"}`, import.meta.url), "utf8"));
 const apply = process.argv.includes("--apply");
 const { WABA_ID, WABA_TOKEN } = process.env;
 
@@ -19,7 +20,8 @@ if (!WABA_ID || !WABA_TOKEN) {
 }
 
 let failed = 0;
-for (const t of templates) {
+for (const [i, t] of templates.entries()) {
+  if (i > 0) await new Promise((r) => setTimeout(r, 90_000));
   const res = await fetch(`${GRAPH}/${WABA_ID}/message_templates`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${WABA_TOKEN}` },

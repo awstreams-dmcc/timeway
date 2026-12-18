@@ -1,7 +1,14 @@
 import process from "node:process";
 
 import { signButtonPayload, type ButtonAction } from "./payload";
-import { BUTTON_ORDER, REMINDER_TEMPLATE_NAME, pickLang, reminderSendComponents } from "./templates";
+import {
+  BUTTON_ORDER,
+  CONFIRMATION_TEMPLATE_NAME,
+  REMINDER_TEMPLATE_NAME,
+  confirmationSendComponents,
+  pickLang,
+  reminderSendComponents,
+} from "./templates";
 
 // WC-TW-10a: Timeway -> Whatsaff POST /api/whatsapp/send (x-api-key). Shared sender number by default.
 // Env (names only): WHATSAFF_API_URL, WHATSAFF_API_KEY, WHATSAFF_SENDER_PHONE_NUMBER_ID,
@@ -136,6 +143,50 @@ export async function sendWhatsappReminder(
   const res = await whatsaffSend(cfg, body, fetchImpl);
   console.log(
     `tw-wa-reminder whatsaff_response ${JSON.stringify({ status: res.status, ok: res.ok, messageId: res.messageId ?? null, sender: cfg.senderId, bookingUid: b.uid, ...renderedFields(body) })}`
+  );
+  return res.ok ? "sent" : "failed";
+}
+
+/** Builds the Whatsaff send body for the booking-created confirmation; null when there is no usable phone. */
+export function buildConfirmationSend(b: ReminderBooking & { joinUrl?: string | null }, payloadSecret: string): Record<string, unknown> | null {
+  const phone = normalizePhone(b.attendee.phone);
+  if (!phone) return null;
+  const lang = pickLang(b.attendee.locale);
+  const payload = signButtonPayload({ action: "reschedule", bookingUid: b.uid, expiresAt: b.startTime }, payloadSecret);
+  return {
+    contact_no: phone,
+    messageType: "template",
+    templateName: CONFIRMATION_TEMPLATE_NAME,
+    languageCode: lang,
+    templateComponents: confirmationSendComponents(
+      {
+        business: b.hostName?.trim() || "Timeway",
+        title: b.eventTitle?.trim() || b.title,
+        when: formatWhen(b.startTime, b.attendee.timeZone, lang),
+        link: b.joinUrl?.trim() || "-",
+      },
+      payload
+    ),
+    // Same ledger tag as reminders: one send = one ledger row = one message against the allowance.
+    biz_opaque_callback_data: `tw:${b.uid}`,
+  };
+}
+
+/** One send per created booking; logs rendered title, date and language (same fields as the reminder line). */
+export async function sendWhatsappConfirmation(
+  b: ReminderBooking & { joinUrl?: string | null },
+  cfg: WhatsaffConfig | null = whatsaffConfigFromEnv(),
+  fetchImpl?: FetchLike
+): Promise<"sent" | "skipped" | "failed"> {
+  if (!cfg) return "skipped";
+  const body = buildConfirmationSend(b, cfg.payloadSecret);
+  if (!body) {
+    console.log(`tw-wa-confirmation send_skipped ${JSON.stringify({ reason: "no_usable_phone", bookingUid: b.uid })}`);
+    return "skipped";
+  }
+  const res = await whatsaffSend(cfg, body, fetchImpl);
+  console.log(
+    `tw-wa-confirmation whatsaff_response ${JSON.stringify({ status: res.status, ok: res.ok, messageId: res.messageId ?? null, sender: cfg.senderId, bookingUid: b.uid, ...renderedFields(body) })}`
   );
   return res.ok ? "sent" : "failed";
 }
