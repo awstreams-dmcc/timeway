@@ -4,6 +4,12 @@ on:
   merge_group:
   workflow_dispatch:
 
+# t_a93fd434: called workflows (lint, production-build, e2e*) request actions: write; a caller without a
+# permissions block cannot grant it under a read-only default token, so dispatch ended in startup_failure.
+permissions:
+  actions: write
+  contents: read
+
 concurrency:
   # CI-COST-1 (t_2d660e6e): a newer push to the same PR or non-main branch cancels the superseded run.
   # main, tags, schedule, workflow_dispatch and merge_group get a per-run group (github.run_id): never queued
