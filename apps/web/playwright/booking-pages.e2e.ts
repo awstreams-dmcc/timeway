@@ -4,7 +4,7 @@ import { randomString } from "@calcom/lib/random";
 import type { Schedule, TimeRange } from "@calcom/types/schedule";
 import { expect } from "@playwright/test";
 import { JSDOM } from "jsdom";
-import { test, todo } from "./lib/fixtures";
+import { test, todo, warmBookerScript } from "./lib/fixtures";
 import {
   bookFirstEvent,
   bookOptinEvent,
@@ -319,6 +319,7 @@ test.describe("pro user", () => {
     await page.locator('[data-testid="event-type-link"]').first().click();
     await selectFirstAvailableTimeSlotNextMonth(page);
     const newContext = await browser.newContext();
+    await newContext.addInitScript(warmBookerScript);
     const pageTwoInNewContext = await newContext.newPage();
     await pageTwoInNewContext.goto(initialUrl);
     await pageTwoInNewContext.waitForURL(initialUrl);
