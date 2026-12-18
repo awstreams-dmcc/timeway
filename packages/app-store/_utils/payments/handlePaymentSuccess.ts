@@ -1,5 +1,5 @@
 import { eventTypeAppMetadataOptionalSchema } from "@calcom/app-store/zod-utils";
-import { sendScheduledEmailsAndSMS } from "@calcom/emails/email-manager";
+import { sendPaymentReceiptEmail, sendScheduledEmailsAndSMS } from "@calcom/emails/email-manager";
 import { doesBookingRequireConfirmation } from "@calcom/features/bookings/lib/doesBookingRequireConfirmation";
 import EventManager, { placeholderCreatedEvent } from "@calcom/features/bookings/lib/EventManager";
 import { getAllCredentialsIncludeServiceAccountKey } from "@calcom/features/bookings/lib/getAllCredentialsForUsersOnEvent/getAllCredentials";
@@ -99,6 +99,8 @@ export async function handlePaymentSuccess(params: {
     select: {
       id: true,
       externalId: true,
+      amount: true,
+      currency: true,
     },
   });
 
@@ -113,6 +115,18 @@ export async function handlePaymentSuccess(params: {
   });
 
   const [payment, updatedBooking] = await prisma.$transaction([paymentUpdate, bookingUpdate]);
+
+  if (areEmailsEnabled) {
+    try {
+      await sendPaymentReceiptEmail(evt, {
+        amount: payment.amount,
+        currency: payment.currency,
+        paymentRef: payment.externalId,
+      });
+    } catch (error) {
+      log.error("Error sending payment receipt email", safeStringify(error));
+    }
+  }
 
   const platformClientParams = platformOAuthClient ? getPlatformParams(platformOAuthClient) : undefined;
   const teamId = await getTeamIdFromEventType({
