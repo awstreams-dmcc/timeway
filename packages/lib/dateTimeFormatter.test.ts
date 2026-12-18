@@ -353,6 +353,10 @@ describe("formatSlotTime", () => {
     expect(out).not.toMatch(/pm/i);
     expect(out).toContain("م");
   });
+  it("plain ar keeps Western digits with the Arabic meridiem; ar-EG uses Arabic-Indic digits", () => {
+    expect(formatSlotTime(instant, { locale: "ar", timeZone: "Asia/Dubai", hour12: true })).toBe("3:00 م");
+    expect(formatSlotTime(instant, { locale: "ar-EG", timeZone: "Asia/Dubai", hour12: true })).toBe("٣:٠٠ م");
+  });
   it("keeps English output on English pages", () => {
     expect(formatSlotTime(instant, { locale: "en", timeZone: "Asia/Dubai", hour12: false })).toBe("15:00");
   });
