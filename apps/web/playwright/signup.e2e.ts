@@ -132,7 +132,8 @@ test.describe("Email Signup Flow Test", async () => {
     const submitButton = page.getByTestId("signup-submit-button");
     await submitButton.click();
 
-    await page.waitForURL("/auth/verify-email**");
+    // J9: with email verification on, signup lands on /auth/check-inbox (account not signed in yet).
+    await page.waitForURL((url) => /\/auth\/(verify-email|check-inbox)/.test(url.pathname));
 
     // Check that the URL matches the expected URL
     expect(page.url()).toContain("/auth/verify-email");
@@ -188,7 +189,7 @@ test.describe("Email Signup Flow Test", async () => {
     const submitButton = page.getByTestId("signup-submit-button");
     await submitButton.click();
 
-    await page.waitForURL((url) => url.pathname.includes("/auth/verify-email"));
+    await page.waitForURL((url) => /\/auth\/(verify-email|check-inbox)/.test(url.pathname));
     // Find the newly created user and add it to the fixture store
     const newUser = await users.set(userToCreate.email);
     expect(newUser).not.toBeNull();

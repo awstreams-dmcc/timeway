@@ -34,6 +34,8 @@ export interface Fixtures {
   eventTypePage: ReturnType<typeof createEventTypeFixture>;
   appsPage: ReturnType<typeof createAppsFixture>;
   webhooks: ReturnType<typeof createWebhookPageFixture>;
+  /** PERF-5b-b: see the `page` fixture. Set false only where the cold, interaction-free first paint is the subject. */
+  warmBooker: boolean;
 }
 
 declare global {
@@ -56,6 +58,24 @@ declare global {
  *  @see https://playwright.dev/docs/test-fixtures
  */
 export const test = base.extend<Fixtures>({
+  warmBooker: [true, { option: true }],
+  // PERF-5b-b (#317) loads the public booker chunk on the first user interaction (or after a 15 s idle
+  // fallback), so the SSR shell stays the LCP element. A human always interacts before booking; a script that
+  // waits for the month picker does not. Send the pointer event a real visitor would, once the page has
+  // parsed, so booking specs reach the booker. Specs that measure the cold first paint opt out with
+  // test.use({ warmBooker: false }).
+  page: async ({ page, warmBooker }, use) => {
+    if (warmBooker) {
+      await page.addInitScript(() => {
+        document.addEventListener(
+          "DOMContentLoaded",
+          () => setTimeout(() => window.dispatchEvent(new Event("pointermove")), 50),
+          { once: true }
+        );
+      });
+    }
+    await use(page);
+  },
   orgs: async ({ page }, use) => {
     const orgsFixture = createOrgsFixture(page);
     await use(orgsFixture);

@@ -118,6 +118,12 @@ const config: PlaywrightTestConfig = {
       name: "@calcom/web",
       testDir: "./apps/web/playwright",
       testMatch: /.*\.e2e\.tsx?/,
+      // The paid-booking journeys need the mock gateway / Stripe test keys and run in their own workflows
+      // (j8-acceptance, paid-booking-acceptance), which set these variables. They are not part of the generic suite.
+      testIgnore: [
+        ...(process.env.MOCK_PAYMENT_APP_ENABLED === "1" ? [] : [/j8-paid-booking\.e2e/]),
+        ...(process.env.E2E_STRIPE_CONNECTED_ACCOUNT ? [] : [/acceptance-paid-booking\.e2e/]),
+      ],
       expect: {
         timeout: DEFAULT_EXPECT_TIMEOUT,
       },
