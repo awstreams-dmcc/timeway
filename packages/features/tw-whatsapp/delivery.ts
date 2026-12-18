@@ -15,7 +15,9 @@ export const WA_ALLOWANCE: Record<string, number> = { pro: 300, team: 1500 };
 
 export function allowanceFor(planCode: string | null | undefined): number | null {
   if (!planCode) return null;
-  return WA_ALLOWANCE[planCode.toLowerCase()] ?? null;
+  const c = planCode.toLowerCase();
+  // Old entitlements carry "teams" for the Team plan (see passportPlanCode).
+  return WA_ALLOWANCE[c === "teams" ? "team" : c] ?? null;
 }
 
 /** UTC calendar month, "YYYY-MM". */

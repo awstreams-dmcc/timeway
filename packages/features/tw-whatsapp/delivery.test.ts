@@ -58,6 +58,7 @@ describe("allowance and period", () => {
   it("Pro 300, Team 1,500, Free none", () => {
     expect(allowanceFor("pro")).toBe(300);
     expect(allowanceFor("TEAM")).toBe(1500);
+    expect(allowanceFor("teams")).toBe(1500);
     expect(allowanceFor("free")).toBeNull();
     expect(allowanceFor(null)).toBeNull();
   });

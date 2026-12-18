@@ -131,6 +131,9 @@ describe("loadBillingView", () => {
       meter: { period: "2026-12", used: 42, allowance: 300 },
     });
     expect(await mk("team", async () => 7)).toMatchObject({ meter: { allowance: 1500 } });
+    expect(await mk("teams", async () => 7)).toMatchObject({
+      meter: { used: 7, allowance: 1500 },
+    });
     expect(await mk("free", async () => 7)).toMatchObject({ meter: null });
     expect(await mk("pro")).toMatchObject({ meter: null });
   });
