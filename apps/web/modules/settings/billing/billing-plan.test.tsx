@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../../../packages/i18n/locales/ar/common.json";
 import en from "../../../../../packages/i18n/locales/en/common.json";
+import { fetchCurrentSubscription } from "../../../lib/tw-billing/passportBilling";
 import BillingPlan from "./billing-plan";
 import { routeFor } from "./change-plan";
 
@@ -156,6 +157,42 @@ describe("billing screen (BILLING-2)", () => {
     );
     expect(screen.getByTestId("billing-pending-interval").textContent).toContain("2027");
     expect(screen.getByTestId("billing-pending-cancel").textContent).toContain("2027");
+  });
+  it("renders both rows from a Passport preview fixture (fields as Passport#195 returns them)", async () => {
+    const fixture = {
+      direction: "none",
+      intervalSwitch: false,
+      fromPlanCode: "pro",
+      toPlanCode: "pro",
+      fromInterval: "month",
+      toInterval: "month",
+      effectiveAt: 1790000000,
+      amountDueNow: 0,
+      currency: "aed",
+      endsTrial: false,
+      seats: null,
+      priceCents: 9900,
+      nextRenewalAt: 1800000000,
+      trialEnd: null,
+      pendingChange: { toPlanCode: "pro", toInterval: "year", effectiveAt: 1800000000 },
+      cancelAtPeriodEnd: true,
+      periodEnd: 1800000000,
+    };
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify(fixture), { status: 200 }));
+    const live = await fetchCurrentSubscription("ref", "pro", {
+      baseUrl: "https://passport.test",
+      serviceKey: "svc",
+      fetchImpl: fetchImpl as never,
+    });
+    expect(live?.pendingInterval).toEqual({ interval: "year", effectiveAt: 1800000000 });
+    expect(live?.cancelsAt).toBe(1800000000);
+    render(
+      <BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} sub={live} t={t} />
+    );
+    console.log("PLANCARD pending-interval:", screen.getByTestId("billing-pending-interval").textContent);
+    console.log("PLANCARD pending-cancel:", screen.getByTestId("billing-pending-cancel").textContent);
+    expect(screen.getByTestId("billing-pending-interval")).toBeTruthy();
+    expect(screen.getByTestId("billing-pending-cancel")).toBeTruthy();
   });
   it("shows neither row when nothing is pending", () => {
     render(
