@@ -256,12 +256,11 @@ describe("tw_booking_confirmation_v1 (t_4998b64c)", () => {
     attendee: { name: "Sara", phone: "+966 50 123 4567", locale: "ar", timeZone: "Asia/Riyadh" },
   };
 
-  it("is UTILITY, en+ar, no buttons, no promo words, committed json matches", () => {
+  it("is UTILITY, en+ar, no promo words, mirrors the approved text, committed json matches", () => {
     expect(ALL_CONFIRMATION_TEMPLATES.map((t) => t.language)).toEqual(["en", "ar"]);
     for (const t of ALL_CONFIRMATION_TEMPLATES) {
       expect(t.name).toBe("tw_booking_confirmation_v1");
       expect(t.category).toBe("UTILITY");
-      expect(t.components.some((c) => c.type === "BUTTONS")).toBe(false);
       expect(JSON.stringify(t)).not.toMatch(/offer|discount|sale|promo|%|free/i);
     }
     expect(committedConfirmation).toEqual(JSON.parse(JSON.stringify(ALL_CONFIRMATION_TEMPLATES)));
@@ -271,13 +270,20 @@ describe("tw_booking_confirmation_v1 (t_4998b64c)", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
     const fetchImpl = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: { wa_message_id: "wamid.X" } }) }));
     const cfg = { apiUrl: "https://w.example", apiKey: "k", senderId: "1", payloadSecret: "s" };
-    expect(buildConfirmationSend({ ...booking, attendee: { ...booking.attendee, phone: null } })).toBeNull();
-    expect(await sendWhatsappConfirmation(booking, cfg, fetchImpl)).toBe("sent");
+    expect(buildConfirmationSend({ ...booking, attendee: { ...booking.attendee, phone: null } }, "s")).toBeNull();
+    expect(await sendWhatsappConfirmation({ ...booking, joinUrl: "https://meet.example/x" }, cfg, fetchImpl)).toBe("sent");
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     const sent = JSON.parse((fetchImpl.mock.calls[0] as unknown as [string, { body: string }])[1].body);
     expect(sent.templateName).toBe("tw_booking_confirmation_v1");
     expect(sent.languageCode).toBe("ar");
     expect(sent.biz_opaque_callback_data).toBe(`tw:${UID}`);
+    expect(sent.templateComponents[0].parameters.map((p: { text: string }) => p.text)).toEqual([
+      "Dr Noor",
+      "Consultation",
+      expect.stringContaining("Asia/Riyadh"),
+      "https://meet.example/x",
+    ]);
+    expect(sent.templateComponents[1]).toMatchObject({ type: "button", index: "0" });
     const line = String(log.mock.calls[0][0]);
     expect(line).toContain("tw-wa-confirmation whatsaff_response");
     expect(line).toContain('"lang":"ar"');
