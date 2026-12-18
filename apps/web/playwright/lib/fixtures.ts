@@ -67,11 +67,13 @@ export const test = base.extend<Fixtures>({
   page: async ({ page, warmBooker }, use) => {
     if (warmBooker) {
       await page.addInitScript(() => {
-        document.addEventListener(
-          "DOMContentLoaded",
-          () => setTimeout(() => window.dispatchEvent(new Event("pointermove")), 50),
-          { once: true }
-        );
+        // Hydration registers the interaction listeners after DOMContentLoaded, so one early event is lost:
+        // keep sending it until the booker has replaced the shell (or 20 s pass).
+        const started = Date.now();
+        const timer = setInterval(() => {
+          window.dispatchEvent(new Event("pointermove"));
+          if (Date.now() - started > 20000) clearInterval(timer);
+        }, 200);
       });
     }
     await use(page);
