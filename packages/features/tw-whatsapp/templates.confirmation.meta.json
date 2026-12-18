@@ -1,0 +1,50 @@
+[
+  {
+    "name": "tw_booking_confirmation_v1",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}}, your booking is confirmed: {{2}} on {{3}}. This message is a confirmation of the booking you made.",
+        "example": {
+          "body_text": [
+            [
+              "Sara",
+              "Consultation",
+              "Tue 4 Nov, 10:00 (Asia/Riyadh)"
+            ]
+          ]
+        }
+      },
+      {
+        "type": "FOOTER",
+        "text": "Timeway"
+      }
+    ]
+  },
+  {
+    "name": "tw_booking_confirmation_v1",
+    "language": "ar",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "مرحباً {{1}}، تم تأكيد حجزك: {{2}} بتاريخ {{3}}. هذه الرسالة لتأكيد الحجز الذي أجريته.",
+        "example": {
+          "body_text": [
+            [
+              "Sara",
+              "Consultation",
+              "Tue 4 Nov, 10:00 (Asia/Riyadh)"
+            ]
+          ]
+        }
+      },
+      {
+        "type": "FOOTER",
+        "text": "Timeway"
+      }
+    ]
+  }
+]

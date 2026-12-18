@@ -68,3 +68,31 @@ export function reminderSendComponents(
     })),
   ];
 }
+
+// t_4998b64c: booking-created confirmation. UTILITY, no buttons, no promo wording (CM.3/R-181).
+// Same 3 body params as the reminder ({{1}} name, {{2}} title with host, {{3}} when) so the sender reuses the cleaning rules.
+export const CONFIRMATION_TEMPLATE_NAME = "tw_booking_confirmation_v1";
+
+const CONFIRMATION_BODY: Record<ReminderLang, string> = {
+  en: "Hi {{1}}, your booking is confirmed: {{2}} on {{3}}. This message is a confirmation of the booking you made.",
+  ar: "مرحباً {{1}}، تم تأكيد حجزك: {{2}} بتاريخ {{3}}. هذه الرسالة لتأكيد الحجز الذي أجريته.",
+};
+
+export function confirmationTemplate(language: ReminderLang): TemplateDef {
+  return {
+    name: CONFIRMATION_TEMPLATE_NAME,
+    language,
+    category: "UTILITY",
+    components: [
+      { type: "BODY", text: CONFIRMATION_BODY[language], example: { body_text: [EXAMPLE] } },
+      { type: "FOOTER", text: FOOTER[language] },
+    ],
+  };
+}
+
+export const ALL_CONFIRMATION_TEMPLATES: TemplateDef[] = [confirmationTemplate("en"), confirmationTemplate("ar")];
+
+export function confirmationSendComponents(body: { name: string; title: string; when: string }): Array<Record<string, unknown>> {
+  const clean = (s: string) => s.replace(/[\n\t]+/g, " ").replace(/ {4,}/g, "   ").trim().slice(0, 200) || "-";
+  return [{ type: "body", parameters: [body.name, body.title, body.when].map((text) => ({ type: "text", text: clean(text) })) }];
+}
