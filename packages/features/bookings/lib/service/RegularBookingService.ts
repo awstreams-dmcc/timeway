@@ -222,6 +222,7 @@ export const buildDryRunBooking = ({
     cancelledBy: null,
     creationSource: CreationSource.WEBAPP,
     twOrgId: null,
+    rrHostUserId: null,
     references: [],
     payment: [],
   } satisfies ReturnTypeCreateBooking;
