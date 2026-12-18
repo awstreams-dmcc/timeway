@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import "@calcom/dayjs/locales";
 
-import { formatDateTime, formatDateTimeRange, formatWeekday, getWeekdayNames } from "./dateTimeFormatter";
+import {
+  formatDateTime,
+  formatDateTimeRange,
+  formatWeekday,
+  getWeekdayNames,
+  formatSlotTime,
+} from "./dateTimeFormatter";
 
 describe("dateTimeFormatter", () => {
   describe("formatDateTime", () => {
@@ -337,5 +343,21 @@ describe("dateTimeFormatter", () => {
       expect(result).toContain("05:30");
       expect(result).toContain("2"); // December 2nd
     });
+  });
+});
+
+describe("formatSlotTime", () => {
+  const instant = "2026-12-18T11:00:00Z";
+  it("renders the Arabic meridiem on Arabic pages", () => {
+    const out = formatSlotTime(instant, { locale: "ar", timeZone: "Asia/Dubai", hour12: true });
+    expect(out).not.toMatch(/pm/i);
+    expect(out).toContain("م");
+  });
+  it("plain ar keeps Western digits with the Arabic meridiem; ar-EG uses Arabic-Indic digits", () => {
+    expect(formatSlotTime(instant, { locale: "ar", timeZone: "Asia/Dubai", hour12: true })).toBe("3:00 م");
+    expect(formatSlotTime(instant, { locale: "ar-EG", timeZone: "Asia/Dubai", hour12: true })).toBe("٣:٠٠ م");
+  });
+  it("keeps English output on English pages", () => {
+    expect(formatSlotTime(instant, { locale: "en", timeZone: "Asia/Dubai", hour12: false })).toBe("15:00");
   });
 });

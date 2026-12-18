@@ -19,6 +19,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { FieldError } from "react-hook-form";
 import type { IUseBookingErrors, IUseBookingLoadingStates } from "../../hooks/useBookings";
+import { HostCountryContext, countryFromTimezone } from "@components/phone-input/phone-default-country";
 import { BookingFields } from "./BookingFields";
 import { FormSkeleton } from "./Skeleton";
 
@@ -64,7 +65,10 @@ export const BookEventForm = ({
   eventQuery: {
     isError: boolean;
     isPending: boolean;
-    data?: Pick<BookerEvent, "price" | "currency" | "metadata" | "bookingFields" | "locations"> | null;
+    data?:
+      | (Pick<BookerEvent, "price" | "currency" | "metadata" | "bookingFields" | "locations"> &
+          Partial<Pick<BookerEvent, "schedule">>)
+      | null;
   };
 }) => {
   const eventType = eventQuery.data;
@@ -110,153 +114,157 @@ export const BookEventForm = ({
   const watchedCfToken = bookingForm.watch("cfToken");
 
   return (
-    <div className="flex flex-col h-full">
-      <Form
-        className="flex flex-col h-full"
-        onChange={() => {
-          // Form data is saved in store. This way when user navigates back to
-          // still change the timeslot, and comes back to the form, all their values
-          // still exist. This gets cleared when the form is submitted.
-          const values = bookingForm.getValues();
-          setFormValues(values);
-        }}
-        form={bookingForm}
-        handleSubmit={onSubmit}
-        noValidate>
-        <BookingFields
-          isDynamicGroupBooking={!!(username && username.indexOf("+") > -1)}
-          fields={eventType.bookingFields}
-          locations={eventType.locations}
-          rescheduleUid={rescheduleUid || undefined}
-          bookingData={bookingData}
-          isPaidEvent={isPaidEvent}
-          paymentCurrency={paymentCurrency}
-        />
-        {errors.hasFormErrors || errors.hasDataErrors ? (
-          <div data-testid="booking-fail">
-            <Alert
-              ref={errorRef}
-              className="my-2"
-              severity="info"
-              title={rescheduleUid ? t("reschedule_fail") : t("booking_fail")}
-              message={getError({
-                globalError: errors.formErrors,
-                dataError: errors.dataErrors,
-                t,
-                responseVercelIdHeader,
-                timeFormat,
-                timezone,
-                language: i18n.language,
-              })}
-            />
-          </div>
-        ) : isTimeslotUnavailable ? (
-          <div data-testid="slot-not-allowed-to-book">
-            <Alert
-              severity="info"
-              title={t("unavailable_timeslot_title")}
-              message={
-                <ServerTrans
-                  t={t}
-                  i18nKey="timeslot_unavailable_book_a_new_time"
-                  components={[
-                    <button
-                      key="please-select-a-new-time-button"
-                      type="button"
-                      className="underline"
-                      onClick={onCancel}>
-                      Please select a new time
-                    </button>,
-                  ]}
-                />
-              }
-            />
-          </div>
-        ) : null}
+    <HostCountryContext.Provider value={countryFromTimezone(eventType.schedule?.timeZone)}>
+      <div className="flex flex-col h-full">
+        <Form
+          className="flex flex-col h-full"
+          onChange={() => {
+            // Form data is saved in store. This way when user navigates back to
+            // still change the timeslot, and comes back to the form, all their values
+            // still exist. This gets cleared when the form is submitted.
+            const values = bookingForm.getValues();
+            setFormValues(values);
+          }}
+          form={bookingForm}
+          handleSubmit={onSubmit}
+          noValidate>
+          <BookingFields
+            isDynamicGroupBooking={!!(username && username.indexOf("+") > -1)}
+            fields={eventType.bookingFields}
+            locations={eventType.locations}
+            rescheduleUid={rescheduleUid || undefined}
+            bookingData={bookingData}
+            isPaidEvent={isPaidEvent}
+            paymentCurrency={paymentCurrency}
+          />
+          {errors.hasFormErrors || errors.hasDataErrors ? (
+            <div data-testid="booking-fail">
+              <Alert
+                ref={errorRef}
+                className="my-2"
+                severity="info"
+                title={rescheduleUid ? t("reschedule_fail") : t("booking_fail")}
+                message={getError({
+                  globalError: errors.formErrors,
+                  dataError: errors.dataErrors,
+                  t,
+                  responseVercelIdHeader,
+                  timeFormat,
+                  timezone,
+                  language: i18n.language,
+                })}
+              />
+            </div>
+          ) : isTimeslotUnavailable ? (
+            <div data-testid="slot-not-allowed-to-book">
+              <Alert
+                severity="info"
+                title={t("unavailable_timeslot_title")}
+                message={
+                  <ServerTrans
+                    t={t}
+                    i18nKey="timeslot_unavailable_book_a_new_time"
+                    components={[
+                      <button
+                        key="please-select-a-new-time-button"
+                        type="button"
+                        className="underline"
+                        onClick={onCancel}>
+                        Please select a new time
+                      </button>,
+                    ]}
+                  />
+                }
+              />
+            </div>
+          ) : null}
 
-        {!isPlatform && (
-          <div className="my-3 w-full text-xs text-subtle">
-            <ServerTrans
-              t={t}
-              i18nKey="signing_up_terms"
-              values={{ appName: APP_NAME }}
-              components={[
-                <Link
-                  className="text-emphasis hover:underline"
-                  key="terms"
-                  href={`${WEBSITE_TERMS_URL}`}
-                  target="_blank">
-                  Terms
-                </Link>,
-                <Link
-                  className="text-emphasis hover:underline"
-                  key="privacy"
-                  href={`${WEBSITE_PRIVACY_POLICY_URL}`}
-                  target="_blank">
-                  Privacy Policy.
-                </Link>,
-              ]}
-            />
-          </div>
-        )}
-
-        {isPlatformBookerEmbed && (
-          <div className="my-3 w-full text-xs text-subtle">
-            {t("proceeding_agreement")}{" "}
-            <Link
-              className="text-emphasis hover:underline"
-              key="terms"
-              href={`${WEBSITE_TERMS_URL}`}
-              target="_blank">
-              {t("terms")}
-            </Link>{" "}
-            {t("and")}{" "}
-            <Link
-              className="text-emphasis hover:underline"
-              key="privacy"
-              href={`${WEBSITE_PRIVACY_POLICY_URL}`}
-              target="_blank">
-              {t("privacy_policy")}
-            </Link>
-            .
-          </div>
-        )}
-        <div className="flex justify-end mt-auto space-x-2 modalsticky rtl:space-x-reverse">
-          {!!onCancel && (
-            <Button
-              color="minimal"
-              type="button"
-              onClick={onCancel}
-              data-testid="back"
-              className={classNames?.backButton}>
-              {t("back")}
-            </Button>
+          {!isPlatform && (
+            <div className="my-3 w-full text-xs text-subtle">
+              <ServerTrans
+                t={t}
+                i18nKey="signing_up_terms"
+                values={{ appName: APP_NAME }}
+                components={[
+                  <Link
+                    className="text-emphasis hover:underline"
+                    key="terms"
+                    href={`${WEBSITE_TERMS_URL}`}
+                    target="_blank">
+                    Terms
+                  </Link>,
+                  <Link
+                    className="text-emphasis hover:underline"
+                    key="privacy"
+                    href={`${WEBSITE_PRIVACY_POLICY_URL}`}
+                    target="_blank">
+                    Privacy Policy.
+                  </Link>,
+                ]}
+              />
+            </div>
           )}
 
-          <Button
-            type="submit"
-            color="primary"
-            disabled={
-              (!!shouldRenderCaptcha && !watchedCfToken) || isTimeslotUnavailable || confirmButtonDisabled
-            }
-            loading={
-              loadingStates.creatingBooking ||
-              loadingStates.creatingRecurringBooking ||
-              isVerificationCodeSending
-            }
-            className={classNames?.confirmButton}
-            data-testid={rescheduleUid && bookingData ? "confirm-reschedule-button" : "confirm-book-button"}>
-            {rescheduleUid && bookingData
-              ? t("reschedule")
-              : renderConfirmNotVerifyEmailButtonCond
-                ? isPaidEvent
-                  ? t("pay_and_book")
-                  : t("confirm")
-                : t("verify_email_button")}
-          </Button>
-        </div>
-      </Form>
-    </div>
+          {isPlatformBookerEmbed && (
+            <div className="my-3 w-full text-xs text-subtle">
+              {t("proceeding_agreement")}{" "}
+              <Link
+                className="text-emphasis hover:underline"
+                key="terms"
+                href={`${WEBSITE_TERMS_URL}`}
+                target="_blank">
+                {t("terms")}
+              </Link>{" "}
+              {t("and")}{" "}
+              <Link
+                className="text-emphasis hover:underline"
+                key="privacy"
+                href={`${WEBSITE_PRIVACY_POLICY_URL}`}
+                target="_blank">
+                {t("privacy_policy")}
+              </Link>
+              .
+            </div>
+          )}
+          <div className="flex justify-end mt-auto space-x-2 modalsticky rtl:space-x-reverse">
+            {!!onCancel && (
+              <Button
+                color="minimal"
+                type="button"
+                onClick={onCancel}
+                data-testid="back"
+                className={classNames?.backButton}>
+                {t("back")}
+              </Button>
+            )}
+
+            <Button
+              type="submit"
+              color="primary"
+              disabled={
+                (!!shouldRenderCaptcha && !watchedCfToken) || isTimeslotUnavailable || confirmButtonDisabled
+              }
+              loading={
+                loadingStates.creatingBooking ||
+                loadingStates.creatingRecurringBooking ||
+                isVerificationCodeSending
+              }
+              className={classNames?.confirmButton}
+              data-testid={
+                rescheduleUid && bookingData ? "confirm-reschedule-button" : "confirm-book-button"
+              }>
+              {rescheduleUid && bookingData
+                ? t("reschedule")
+                : renderConfirmNotVerifyEmailButtonCond
+                  ? isPaidEvent
+                    ? t("pay_and_book")
+                    : t("confirm")
+                  : t("verify_email_button")}
+            </Button>
+          </div>
+        </Form>
+      </div>
+    </HostCountryContext.Provider>
   );
 };
 

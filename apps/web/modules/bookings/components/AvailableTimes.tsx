@@ -8,7 +8,9 @@ import { useBookerTime } from "@calcom/features/bookings/Booker/hooks/useBookerT
 import { getQueryParam } from "@calcom/features/bookings/Booker/utils/query-param";
 import { useCheckOverlapWithOverlay } from "@calcom/features/bookings/lib/useCheckOverlapWithOverlay";
 import type { BookerEvent, Slots } from "@calcom/features/bookings/types";
+import { formatSlotTime } from "@calcom/lib/dateTimeFormatter";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
+import { TimeFormat } from "@calcom/lib/timeFormat";
 import { localStorage } from "@calcom/lib/webstorage";
 import classNames from "@calcom/ui/classNames";
 import { Button } from "@calcom/ui/components/button";
@@ -94,7 +96,7 @@ const SlotItem = ({
   confirmButtonDisabled,
   confirmStepClassNames,
 }: SlotItemProps) => {
-  const { t } = useLocale();
+  const { t, i18n } = useLocale();
 
   const { data: eventData } = event;
 
@@ -177,7 +179,13 @@ const SlotItem = ({
                 )}
               />
             )}
-            {computedDateWithUsersTimezone.format(timeFormat)}
+            {i18n.language?.startsWith("ar")
+              ? formatSlotTime(slot.time, {
+                  locale: i18n.language,
+                  timeZone: timezone,
+                  hour12: timeFormat === TimeFormat.TWELVE_HOUR,
+                })
+              : computedDateWithUsersTimezone.format(timeFormat)}
           </div>
           {bookingFull && <p className="text-sm">{t("booking_full")}</p>}
           {hasTimeSlots && !bookingFull && (

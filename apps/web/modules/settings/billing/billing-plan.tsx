@@ -105,6 +105,25 @@ export default function BillingPlan({
               value={renewal}
             />
           )}
+          {sub?.pendingInterval && (
+            <Row
+              id="billing-pending-interval"
+              label={t("tw_billing_pending_interval")}
+              value={t("tw_billing_pending_interval_value", {
+                interval:
+                  sub.pendingInterval.interval === "year" ? t("tw_interval_year") : t("tw_interval_month"),
+                date: formatDate(sub.pendingInterval.effectiveAt, locale),
+                ...plain,
+              })}
+            />
+          )}
+          {sub?.cancelsAt && !endDate && (
+            <Row
+              id="billing-pending-cancel"
+              label={t("tw_billing_pending_cancel")}
+              value={formatDate(sub.cancelsAt, locale) ?? ""}
+            />
+          )}
           {endDate && <Row id="billing-ends" label={t("tw_billing_access_ends")} value={endDate} />}
           {!trialing && trialEndsAt && (
             <Row id="billing-trial" label={t("tw_billing_trial_ends")} value={trialEndsAt.slice(0, 10)} />

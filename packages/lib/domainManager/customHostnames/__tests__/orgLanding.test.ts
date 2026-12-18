@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OrgLandingPort } from "../orgLanding";
-import { accentColorFromBrand, loadOrgLanding, safeLogoUrl } from "../orgLanding";
+import { accentColorFromBrand, firstTeamEventHref, loadOrgLanding, safeLogoUrl } from "../orgLanding";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
@@ -154,5 +154,28 @@ describe("safeLogoUrl / accentColorFromBrand", () => {
     [null, null],
   ])("brand %j -> %s", (input, out) => {
     expect(accentColorFromBrand(input)).toBe(out);
+  });
+});
+
+describe("firstTeamEventHref", () => {
+  const row = (slug: string, managed = false, teamId = 1) => ({
+    teamId,
+    teamSlug: "acme",
+    slug,
+    title: slug,
+    length: 30,
+    twOrgId: ORG,
+    managed,
+  });
+  it("returns the first public, non-managed event type", async () => {
+    const { p } = port({ team: [row("managed-parent", true), row("intro"), row("deep-dive")] });
+    expect(await firstTeamEventHref(p, "Acme")).toBe("/team/acme/intro");
+  });
+  it("is null without events, with several teams, or on a bad slug", async () => {
+    expect(await firstTeamEventHref(port({ team: [] }).p, "acme")).toBeNull();
+    expect(
+      await firstTeamEventHref(port({ team: [row("a", false, 1), row("b", false, 2)] }).p, "acme")
+    ).toBeNull();
+    expect(await firstTeamEventHref(port({}).p, "../x")).toBeNull();
   });
 });

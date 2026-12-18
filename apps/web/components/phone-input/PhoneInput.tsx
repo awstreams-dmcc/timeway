@@ -10,6 +10,7 @@ import { useIsPlatform } from "@calcom/atoms/hooks/useIsPlatform";
 import { type CountryCode, useBookerStore } from "@calcom/features/bookings/Booker/store";
 import { trpc } from "@calcom/trpc/react";
 import classNames from "@calcom/ui/classNames";
+import { getBrowserTimeZone, resolveDefaultCountry, useHostCountry } from "./phone-default-country";
 import { CUSTOM_PHONE_MASKS } from "./phone-masks";
 
 export type PhoneInputProps = {
@@ -117,8 +118,8 @@ function BasePhoneInputWeb({
     <PhoneInput
       {...rest}
       value={value ? value.trim().replace(/^\+?/, "+") : undefined}
-      // react-phone-input-2 treats `country` as a fallback. Keeping it stable 
-      // preserves calling-code-only values like `+371` during async updates, 
+      // react-phone-input-2 treats `country` as a fallback. Keeping it stable
+      // preserves calling-code-only values like `+371` during async updates,
       // while full international numbers still resolve their country from `value`.
       country={defaultCountry}
       enableSearch
@@ -160,7 +161,10 @@ function BasePhoneInputWeb({
 
 const useDefaultCountry = () => {
   const defaultPhoneCountryFromStore = useBookerStore((state) => state.defaultPhoneCountry);
-  const [defaultCountry, setDefaultCountry] = useState<CountryCode>(defaultPhoneCountryFromStore || "us");
+  const hostCountry = useHostCountry();
+  const [defaultCountry, setDefaultCountry] = useState<CountryCode>(
+    (defaultPhoneCountryFromStore || hostCountry || "us") as CountryCode
+  );
   const query = trpc.viewer.public.countryCode.useQuery(undefined, {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
@@ -174,23 +178,20 @@ const useDefaultCountry = () => {
         return;
       }
 
-      const data = query.data;
-      if (!data?.countryCode) {
-        return;
-      }
+      // Browser timezone wins, then the host's country; the IP header is only a last resort.
+      const ipCountry = query.data?.countryCode;
+      const ipFallback = ipCountry && isSupportedCountry(ipCountry) ? ipCountry.toLowerCase() : null;
+      const navCountry = navigator.language.split("-")[1]?.toUpperCase();
+      const navFallback = navCountry && isSupportedCountry(navCountry) ? navCountry.toLowerCase() : null;
 
-      if (isSupportedCountry(data?.countryCode)) {
-        setDefaultCountry(data.countryCode.toLowerCase() as CountryCode);
-      } else {
-        const navCountry = navigator.language.split("-")[1]?.toUpperCase();
-        if (navCountry && isSupportedCountry(navCountry)) {
-          setDefaultCountry(navCountry.toLowerCase() as CountryCode);
-        } else {
-          setDefaultCountry("us");
-        }
-      }
+      const resolved = resolveDefaultCountry({
+        browserTimeZone: getBrowserTimeZone(),
+        hostCountry,
+        fallback: ipFallback || navFallback,
+      });
+      setDefaultCountry((isSupportedCountry(resolved.toUpperCase()) ? resolved : "us") as CountryCode);
     },
-    [query.data, defaultPhoneCountryFromStore]
+    [query.data, defaultPhoneCountryFromStore, hostCountry]
   );
 
   return defaultCountry;
