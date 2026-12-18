@@ -1302,3 +1302,71 @@ describe("J7: booker who is also a host", () => {
     ).resolves.toStrictEqual(u32);
   });
 });
+
+describe("J7: explicit round-robin host (rrHostUserId)", () => {
+  const eventType = {
+    id: 40,
+    isRRWeightsEnabled: false,
+    team: { rrResetInterval: RRResetInterval.MONTH, rrTimestampBasis: RRTimestampBasis.CREATED_AT },
+    includeNoShowInRRCalculation: false,
+  };
+  const FIXED_ORGANISER_ID = 99;
+  const mk = (id: number, email: string) =>
+    buildUser({ id, username: `u${id}`, name: `U${id}`, email, bookings: [], priority: 2 });
+
+  it("rotates A, B, J11 across three bookings that a fixed organiser owns", async () => {
+    const a = mk(1, "a@example.com");
+    const b = mk(2, "b@example.com");
+    const j11 = mk(3, "j11@example.com");
+    CalendarManagerMock.getBusyCalendarTimes.mockResolvedValue({ success: true, data: [] });
+    prismaMock.outOfOfficeEntry.findMany.mockResolvedValue([]);
+    prismaMock.host.findMany.mockResolvedValue([]);
+    // Stored rows: organiser is the fixed host, the RR host is stored only in rrHostUserId (no attendee row for them).
+    const stored: Record<string, unknown>[] = [];
+    const picks: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const users: GetLuckyUserAvailableUsersType = [a, b, j11];
+      prismaMock.user.findMany.mockResolvedValue(users);
+      prismaMock.booking.findMany.mockResolvedValue([...stored].reverse() as never);
+      const lucky = await luckyUserService.getLuckyUser({
+        availableUsers: users,
+        eventType,
+        allRRHosts: [],
+      });
+      picks.push(lucky.id);
+      stored.push({
+        id: 900 + i,
+        userId: FIXED_ORGANISER_ID,
+        rrHostUserId: lucky.id,
+        status: "ACCEPTED",
+        createdAt: new Date(`2026-12-18T15:0${i}:00Z`),
+        attendees: [{ email: "booker@example.com" }],
+      });
+    }
+    expect(new Set(picks).size).toBe(3);
+    expect([...picks].sort()).toEqual([1, 2, 3]);
+  });
+
+  it("credits the stored host, not the organiser, when the two differ", async () => {
+    const a = mk(1, "a@example.com");
+    const b = mk(2, "b@example.com");
+    const users: GetLuckyUserAvailableUsersType = [a, b];
+    CalendarManagerMock.getBusyCalendarTimes.mockResolvedValue({ success: true, data: [] });
+    prismaMock.outOfOfficeEntry.findMany.mockResolvedValue([]);
+    prismaMock.user.findMany.mockResolvedValue(users);
+    prismaMock.host.findMany.mockResolvedValue([]);
+    prismaMock.booking.findMany.mockResolvedValue([
+      {
+        id: 1,
+        userId: 1,
+        rrHostUserId: 2,
+        status: "ACCEPTED",
+        createdAt: new Date("2026-12-18T15:00:00Z"),
+        attendees: [],
+      },
+    ] as never);
+    await expect(
+      luckyUserService.getLuckyUser({ availableUsers: users, eventType, allRRHosts: [] })
+    ).resolves.toStrictEqual(a);
+  });
+});

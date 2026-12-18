@@ -34,6 +34,8 @@ type CreateBookingParams = {
     };
     isConfirmedByDefault: boolean;
     paymentAppData: PaymentAppData;
+    /** The round-robin host assigned to this booking (J7). Stored on Booking.rrHostUserId. */
+    rrHostUserId?: number | null;
   };
   input: {
     bookerEmail: AwaitedBookingData["email"];
@@ -239,6 +241,7 @@ function buildNewBookingData(params: CreateBookingParams) {
     // TW-ORGID-INS: the booked event type's org wins over the request's org context.
     // Dynamic bookings: the organizer's org (_createBooking), else the column default.
     twOrgId: getEventTypeTwOrgId(eventType.eventTypeData),
+    rrHostUserId: eventType.rrHostUserId ?? null,
   };
 
   if (reqBody.recurringEventId) {
