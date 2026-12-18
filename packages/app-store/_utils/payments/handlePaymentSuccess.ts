@@ -116,18 +116,6 @@ export async function handlePaymentSuccess(params: {
 
   const [payment, updatedBooking] = await prisma.$transaction([paymentUpdate, bookingUpdate]);
 
-  if (areEmailsEnabled) {
-    try {
-      await sendPaymentReceiptEmail(evt, {
-        amount: payment.amount,
-        currency: payment.currency,
-        paymentRef: payment.externalId,
-      });
-    } catch (error) {
-      log.error("Error sending payment receipt email", safeStringify(error));
-    }
-  }
-
   const platformClientParams = platformOAuthClient ? getPlatformParams(platformOAuthClient) : undefined;
   const teamId = await getTeamIdFromEventType({
     eventType: {
@@ -202,27 +190,42 @@ export async function handlePaymentSuccess(params: {
     log.error("Error while triggering BOOKING_PAID webhook", safeStringify(error));
   }
 
-  if (!isConfirmed) {
-    if (!requiresConfirmation) {
-      await handleConfirmation({
-        user: { ...userWithCredentials, credentials: allCredentials },
-        evt,
-        prisma,
-        bookingId: booking.id,
-        booking,
-        paid: true,
-        platformClientParams,
-        traceContext: updatedTraceContext,
-      });
-    } else {
-      await handleBookingRequested({
-        evt,
-        booking,
-      });
-      log.debug(`handling booking request for eventId ${eventType.id}`);
+  try {
+    if (!isConfirmed) {
+      if (!requiresConfirmation) {
+        await handleConfirmation({
+          user: { ...userWithCredentials, credentials: allCredentials },
+          evt,
+          prisma,
+          bookingId: booking.id,
+          booking,
+          paid: true,
+          platformClientParams,
+          traceContext: updatedTraceContext,
+        });
+      } else {
+        await handleBookingRequested({
+          evt,
+          booking,
+        });
+        log.debug(`handling booking request for eventId ${eventType.id}`);
+      }
+    } else if (areEmailsEnabled) {
+      await sendScheduledEmailsAndSMS({ ...evt }, undefined, undefined, undefined, eventType.metadata);
     }
-  } else if (areEmailsEnabled) {
-    await sendScheduledEmailsAndSMS({ ...evt }, undefined, undefined, undefined, eventType.metadata);
+  } finally {
+    // Sent after the booking emails: the test email helper (and most inboxes) treat the first mail as the confirmation.
+    if (areEmailsEnabled) {
+      try {
+        await sendPaymentReceiptEmail(evt, {
+          amount: payment.amount,
+          currency: payment.currency,
+          paymentRef: payment.externalId,
+        });
+      } catch (error) {
+        log.error("Error sending payment receipt email", safeStringify(error));
+      }
+    }
   }
 
   throw new HttpCode({
