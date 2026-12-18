@@ -119,6 +119,15 @@ describe("Pro->Free cancel (t_5684a208)", () => {
     expect(c.path).toBe("/v1/billing/change-plan/cancel");
     expect(c.body).toEqual({ organizationId: REF });
   });
+  it("an org with no subscription: Passport's 200 no-op is a 200 here, not a 502 (t_c2a5137f item 6)", async () => {
+    const { d } = deps({ canceled: false, subscriptionId: null, cancelAtPeriodEnd: false, periodEnd: null });
+    expect(await startBillingSession(7, null, ORG, { kind: "cancel" }, d)).toEqual({
+      status: 200,
+      url: "https://app.timeway.test/settings/billing",
+      periodEnd: null,
+      canceledNow: false,
+    });
+  });
   it("members are refused and Passport is never called", async () => {
     const { d, fetchImpl } = deps({}, { listAdminOrgIds: async () => [] });
     expect((await startBillingSession(7, null, ORG, { kind: "cancel" }, d)).status).toBe(403);

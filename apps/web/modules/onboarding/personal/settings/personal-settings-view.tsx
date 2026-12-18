@@ -18,7 +18,8 @@ import { OnboardingCard } from "../../components/OnboardingCard";
 import { OnboardingLayout } from "../../components/OnboardingLayout";
 import { OnboardingBrowserView } from "../../components/onboarding-browser-view";
 import { OnboardingContinuationPrompt } from "../../components/onboarding-continuation-prompt";
-import { useOnboardingStore } from "../../store/onboarding-store";
+import { type PersonalDetails, useOnboardingStore } from "../../store/onboarding-store";
+import { ownPersonalDetails } from "../../store/personalDetailsOwner";
 
 type PersonalSettingsViewProps = {
   userEmail: string;
@@ -34,7 +35,25 @@ export const PersonalSettingsView = ({
   const router = useRouter();
   const { t } = useLocale();
   const { data: user } = trpc.viewer.me.get.useQuery();
-  const { personalDetails, setPersonalDetails } = useOnboardingStore();
+  const { personalDetails: storedDetails, setPersonalDetails: setStoredDetails } = useOnboardingStore();
+  // The store is per browser: never show or reuse another account's draft.
+  const personalDetails = ownPersonalDetails(storedDetails, userEmail);
+  const setPersonalDetails = (details: Partial<PersonalDetails>) => {
+    if (storedDetails.ownerEmail?.trim().toLowerCase() !== userEmail.trim().toLowerCase()) {
+      // First write for this account replaces the stale draft entirely.
+      setStoredDetails({
+        name: "",
+        username: "",
+        timezone: "",
+        bio: "",
+        avatar: null,
+        ...details,
+        ownerEmail: userEmail,
+      });
+      return;
+    }
+    setStoredDetails({ ...details, ownerEmail: userEmail });
+  };
 
   const avatarRef = useRef<HTMLInputElement>(null);
   const [imageSrc, setImageSrc] = useState<string>("");
