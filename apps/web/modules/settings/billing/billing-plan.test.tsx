@@ -141,6 +141,29 @@ describe("billing screen (BILLING-2)", () => {
     expect(screen.getByTestId("billing-downgrade-notice").textContent).toContain("2027");
     expect(screen.queryByTestId("billing-renewal")).toBeNull();
   });
+  it("shows a scheduled interval switch and a pending cancellation", () => {
+    render(
+      <BillingPlan
+        role="admin"
+        plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }}
+        sub={{
+          ...sub,
+          pendingInterval: { interval: "year", effectiveAt: 1800000000 },
+          cancelsAt: 1800000000,
+        }}
+        t={t}
+      />
+    );
+    expect(screen.getByTestId("billing-pending-interval").textContent).toContain("2027");
+    expect(screen.getByTestId("billing-pending-cancel").textContent).toContain("2027");
+  });
+  it("shows neither row when nothing is pending", () => {
+    render(
+      <BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} sub={sub} t={t} />
+    );
+    expect(screen.queryByTestId("billing-pending-interval")).toBeNull();
+    expect(screen.queryByTestId("billing-pending-cancel")).toBeNull();
+  });
   it("renders Arabic dates and amounts with Arabic labels", () => {
     const { container } = render(
       <BillingPlan

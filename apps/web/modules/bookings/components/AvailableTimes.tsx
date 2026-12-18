@@ -1,4 +1,3 @@
-
 import { getPaymentAppDataFromParsedMetadata } from "@calcom/app-store/_utils/payments/getPaymentAppDataFromParsedMetadata";
 import { useIsPlatform } from "@calcom/atoms/hooks/useIsPlatform";
 import dayjs from "@calcom/dayjs";
@@ -8,7 +7,9 @@ import { useBookerTime } from "@calcom/features/bookings/Booker/hooks/useBookerT
 import { getQueryParam } from "@calcom/features/bookings/Booker/utils/query-param";
 import { useCheckOverlapWithOverlay } from "@calcom/features/bookings/lib/useCheckOverlapWithOverlay";
 import type { BookerEvent, Slots } from "@calcom/features/bookings/types";
+import { formatSlotTime } from "@calcom/lib/dateTimeFormatter";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
+import { TimeFormat } from "@calcom/lib/timeFormat";
 import { localStorage } from "@calcom/lib/webstorage";
 import classNames from "@calcom/ui/classNames";
 import { Button } from "@calcom/ui/components/button";
@@ -94,7 +95,7 @@ const SlotItem = ({
   confirmButtonDisabled,
   confirmStepClassNames,
 }: SlotItemProps) => {
-  const { t } = useLocale();
+  const { t, i18n } = useLocale();
 
   const { data: eventData } = event;
 
@@ -147,59 +148,64 @@ const SlotItem = ({
   const isTimeslotUnavailable = unavailableTimeSlots.includes(slot.time);
   return (
     <div className="flex gap-2">
-        <Button
-          key={slot.time}
-          disabled={
-            bookingFull ||
-            !!(slot.bookingUid && slot.bookingUid === bookingData?.uid) ||
-            loadingStates?.creatingBooking ||
-            loadingStates?.creatingRecurringBooking ||
-            isVerificationCodeSending ||
-            (skipConfirmStep && !!shouldRenderCaptcha && !watchedCfToken) ||
-            isTimeslotUnavailable
-          }
-          data-testid="time"
-          data-disabled={bookingFull}
-          data-time={slot.time}
-          onClick={onButtonClick}
-          className={classNames(
-            `hover:border-brand-default min-h-9 mb-2 flex h-auto w-full grow flex-col justify-center py-2`,
-            selectedSlots?.includes(slot.time) && "border-brand-default",
-            `${customClassNames}`
+      <Button
+        key={slot.time}
+        disabled={
+          bookingFull ||
+          !!(slot.bookingUid && slot.bookingUid === bookingData?.uid) ||
+          loadingStates?.creatingBooking ||
+          loadingStates?.creatingRecurringBooking ||
+          isVerificationCodeSending ||
+          (skipConfirmStep && !!shouldRenderCaptcha && !watchedCfToken) ||
+          isTimeslotUnavailable
+        }
+        data-testid="time"
+        data-disabled={bookingFull}
+        data-time={slot.time}
+        onClick={onButtonClick}
+        className={classNames(
+          `hover:border-brand-default min-h-9 mb-2 flex h-auto w-full grow flex-col justify-center py-2`,
+          selectedSlots?.includes(slot.time) && "border-brand-default",
+          `${customClassNames}`
+        )}
+        color="secondary">
+        <div className="flex items-center gap-2">
+          {!hasTimeSlots && overlayCalendarToggled && (
+            <span
+              className={classNames(
+                "inline-block h-2 w-2 rounded-full",
+                isOverlapping ? "bg-rose-600" : "bg-emerald-400"
+              )}
+            />
           )}
-          color="secondary">
-          <div className="flex items-center gap-2">
-            {!hasTimeSlots && overlayCalendarToggled && (
-              <span
-                className={classNames(
-                  "inline-block h-2 w-2 rounded-full",
-                  isOverlapping ? "bg-rose-600" : "bg-emerald-400"
-                )}
-              />
-            )}
-            {computedDateWithUsersTimezone.format(timeFormat)}
-          </div>
-          {bookingFull && <p className="text-sm">{t("booking_full")}</p>}
-          {hasTimeSlots && !bookingFull && (
-            <p className="flex items-center text-sm">
-              <span
-                className={classNames(colorClass, "mr-1 inline-block h-2 w-2 rounded-full")}
-                aria-hidden
-              />
-              <SeatsAvailabilityText
-                showExact={!!showAvailableSeatsCount}
-                totalSeats={seatsPerTimeSlot}
-                bookedSeats={slot.attendees || 0}
-              />
-            </p>
-          )}
-        </Button>
-        {!!slot.showConfirmButton && (
-          <BusyOverlapHoverCard
-            open={isOverlapping}
-            overlappingTimeStart={overlappingTimeStart}
-            overlappingTimeEnd={overlappingTimeEnd}>
-          <div key={slot.time} className="animate-in fade-in slide-in-from-end-2 duration-200 motion-reduce:animate-none">
+          {i18n.language?.startsWith("ar")
+            ? formatSlotTime(slot.time, {
+                locale: i18n.language,
+                timeZone: timezone,
+                hour12: timeFormat === TimeFormat.TWELVE_HOUR,
+              })
+            : computedDateWithUsersTimezone.format(timeFormat)}
+        </div>
+        {bookingFull && <p className="text-sm">{t("booking_full")}</p>}
+        {hasTimeSlots && !bookingFull && (
+          <p className="flex items-center text-sm">
+            <span className={classNames(colorClass, "mr-1 inline-block h-2 w-2 rounded-full")} aria-hidden />
+            <SeatsAvailabilityText
+              showExact={!!showAvailableSeatsCount}
+              totalSeats={seatsPerTimeSlot}
+              bookedSeats={slot.attendees || 0}
+            />
+          </p>
+        )}
+      </Button>
+      {!!slot.showConfirmButton && (
+        <BusyOverlapHoverCard
+          open={isOverlapping}
+          overlappingTimeStart={overlappingTimeStart}
+          overlappingTimeEnd={overlappingTimeEnd}>
+          <div
+            key={slot.time}
+            className="animate-in fade-in slide-in-from-end-2 duration-200 motion-reduce:animate-none">
             <Button
               variant={layout === "column_view" ? "icon" : "button"}
               StartIcon={layout === "column_view" ? "chevron-right" : undefined}
@@ -232,8 +238,8 @@ const SlotItem = ({
               })()}
             </Button>
           </div>
-          </BusyOverlapHoverCard>
-        )}
+        </BusyOverlapHoverCard>
+      )}
     </div>
   );
 };

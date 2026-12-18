@@ -132,3 +132,18 @@ export function getWeekdayNames(locale: string, weekStart = 0, format: "short" |
 
   return names;
 }
+
+/**
+ * Slot-list time in the page locale. dayjs `format("h:mma")` ignores the page locale for the
+ * meridiem and digits, so Arabic pages showed "3:00pm" instead of "٣:٠٠ م".
+ */
+export function formatSlotTime(
+  date: Date | string,
+  options: { locale: string; timeZone: string; hour12: boolean }
+): string {
+  const { locale, timeZone, hour12 } = options;
+  const resolved = isSupported(locale) ? locale : "en";
+  return getFormatter(resolved, { timeZone, hour: "numeric", minute: "2-digit", hour12 }).format(
+    new Date(date)
+  );
+}

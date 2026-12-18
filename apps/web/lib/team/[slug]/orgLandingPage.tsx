@@ -1,10 +1,10 @@
 import { OrgLandingRepository } from "@calcom/features/customHostnames/repositories/OrgLandingRepository";
-import { loadOrgLanding } from "@calcom/lib/domainManager/customHostnames/orgLanding";
+import { firstTeamEventHref, loadOrgLanding } from "@calcom/lib/domainManager/customHostnames/orgLanding";
 import { prisma } from "@calcom/prisma";
 import type { PageProps } from "app/_types";
 import { getTranslate } from "app/_utils";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import OrgLandingView from "~/team/org-landing-view";
 
@@ -30,7 +30,12 @@ export async function generateOrgLandingMetadata({ params }: PageProps): Promise
 
 export async function OrgLandingPage({ params }: PageProps) {
   const landing = await getLanding(await slugFrom(params));
-  if (!landing) notFound();
+  if (!landing) {
+    // Not an org: a plain team slug goes to its first event type rather than a 404.
+    const href = await firstTeamEventHref(new OrgLandingRepository(prisma), await slugFrom(params));
+    if (href) redirect(href);
+    notFound();
+  }
   const t = await getTranslate();
   return <OrgLandingView landing={landing} t={t} />;
 }

@@ -235,7 +235,25 @@ export type CurrentSubscription = {
   /** Unix seconds: next renewal charge, the trial end while trialing, or the period end. */
   nextRenewalAt: number | null;
   trialEnd: number | null;
+  /** A scheduled interval switch (takes effect at renewal), when Passport reports one. */
+  pendingInterval?: { interval: Interval; effectiveAt: number } | null;
+  /** Unix seconds a pending cancellation ends access, when Passport reports cancelAtPeriodEnd. */
+  cancelsAt?: number | null;
 };
+
+/** Reads the scheduled-change fields Passport adds to the preview of the current plan (absent = nothing pending). */
+export function pendingFromPreview(
+  b: Record<string, unknown>
+): Pick<CurrentSubscription, "pendingInterval" | "cancelsAt"> {
+  const pc = b.pendingChange as Record<string, unknown> | undefined;
+  const pendingInterval =
+    pc && (pc.toInterval === "month" || pc.toInterval === "year") && typeof pc.effectiveAt === "number"
+      ? { interval: pc.toInterval as Interval, effectiveAt: pc.effectiveAt }
+      : null;
+  const cancelsAt =
+    b.cancelAtPeriodEnd === true && typeof b.periodEnd === "number" ? (b.periodEnd as number) : null;
+  return { pendingInterval, cancelsAt };
+}
 
 /**
  * Passport exposes no subscription read for Timeway, so the card is derived from the preview contract: asking for the
@@ -267,5 +285,6 @@ export async function fetchCurrentSubscription(
     currency: pv.currency,
     nextRenewalAt: pv.nextRenewalAt,
     trialEnd: pv.trialEnd,
+    ...pendingFromPreview(b),
   };
 }
