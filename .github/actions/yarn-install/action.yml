@@ -119,8 +119,5 @@ runs:
         YARN_ENABLE_GLOBAL_CACHE: "false" # Use local cache folder to keep downloaded archives
         YARN_INSTALL_STATE_PATH: .yarn/ci-cache/install-state.gz # Very small speedup when lock does not change
         YARN_NM_MODE: "hardlinks-local" # Reduce node_modules size
-        # @prisma/client's postinstall runs its own `prisma generate` mid-install and logs "which failed".
-        # The real generate is the root postinstall -> turbo post-install -> @calcom/prisma generate-schemas.
-        PRISMA_SKIP_POSTINSTALL_GENERATE: "1"
         # Other environment variables
         HUSKY: "0" # By default do not run HUSKY install
