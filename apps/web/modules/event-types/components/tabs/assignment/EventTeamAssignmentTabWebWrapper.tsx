@@ -5,6 +5,9 @@ import type { EventTypeSetupProps, FormValues } from "@calcom/features/eventtype
 import { SchedulingType } from "@calcom/prisma/enums";
 import { Controller, useFormContext } from "react-hook-form";
 
+// Matches the trpc host schema: priority is an integer 0..4 (higher = picked first).
+const PRIORITY_OPTIONS = [0, 1, 2, 3, 4];
+
 type Props = Pick<EventTypeSetupProps, "teamMembers" | "team" | "eventType"> & { orgId?: number | null };
 
 /**
@@ -71,8 +74,33 @@ export default function EventTeamAssignmentTab({ teamMembers, eventType }: Props
                     <span className="text-emphasis text-sm font-medium">{m.name ?? m.email}</span>
                     <span className="text-subtle text-sm">{m.email}</span>
                     {host ? (
-                      <span className="text-subtle ml-auto text-xs">
-                        {host.isFixed ? "Fixed host" : "Round-robin host"} · priority {host.priority}
+                      <span className="text-subtle ml-auto flex items-center gap-2 text-xs">
+                        {host.isFixed ? "Fixed host" : "Round-robin host"}
+                        {!host.isFixed ? (
+                          <label className="flex items-center gap-1">
+                            priority
+                            <select
+                              aria-label={`priority-${m.id}`}
+                              data-testid={`host-priority-${m.id}`}
+                              className="border-subtle rounded border px-1 py-0.5"
+                              value={host.priority ?? 2}
+                              onChange={(e) =>
+                                onChange(
+                                  hosts.map((h) =>
+                                    h.userId === m.id ? { ...h, priority: Number(e.target.value) } : h
+                                  )
+                                )
+                              }>
+                              {PRIORITY_OPTIONS.map((p) => (
+                                <option key={p} value={p}>
+                                  {p}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        ) : (
+                          <span>priority {host.priority}</span>
+                        )}
                       </span>
                     ) : null}
                   </li>
