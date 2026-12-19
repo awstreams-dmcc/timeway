@@ -19,7 +19,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { FieldError } from "react-hook-form";
 import type { IUseBookingErrors, IUseBookingLoadingStates } from "../../hooks/useBookings";
-import { HostCountryContext, countryFromTimezone } from "../../../../components/phone-input/phone-default-country";
+import { HostCountryContext, countryFromTimezone } from "@components/phone-input/phone-default-country";
 import { BookingFields } from "./BookingFields";
 import { FormSkeleton } from "./Skeleton";
 

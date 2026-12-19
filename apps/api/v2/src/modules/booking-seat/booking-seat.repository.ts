@@ -37,7 +37,6 @@ export class BookingSeatRepository {
             id: true,
             uid: true,
             userId: true,
-            rrHostUserId: true,
             idempotencyKey: true,
             userPrimaryEmail: true,
             title: true,
