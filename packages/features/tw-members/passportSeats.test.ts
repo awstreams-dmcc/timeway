@@ -128,6 +128,7 @@ describe("Timeway membership -> Passport seat sync", () => {
     await sendSeatEvent(ev, w.sendDeps());
     expect(w.posts.map((p) => p.key)).toEqual(["m9:add", "m9:add"]);
     expect(w.seats()).toBe(1); // the same count both times: never +2
+    expect(w.posts.map((p) => p.body.memberCount)).toEqual([1, 1]); // replayed key does not change the count
     expect(seatIdempotencyKey(ev)).toBe("m9:add");
   });
 

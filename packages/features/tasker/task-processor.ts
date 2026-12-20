@@ -26,6 +26,9 @@ export class TaskProcessor {
         })
         .catch(async (error) => {
           console.info(`Retrying task ${task.id}: ${error}`);
+          // Surface a task that has used its last attempt: it stays in Task with lastError, and this line is the alert hook.
+          if (task.maxAttempts && task.attempts + 1 >= task.maxAttempts)
+            console.error(`[task-exhausted] ${task.type} ${task.id} failed its final attempt: ${error}`);
           await Task.retry({
             taskId: task.id,
             lastError: error instanceof Error ? error.message : "Unknown error",
