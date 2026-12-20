@@ -24,6 +24,16 @@ export class OrgLandingRepository implements OrgLandingPort {
     return row ?? null;
   }
 
+  async orgSlugExists(slug: string) {
+    const row = await withTwPlatform(this.prisma, "org landing: slug taken by any org (redirect guard)", (tx) =>
+      tx.organization.findFirst({
+        where: { slug: { equals: slug, mode: "insensitive" } },
+        select: { id: true },
+      })
+    );
+    return row !== null;
+  }
+
   // TW-BOOKING-404: users and EventType are forced-RLS too; with no session org these reads
   // returned [] and the page said "No public booking pages yet". Platform context (not org
   // context) keeps the cross-org checks in loadOrgLanding meaningful: they must see other orgs' rows.
