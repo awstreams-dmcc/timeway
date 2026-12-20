@@ -42,7 +42,11 @@ function makeDb(members: M[], invites: I[] = []) {
           members.findIndex((m) => m.id === where.id),
           1
         ),
-      create: async ({ data }: any) => members.push({ id: `m${members.length + 1}`, ...data }),
+      create: async ({ data }: any) => {
+        const row = { id: `m${members.length + 1}`, ...data };
+        members.push(row);
+        return row;
+      },
     },
     organizationInvite: {
       findUnique: async ({ where }: any) =>
