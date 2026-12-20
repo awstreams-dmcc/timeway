@@ -68,9 +68,9 @@ function world() {
   const sendDeps = (over: Partial<{ status: number; planCode: string | null; externalRef: string | null }> = {}) => ({
     loadOrg: async () => ({
       externalRef: over.externalRef === undefined ? PP_ORG : over.externalRef,
-      planCode: over.planCode === undefined ? "pro" : over.planCode,
       accepted: members.length,
     }),
+    loadPlan: async () => (over.planCode === undefined ? "pro" : over.planCode),
     post: async (body: any, key: string) => {
       posts.push({ body, key });
       if ((over.status ?? 200) < 300) seatsAtPassport = body.memberCount;
@@ -180,7 +180,9 @@ describe("Timeway membership -> Passport seat sync", () => {
     const ev = { membershipId: "m6", action: "add" as const, orgId: ORG };
     expect(await sendSeatEvent(ev, w.sendDeps({ externalRef: null }))).toBe("not_linked");
     expect(await sendSeatEvent(ev, w.sendDeps({ planCode: "free" }))).toBe("not_metered");
-    expect(await sendSeatEvent(ev, { loadOrg: async () => null, post: w.sendDeps().post })).toBe("org_gone");
+    expect(await sendSeatEvent(ev, { ...w.sendDeps(), loadOrg: async () => null })).toBe("org_gone");
+    // snapshot unreadable -> throw (retry), never a silent skip
+    await expect(sendSeatEvent(ev, { ...w.sendDeps(), loadPlan: async () => null })).rejects.toThrow(/unreadable/);
     expect(w.posts).toHaveLength(0);
     expect(SEATS_PATH).toBe("/v1/billing/change-plan/seats");
   });

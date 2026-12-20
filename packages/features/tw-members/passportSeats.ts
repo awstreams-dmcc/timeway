@@ -25,11 +25,12 @@ import prisma from "@calcom/prisma";
 import { withTwOrg } from "@calcom/prisma/tw-org-context";
 import { z } from "zod";
 import { countAcceptedMembers, seatPlanOf } from "./seats";
+import { isPassportSeatSyncEnabled, PASSPORT_SEAT_FLAG } from "./seatSyncFlag";
 
 const log = logger.getSubLogger({ prefix: ["tw-members:passport-seats"] });
 
 export const PASSPORT_SEAT_TASK = "timewayPassportSeat" as const;
-export const PASSPORT_SEAT_FLAG = "TW_PASSPORT_SEAT_SYNC_ENABLED" as const;
+export { PASSPORT_SEAT_FLAG, isPassportSeatSyncEnabled };
 export const PASSPORT_SEAT_MAX_ATTEMPTS = 12;
 export const SEATS_PATH = "/v1/billing/change-plan/seats";
 
@@ -48,10 +49,6 @@ export function seatIdempotencyKey(e: Pick<SeatEvent, "membershipId" | "action">
 /** Idempotency-Key for the Passport call: same event + same count replays, a changed count is a new key. */
 export function seatRequestKey(e: Pick<SeatEvent, "membershipId" | "action">, memberCount: number): string {
   return `${seatIdempotencyKey(e)}:${memberCount}`;
-}
-
-export function isPassportSeatSyncEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env[PASSPORT_SEAT_FLAG] === "true";
 }
 
 export type SeatEnqueueOutcome = "disabled" | "duplicate" | "enqueued" | "error";
@@ -85,7 +82,9 @@ export async function enqueueSeatEvent(
 
 export type SeatSendDeps = {
   /** Org facts at send time; null when the org no longer exists. */
-  loadOrg: (orgId: string) => Promise<{ externalRef: string | null; planCode: string | null; accepted: number } | null>;
+  loadOrg: (orgId: string) => Promise<{ externalRef: string | null; accepted: number } | null>;
+  /** Plan from the Passport entitlement snapshot (t_c17b2b3e, Gosi option a); null = snapshot unreadable. */
+  loadPlan: (externalRef: string) => Promise<string | null | undefined>;
   post: (
     body: { organizationId: string; memberCount: number },
     idempotencyKey: string
@@ -97,10 +96,15 @@ export const defaultSeatSendDeps: SeatSendDeps = {
     withTwOrg(prisma, orgId, async (tx) => {
       const org = await tx.organization.findUnique({
         where: { id: orgId },
-        select: { externalRef: true, planCode: true },
+        select: { externalRef: true },
       });
       return org ? { ...org, accepted: await countAcceptedMembers(tx, orgId) } : null;
     }),
+  loadPlan: async (externalRef) => {
+    const { fetchPlan, passportConfigFromEnv } = await import("../../../apps/web/lib/tw-billing/entitlement");
+    const view = await fetchPlan(externalRef, passportConfigFromEnv());
+    return view.state === "ok" ? (view.planCode ?? undefined) : null;
+  },
   post: async (body, idempotencyKey) => {
     const base = process.env.PASSPORT_BASE_URL;
     const key = process.env.PASSPORT_TIMEWAY_SERVICE_KEY;
@@ -149,7 +153,9 @@ export async function sendSeatEvent(
     log.warn("Seat event skipped: org not linked to a Passport organization", safeStringify({ key }));
     return "not_linked";
   }
-  const plan = seatPlanOf(org.planCode);
+  const planCode = await d.loadPlan(org.externalRef);
+  if (planCode === null) throw new Error(`Passport entitlement snapshot unreadable for ${key}`);
+  const plan = seatPlanOf(planCode);
   if (plan === "free") {
     log.warn("Seat event skipped: plan sells no seats", safeStringify({ key }));
     return "not_metered";
