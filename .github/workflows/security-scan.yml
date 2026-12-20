@@ -2,7 +2,7 @@ name: Security scan
 # t_4420b652 SEC-BASELINE-timeway: Semgrep SAST + Trivy dependency/image scan (CodeQL lives in codeql.yml).
 #   semgrep      p/javascript + p/typescript, ERROR severity, fails the run on any finding.
 #   trivy-deps   yarn.lock + Dockerfile, CRITICAL with a fix available fails the run.
-#   trivy-image  builds the production image and scans it (CRITICAL with fix fails); weekly + dispatch only,
+#   trivy-image  builds the production image and scans it (CRITICAL with fix fails); weekly + dispatch + push to main (the deploy carrier requires it green),
 #                PRs that touch the Dockerfile already get the same image gate in docker-migrate-job.yml.
 on:
   pull_request:
@@ -57,7 +57,7 @@ jobs:
             --exit-code 0 /src/Dockerfile
 
   trivy-image:
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
