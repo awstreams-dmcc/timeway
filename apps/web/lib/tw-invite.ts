@@ -1,4 +1,5 @@
 import { acceptInvite, type MembersDb, previewInvite } from "@calcom/features/tw-members/members";
+import { enqueueSeatEvent } from "@calcom/features/tw-members/passportSeats";
 import logger from "@calcom/lib/logger";
 import { prisma } from "@calcom/prisma";
 import { withTwPlatform } from "@calcom/prisma/tw-org-context";
@@ -24,13 +25,17 @@ export async function acceptInviteForUser(a: {
 }): Promise<{ orgId: string; role: string } | null> {
   if (!a.token) return null;
   try {
-    return await withTwPlatform(prisma, "org-invite-accept", (tx) =>
+    const joined = await withTwPlatform(prisma, "org-invite-accept", (tx) =>
       acceptInvite(tx as unknown as MembersDb, {
         token: a.token as string,
         userId: a.userId,
         userEmail: a.email,
       })
     );
+    // After commit; the Passport seat follows the membership and never blocks it.
+    if (joined.createdMembershipId)
+      await enqueueSeatEvent({ membershipId: joined.createdMembershipId, action: "add", orgId: joined.orgId });
+    return joined;
   } catch (e) {
     log.warn("invite accept skipped", { code: (e as { code?: string }).code });
     return null;
