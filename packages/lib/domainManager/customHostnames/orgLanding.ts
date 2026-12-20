@@ -17,6 +17,8 @@ export interface OrgLandingPort {
     logoUrl: string | null;
     brand: unknown;
   } | null>;
+  /** True when any Timeway org (any status) carries this slug: a suspended org must stay a 404. */
+  orgSlugExists(slug: string): Promise<boolean>;
   /** Users whose twOrgId is this org (bounded). */
   listOrgUsers(
     orgId: string
@@ -110,6 +112,8 @@ export async function firstTeamEventHref(port: OrgLandingPort, rawSlug: string):
     return null;
   }
   if (!SLUG_RE.test(slug)) return null;
+  // A slug naming an org that is not active (suspended etc.) must 404, not leak its team's booking page.
+  if (await port.orgSlugExists(slug)) return null;
   const rows = await port.listTeamEventTypesBySlug(slug);
   if (new Set(rows.map((r) => r.teamId)).size !== 1) return null;
   const first = rows.find((r) => !r.managed && SLUG_RE.test(r.slug));
