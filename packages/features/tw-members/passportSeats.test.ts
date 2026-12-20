@@ -9,6 +9,7 @@ import {
   enqueueSeatEvent,
   PASSPORT_SEAT_MAX_ATTEMPTS,
   seatIdempotencyKey,
+  seatRequestKey,
   sendSeatEvent,
   SEATS_PATH,
 } from "./passportSeats";
@@ -92,7 +93,7 @@ describe("Timeway membership -> Passport seat sync", () => {
     expect(w.tasks).toEqual([{ ref: "m2:add", payload: { membershipId: "m2", action: "add", orgId: ORG } }]);
 
     await sendSeatEvent(JSON.stringify(w.tasks[0].payload), w.sendDeps());
-    expect(w.posts).toEqual([{ key: "m2:add", body: { organizationId: PP_ORG, memberCount: 2 } }]);
+    expect(w.posts).toEqual([{ key: "m2:add:2", body: { organizationId: PP_ORG, memberCount: 2 } }]);
     expect(w.seats()).toBe(2);
   });
 
@@ -107,7 +108,7 @@ describe("Timeway membership -> Passport seat sync", () => {
     );
     expect(w.tasks[0].ref).toBe("m2:remove");
     await sendSeatEvent(w.tasks[0].payload, w.sendDeps());
-    expect(w.posts).toEqual([{ key: "m2:remove", body: { organizationId: PP_ORG, memberCount: 1 } }]);
+    expect(w.posts).toEqual([{ key: "m2:remove:1", body: { organizationId: PP_ORG, memberCount: 1 } }]);
     expect(w.seats()).toBe(1);
   });
 
@@ -126,10 +127,24 @@ describe("Timeway membership -> Passport seat sync", () => {
     expect(w.tasks).toHaveLength(1);
     await sendSeatEvent(ev, w.sendDeps());
     await sendSeatEvent(ev, w.sendDeps());
-    expect(w.posts.map((p) => p.key)).toEqual(["m9:add", "m9:add"]);
+    expect(w.posts.map((p) => p.key)).toEqual(["m9:add:1", "m9:add:1"]);
     expect(w.seats()).toBe(1); // the same count both times: never +2
     expect(w.posts.map((p) => p.body.memberCount)).toEqual([1, 1]); // replayed key does not change the count
     expect(seatIdempotencyKey(ev)).toBe("m9:add");
+  });
+
+  it("a retry after the member count moved sends a new Idempotency-Key with the new count", async () => {
+    const w = world();
+    const ev = { membershipId: "m7", action: "add" as const, orgId: ORG };
+    await sendSeatEvent(ev, w.sendDeps());
+    w.members.push({ id: "m8", orgId: ORG, userId: 8, role: "member" }); // another accept lands before the retry
+    await sendSeatEvent(ev, w.sendDeps());
+    const [a, b] = w.posts;
+    expect(a.body.memberCount).not.toBe(b.body.memberCount);
+    expect(a.key).toBe(seatRequestKey(ev, a.body.memberCount));
+    expect(b.key).toBe(seatRequestKey(ev, b.body.memberCount));
+    expect(a.key).not.toBe(b.key);
+    expect(b.key).toMatch(/^[A-Za-z0-9._:-]{8,200}$/);
   });
 
   it("a failing Passport call throws so the Tasker retries and the Task row keeps lastError", async () => {

@@ -13,7 +13,9 @@
  * attempt is also logged as an error. Enqueue errors are logged as errors and returned as "error"; they never
  * block the membership change (the membership is the source of truth, Passport follows).
  *
- * Idempotency-Key = `<membershipId>:<action>` (action add|remove). Feature flag TW_PASSPORT_SEAT_SYNC_ENABLED
+ * Task referenceUid = `<membershipId>:<action>` (action add|remove). The Idempotency-Key sent to Passport (which
+ * forwards it to Stripe unchanged) = `<membershipId>:<action>:<memberCount>`: the count is re-read on every attempt,
+ * so a retry after the count moved must carry a new key or Stripe rejects the changed quantity. Feature flag TW_PASSPORT_SEAT_SYNC_ENABLED
  * (default off). No backfill: only events after deploy are mirrored.
  */
 import process from "node:process";
@@ -41,6 +43,11 @@ export type SeatEvent = z.infer<typeof seatEventSchema>;
 
 export function seatIdempotencyKey(e: Pick<SeatEvent, "membershipId" | "action">): string {
   return `${e.membershipId}:${e.action}`;
+}
+
+/** Idempotency-Key for the Passport call: same event + same count replays, a changed count is a new key. */
+export function seatRequestKey(e: Pick<SeatEvent, "membershipId" | "action">, memberCount: number): string {
+  return `${seatIdempotencyKey(e)}:${memberCount}`;
 }
 
 export function isPassportSeatSyncEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -149,9 +156,9 @@ export async function sendSeatEvent(
   }
   const memberCount = Math.max(1, org.accepted);
   try {
-    const res = await d.post({ organizationId: org.externalRef, memberCount }, key);
+    const res = await d.post({ organizationId: org.externalRef, memberCount }, seatRequestKey(event, memberCount));
     if (res.status >= 200 && res.status < 300) {
-      log.info("Passport seat sync sent", safeStringify({ key, status: res.status, memberCount }));
+      log.info("Passport seat sync sent", safeStringify({ key, idempotencyKey: seatRequestKey(event, memberCount), status: res.status, memberCount }));
       return "sent";
     }
     const detail = (typeof res.body === "string" ? res.body : JSON.stringify(res.body ?? null)).slice(0, 300);

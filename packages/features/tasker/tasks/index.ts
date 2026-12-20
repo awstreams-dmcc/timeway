@@ -37,7 +37,7 @@ export const tasksConfig = {
     minRetryIntervalMins: IS_PRODUCTION ? 5 : 1,
     maxAttempts: 3,
   },
-  // Exponential: 2, 4, 8 ... min, capped at 6 h, so 12 tries span about a day and a half.
+  // Exponential: 2, 4, 8 ... min, capped at 6 h: gaps 2,2,4,8,16,32,64,128,256,360,360 min, so 12 tries span about 20.5 h.
   timewayPassportSeat: {
     minRetryIntervalMins: IS_PRODUCTION ? 2 : 1,
     retryIntervalMins: (attempts: number) => Math.min(2 ** Math.max(1, attempts), 360),
