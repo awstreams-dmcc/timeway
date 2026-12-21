@@ -497,6 +497,19 @@ jobs:
           echo "::error::CC-13 result: ${{ needs.cc13.result }}"
           exit 1
         if: needs.trust-check.outputs.is-trusted == 'true' && github.event.pull_request.draft != true && needs.cc13.result != 'success'
+      # CI-GATE-1 (t_1e4897e4): the gate must never pass on a skipped test job. `prepare` feeds every `if:` below; if it
+      # failed or was cancelled its outputs are empty, has-files-requiring-all-checks != 'true', and the conditional-jobs
+      # step used to skip itself, so `required` went green with nothing run.
+      - name: Fail if Prepare did not succeed (outputs are empty, nothing was decided)
+        run: |
+          echo "::error::Prepare result: ${{ needs.prepare.result }}; cannot tell whether app code changed."
+          exit 1
+        if: needs.trust-check.outputs.is-trusted == 'true' && needs.prepare.result != 'success'
+      - name: Fail if app code changed and unit tests did not succeed (skipped does not count)
+        run: |
+          echo "::error::App code changed but unit tests did not succeed (Tests/Unit: ${{ needs.unit-test.result }}, Tests/API v2 Unit: ${{ needs.api-v2-unit-test.result }}). Unit tests run on every PR touching app code, with or without the ready-for-e2e label."
+          exit 1
+        if: needs.prepare.outputs.has-files-requiring-all-checks == 'true' && (needs.unit-test.result != 'success' || needs.api-v2-unit-test.result != 'success')
       - name: Fail if conditional jobs failed
         run: exit 1
         # R-177 clarified (Ahmed 2026-12-18 09:40): the upstream Cal.com E2E shards (e2e, e2e-api-v2, e2e-embed,
