@@ -74,6 +74,7 @@ import { distributedTracing } from "@calcom/lib/tracing/factory";
 import type { PrismaClient } from "@calcom/prisma";
 import type { AssignmentReasonEnum, DestinationCalendar, Prisma, User } from "@calcom/prisma/client";
 import { BookingStatus, CreationSource, SchedulingType, WebhookTriggerEvents } from "@calcom/prisma/enums";
+import { runWithTwOrg } from "@calcom/prisma/tw-org-context";
 import { userMetadata as userMetadataSchema } from "@calcom/prisma/zod-utils";
 import type {
   AdditionalInformation,
@@ -2299,7 +2300,10 @@ async function handler(
       organizerLocale: organizerUser.locale,
       isDryRun,
       isReschedule: !!originalRescheduledBooking,
-      bookingFindMany: (args) => deps.prismaClient.booking.findMany(args),
+      // Booking is forced-RLS: without the org scope this count sees 0 rows and the event never fires.
+      // twOrgId comes from the row just inserted, never from request input.
+      bookingFindMany: (args) =>
+        runWithTwOrg(booking.twOrgId as string, async () => await deps.prismaClient.booking.findMany(args)),
     });
   }
 
