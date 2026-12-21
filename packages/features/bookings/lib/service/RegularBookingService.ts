@@ -74,6 +74,7 @@ import { distributedTracing } from "@calcom/lib/tracing/factory";
 import type { PrismaClient } from "@calcom/prisma";
 import type { AssignmentReasonEnum, DestinationCalendar, Prisma, User } from "@calcom/prisma/client";
 import { BookingStatus, CreationSource, SchedulingType, WebhookTriggerEvents } from "@calcom/prisma/enums";
+import { runWithTwOrg } from "@calcom/prisma/tw-org-context";
 import { userMetadata as userMetadataSchema } from "@calcom/prisma/zod-utils";
 import type {
   AdditionalInformation,
@@ -222,6 +223,7 @@ export const buildDryRunBooking = ({
     cancelledBy: null,
     creationSource: CreationSource.WEBAPP,
     twOrgId: null,
+    rrHostUserId: null,
     references: [],
     payment: [],
   } satisfies ReturnTypeCreateBooking;
@@ -817,6 +819,8 @@ async function handler(
   }
 
   let luckyUserResponse;
+  // J7: the assigned round-robin host(s); the first is stored on the booking as rrHostUserId.
+  let assignedRRHostIds: number[] = [];
   let isFirstSeat = true;
   let availableUsers: IsFixedAwareUser[] = [];
 
@@ -1123,6 +1127,7 @@ async function handler(
       // Pushing fixed user before the luckyUser guarantees the (first) fixed user as the organizer.
       users = [...fixedUserPool, ...luckyUsers];
       luckyUserResponse = { luckyUsers: luckyUsers.map((u) => u.id) };
+      assignedRRHostIds = luckyUsers.map((u) => u.id);
       troubleshooterData = {
         ...troubleshooterData,
         luckyUsers: luckyUsers.map((u) => u.id),
@@ -1141,6 +1146,7 @@ async function handler(
         : [];
       const fixedHosts = eventTypeWithUsers.users.filter((user: IsFixedAwareUser) => user.isFixed);
       users = [...fixedHosts, ...luckyUsersFromFirstBooking];
+      assignedRRHostIds = luckyUsersFromFirstBooking.map((u) => u.id);
       troubleshooterData = {
         ...troubleshooterData,
         luckyUsersFromFirstBooking: luckyUsersFromFirstBooking.map((u) => u.id),
@@ -1734,6 +1740,7 @@ async function handler(
           organizerUser,
           isConfirmedByDefault,
           paymentAppData,
+          rrHostUserId: assignedRRHostIds[0] ?? null,
         },
         input: {
           bookerEmail,
@@ -2293,7 +2300,10 @@ async function handler(
       organizerLocale: organizerUser.locale,
       isDryRun,
       isReschedule: !!originalRescheduledBooking,
-      bookingFindMany: (args) => deps.prismaClient.booking.findMany(args),
+      // Booking is forced-RLS: without the org scope this count sees 0 rows and the event never fires.
+      // twOrgId comes from the row just inserted, never from request input.
+      bookingFindMany: (args) =>
+        runWithTwOrg(booking.twOrgId as string, async () => await deps.prismaClient.booking.findMany(args)),
     });
   }
 

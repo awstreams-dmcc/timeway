@@ -235,7 +235,25 @@ export type CurrentSubscription = {
   /** Unix seconds: next renewal charge, the trial end while trialing, or the period end. */
   nextRenewalAt: number | null;
   trialEnd: number | null;
+  /** A scheduled interval switch (takes effect at renewal), when Passport reports one. */
+  pendingInterval?: { interval: Interval; effectiveAt: number } | null;
+  /** Unix seconds a pending cancellation ends access, when Passport reports cancelAtPeriodEnd. */
+  cancelsAt?: number | null;
 };
+
+/** Reads the scheduled-change fields Passport adds to the preview of the current plan (absent = nothing pending). */
+export function pendingFromPreview(
+  b: Record<string, unknown>
+): Pick<CurrentSubscription, "pendingInterval" | "cancelsAt"> {
+  const pc = b.pendingChange as Record<string, unknown> | undefined;
+  const pendingInterval =
+    pc && (pc.toInterval === "month" || pc.toInterval === "year") && typeof pc.effectiveAt === "number"
+      ? { interval: pc.toInterval as Interval, effectiveAt: pc.effectiveAt }
+      : null;
+  const cancelsAt =
+    b.cancelAtPeriodEnd === true && typeof b.periodEnd === "number" ? (b.periodEnd as number) : null;
+  return { pendingInterval, cancelsAt };
+}
 
 /**
  * Passport exposes no subscription read for Timeway, so the card is derived from the preview contract: asking for the
@@ -267,5 +285,74 @@ export async function fetchCurrentSubscription(
     currency: pv.currency,
     nextRenewalAt: pv.nextRenewalAt,
     trialEnd: pv.trialEnd,
+    ...pendingFromPreview(b),
   };
+}
+
+/** One row of Passport's GET /v1/billing/invoices (t_357b55df). Minor units, tax inclusive; unix seconds. */
+export type InvoiceRow = {
+  id: string;
+  number: string | null;
+  status: string | null;
+  amountPaid: number;
+  amountDue: number;
+  currency: string;
+  created: number;
+  hostedInvoiceUrl: string | null;
+  invoicePdf: string | null;
+};
+
+const httpsOrNull = (v: unknown): string | null => {
+  if (typeof v !== "string") return null;
+  try {
+    return new URL(v).protocol === "https:" ? v : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Invoice history from Passport (Timeway holds no Stripe key). Returns [] when Passport cannot answer. */
+export async function fetchInvoices(
+  orgRef: string,
+  cfg: PassportConfig | null,
+  limit = 12
+): Promise<InvoiceRow[]> {
+  if (!cfg) return [];
+  const f = cfg.fetchImpl ?? fetch;
+  try {
+    const url = new URL("/v1/billing/invoices", cfg.baseUrl);
+    url.searchParams.set("organizationId", orgRef);
+    url.searchParams.set("limit", String(limit));
+    const res = await f(url, {
+      headers: { authorization: `Bearer ${cfg.serviceKey}` },
+      signal: AbortSignal.timeout(cfg.timeoutMs ?? 8000),
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      logPassportFailure("/v1/billing/invoices", res.status, await readErrorCode(res));
+      return [];
+    }
+    const list = ((await res.json()) as { invoices?: unknown }).invoices;
+    if (!Array.isArray(list)) return [];
+    const rows: InvoiceRow[] = [];
+    for (const r of list as Record<string, unknown>[]) {
+      if (!r || typeof r.id !== "string" || typeof r.created !== "number" || typeof r.currency !== "string")
+        continue;
+      rows.push({
+        id: r.id,
+        number: typeof r.number === "string" ? r.number : null,
+        status: typeof r.status === "string" ? r.status : null,
+        amountPaid: typeof r.amountPaid === "number" ? r.amountPaid : 0,
+        amountDue: typeof r.amountDue === "number" ? r.amountDue : 0,
+        currency: r.currency,
+        created: r.created,
+        hostedInvoiceUrl: httpsOrNull(r.hostedInvoiceUrl),
+        invoicePdf: httpsOrNull(r.invoicePdf),
+      });
+    }
+    return rows;
+  } catch (err) {
+    logPassportFailure("/v1/billing/invoices", "exception", err instanceof Error ? err.name : "UnknownError");
+    return [];
+  }
 }

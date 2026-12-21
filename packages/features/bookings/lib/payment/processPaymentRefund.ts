@@ -9,6 +9,7 @@ import { EventTypeMetaDataSchema } from "@calcom/prisma/zod-utils";
 export const processPaymentRefund = async ({
   booking,
   teamId,
+  bypassRefundPolicy = false,
 }: {
   booking: {
     startTime: Date;
@@ -22,6 +23,8 @@ export const processPaymentRefund = async ({
     } | null;
   };
   teamId?: number | null;
+  /** Host-initiated cancellation: refund in full regardless of the attendee refund policy (t_74fc399e). */
+  bypassRefundPolicy?: boolean;
 }) => {
   const { startTime, eventType, payment } = booking;
   if (!teamId && !eventType?.owner) return;
@@ -39,7 +42,7 @@ export const processPaymentRefund = async ({
     price: successPayment.amount,
   });
 
-  if (!appData?.refundPolicy || appData.refundPolicy === RefundPolicy.NEVER) return;
+  if (!bypassRefundPolicy && (!appData?.refundPolicy || appData.refundPolicy === RefundPolicy.NEVER)) return;
 
   const credentialWhereClause: Prisma.CredentialFindManyArgs["where"] = {
     appId: successPayment.appId,
@@ -70,10 +73,10 @@ export const processPaymentRefund = async ({
 
   if (!paymentAppCredential) return;
 
-  const { refundPolicy, refundCountCalendarDays, refundDaysCount } = appData;
+  const { refundPolicy, refundCountCalendarDays, refundDaysCount } = appData ?? {};
 
   //refundDaysCount would always be present in case DAYS is selected, but adding it in AND jut for type safety
-  if (refundPolicy === RefundPolicy.DAYS && refundDaysCount) {
+  if (!bypassRefundPolicy && refundPolicy === RefundPolicy.DAYS && refundDaysCount) {
     const refundDeadline =
       refundCountCalendarDays === true
         ? dayjs(startTime).subtract(refundDaysCount, "days")

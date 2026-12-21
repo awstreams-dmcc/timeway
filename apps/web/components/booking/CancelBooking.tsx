@@ -83,6 +83,8 @@ type Props = {
       amount: number;
       currency: string;
       appId: string | null;
+      success?: boolean;
+      refunded?: boolean;
     } | null;
   };
   profile: {
@@ -242,6 +244,17 @@ export default function CancelBooking(props: Props) {
               <InfoIcon className="text-subtle h-4 w-4" />
               <p className="text-subtle text-sm leading-none">
                 {t("notify_attendee_cancellation_reason_warning")}
+              </p>
+            </div>
+          ) : null}
+          {isCancellationUserHost && booking?.payment?.success && !booking.payment.refunded ? (
+            <div className="-mt-2 mb-4 flex items-center gap-2" data-testid="host-cancel-refund-notice">
+              <InfoIcon className="text-subtle h-4 w-4" />
+              <p className="text-subtle text-sm leading-none">
+                {t("host_cancel_full_refund_notice", {
+                  amount: booking.payment.amount / 100,
+                  formatParams: { amount: { currency: booking.payment.currency } },
+                })}
               </p>
             </div>
           ) : null}

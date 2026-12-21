@@ -1,0 +1,70 @@
+[
+  {
+    "name": "tw_booking_confirmation_v1",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Your booking with {{1}} is confirmed: {{2}} on {{3}}. Join link: {{4}} We look forward to seeing you.",
+        "example": {
+          "body_text": [
+            [
+              "Gemora Clinic",
+              "Consultation",
+              "Tue 4 Nov, 10:00 (Asia/Riyadh)",
+              "https://timeway.co/booking/abc123"
+            ]
+          ]
+        }
+      },
+      {
+        "type": "FOOTER",
+        "text": "Timeway"
+      },
+      {
+        "type": "BUTTONS",
+        "buttons": [
+          {
+            "type": "QUICK_REPLY",
+            "text": "Need to change?"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "tw_booking_confirmation_v1",
+    "language": "ar",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "تم تأكيد حجزك مع {{1}}: {{2}} بتاريخ {{3}}. رابط الانضمام: {{4}} نتطلع لرؤيتك.",
+        "example": {
+          "body_text": [
+            [
+              "Gemora Clinic",
+              "Consultation",
+              "Tue 4 Nov, 10:00 (Asia/Riyadh)",
+              "https://timeway.co/booking/abc123"
+            ]
+          ]
+        }
+      },
+      {
+        "type": "FOOTER",
+        "text": "Timeway"
+      },
+      {
+        "type": "BUTTONS",
+        "buttons": [
+          {
+            "type": "QUICK_REPLY",
+            "text": "هل تحتاج إلى تغيير؟"
+          }
+        ]
+      }
+    ]
+  }
+]

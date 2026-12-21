@@ -46,7 +46,7 @@ const InstalledAppsWrapper = async ({ params }: PageProps) => {
   ]);
 
   const [connectedCalendars, installedCalendars] = await Promise.all([
-    calendarsCaller.connectedCalendars(),
+    calendarsCaller.connectedCalendars(undefined),
     appsCaller.integrations({
       variant: "calendar",
       onlyInstalled: true,

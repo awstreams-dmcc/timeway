@@ -1,4 +1,4 @@
-import { zodResolver } from "@hookform/resolvers/zod";
+import { typedZodResolver } from "@calcom/lib/zod/typedZodResolver";
 import type { Dispatch, SetStateAction } from "react";
 import type { FC } from "react";
 import React, { forwardRef, useEffect, useRef, useState } from "react";
@@ -75,7 +75,7 @@ const EventTypeAppSettingsForm = forwardRef<HTMLButtonElement, EventTypeAppSetti
         bookingFields: eventType?.bookingFields ?? undefined,
         seatsPerTimeSlot: eventType?.seatsPerTimeSlot ?? undefined,
       },
-      resolver: zodResolver(
+      resolver: typedZodResolver(
         z.object({
           locations: locationsResolver(t),
         })

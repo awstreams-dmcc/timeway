@@ -1,6 +1,6 @@
 import type { UsageMeter } from "@calcom/features/tw-whatsapp/delivery";
 import { type PlanView, planLabel } from "@lib/tw-billing/entitlement";
-import type { CurrentSubscription } from "@lib/tw-billing/passportBilling";
+import type { CurrentSubscription, InvoiceRow } from "@lib/tw-billing/passportBilling";
 import { ManagePlanButton } from "./billing-actions";
 import { ChangePlan } from "./change-plan";
 import { formatDate, formatMoney } from "./format";
@@ -23,6 +23,7 @@ export default function BillingPlan({
   role,
   plan,
   sub = null,
+  invoices = [],
   trialEndsAt,
   meter = null,
   endsAt = null,
@@ -34,6 +35,8 @@ export default function BillingPlan({
   plan: PlanView;
   /** Interval, price and next renewal of the live subscription, from Passport's preview contract. */
   sub?: CurrentSubscription | null;
+  /** Invoice history read from Passport (amounts minor units, tax inclusive). */
+  invoices?: InvoiceRow[];
   /** ISO date of the onboarding Pro trial recorded on the user (t_35c16210); no charge is implied. */
   trialEndsAt?: string | null;
   /** Unix seconds a just-requested downgrade takes effect (returned by Passport, passed through the redirect). */
@@ -110,6 +113,25 @@ export default function BillingPlan({
               value={renewal}
             />
           )}
+          {sub?.pendingInterval && (
+            <Row
+              id="billing-pending-interval"
+              label={t("tw_billing_pending_interval")}
+              value={t("tw_billing_pending_interval_value", {
+                interval:
+                  sub.pendingInterval.interval === "year" ? t("tw_interval_year") : t("tw_interval_month"),
+                date: formatDate(sub.pendingInterval.effectiveAt, locale),
+                ...plain,
+              })}
+            />
+          )}
+          {sub?.cancelsAt && !endDate && (
+            <Row
+              id="billing-pending-cancel"
+              label={t("tw_billing_pending_cancel")}
+              value={formatDate(sub.cancelsAt, locale) ?? ""}
+            />
+          )}
           {endDate && <Row id="billing-ends" label={t("tw_billing_access_ends")} value={endDate} />}
           {!trialing && trialEndsAt && (
             <Row id="billing-trial" label={t("tw_billing_trial_ends")} value={trialEndsAt.slice(0, 10)} />
@@ -152,6 +174,52 @@ export default function BillingPlan({
             <Row id="billing-meter-sms" label={t("tw_meter_sms_label")} value={t("tw_meter_sms_coming")} />
           </dl>
           <p className="text-subtle mt-2 text-xs">{t("tw_meter_note")}</p>
+        </div>
+      )}
+      {invoices.length > 0 && (
+        <div className={CARD} data-testid="billing-invoices">
+          <h2 className="text-emphasis mb-3 text-base font-semibold">{t("tw_billing_invoices")}</h2>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-subtle text-start">
+                <th className="py-1.5 text-start font-normal">{t("tw_billing_invoice_date")}</th>
+                <th className="py-1.5 text-start font-normal">{t("tw_billing_invoice_number")}</th>
+                <th className="py-1.5 text-start font-normal">{t("tw_billing_invoice_amount")}</th>
+                <th className="py-1.5 text-start font-normal">{t("tw_billing_status_label")}</th>
+                <th className="py-1.5 text-start font-normal" />
+              </tr>
+            </thead>
+            <tbody>
+              {invoices.map((inv) => {
+                const href = inv.hostedInvoiceUrl ?? inv.invoicePdf;
+                return (
+                  <tr key={inv.id} data-testid="billing-invoice-row">
+                    <td className="py-1.5">{formatDate(inv.created, locale)}</td>
+                    <td className="py-1.5">{inv.number ?? ""}</td>
+                    <td className="py-1.5">
+                      {formatMoney(inv.status === "paid" ? inv.amountPaid : inv.amountDue, inv.currency, locale)}
+                    </td>
+                    <td className="py-1.5">
+                      {t(`tw_invoice_status_${inv.status ?? "unknown"}`, { defaultValue: inv.status ?? "" })}
+                    </td>
+                    <td className="py-1.5">
+                      {href && (
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-emphasis underline"
+                          data-testid="billing-invoice-link">
+                          {t("tw_billing_invoice_view")}
+                        </a>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className="text-subtle mt-2 text-xs">{t("tw_billing_tax_note")}</p>
         </div>
       )}
       <ChangePlan

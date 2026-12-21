@@ -19,9 +19,7 @@ export type TCreateClientInputSchema = {
 };
 
 export const ZCreateClientInputSchema: z.ZodType<
-  TCreateClientInputSchema,
-  z.ZodTypeDef,
-  TCreateClientInputSchemaInput
+  TCreateClientInputSchema, TCreateClientInputSchemaInput
 > = z.object({
   name: z.string(),
   purpose: z.string().min(1),

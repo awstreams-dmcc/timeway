@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../../../packages/i18n/locales/ar/common.json";
 import en from "../../../../../packages/i18n/locales/en/common.json";
+import { fetchCurrentSubscription } from "../../../lib/tw-billing/passportBilling";
 import BillingPlan from "./billing-plan";
 import { routeFor } from "./change-plan";
 
@@ -141,6 +142,65 @@ describe("billing screen (BILLING-2)", () => {
     expect(screen.getByTestId("billing-downgrade-notice").textContent).toContain("2027");
     expect(screen.queryByTestId("billing-renewal")).toBeNull();
   });
+  it("shows a scheduled interval switch and a pending cancellation", () => {
+    render(
+      <BillingPlan
+        role="admin"
+        plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }}
+        sub={{
+          ...sub,
+          pendingInterval: { interval: "year", effectiveAt: 1800000000 },
+          cancelsAt: 1800000000,
+        }}
+        t={t}
+      />
+    );
+    expect(screen.getByTestId("billing-pending-interval").textContent).toContain("2027");
+    expect(screen.getByTestId("billing-pending-cancel").textContent).toContain("2027");
+  });
+  it("renders both rows from a Passport preview fixture (fields as Passport#195 returns them)", async () => {
+    const fixture = {
+      direction: "none",
+      intervalSwitch: false,
+      fromPlanCode: "pro",
+      toPlanCode: "pro",
+      fromInterval: "month",
+      toInterval: "month",
+      effectiveAt: 1790000000,
+      amountDueNow: 0,
+      currency: "aed",
+      endsTrial: false,
+      seats: null,
+      priceCents: 9900,
+      nextRenewalAt: 1800000000,
+      trialEnd: null,
+      pendingChange: { toPlanCode: "pro", toInterval: "year", effectiveAt: 1800000000 },
+      cancelAtPeriodEnd: true,
+      periodEnd: 1800000000,
+    };
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify(fixture), { status: 200 }));
+    const live = await fetchCurrentSubscription("ref", "pro", {
+      baseUrl: "https://passport.test",
+      serviceKey: "svc",
+      fetchImpl: fetchImpl as never,
+    });
+    expect(live?.pendingInterval).toEqual({ interval: "year", effectiveAt: 1800000000 });
+    expect(live?.cancelsAt).toBe(1800000000);
+    render(
+      <BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} sub={live} t={t} />
+    );
+    console.log("PLANCARD pending-interval:", screen.getByTestId("billing-pending-interval").textContent);
+    console.log("PLANCARD pending-cancel:", screen.getByTestId("billing-pending-cancel").textContent);
+    expect(screen.getByTestId("billing-pending-interval")).toBeTruthy();
+    expect(screen.getByTestId("billing-pending-cancel")).toBeTruthy();
+  });
+  it("shows neither row when nothing is pending", () => {
+    render(
+      <BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} sub={sub} t={t} />
+    );
+    expect(screen.queryByTestId("billing-pending-interval")).toBeNull();
+    expect(screen.queryByTestId("billing-pending-cancel")).toBeNull();
+  });
   it("renders Arabic dates and amounts with Arabic labels", () => {
     const { container } = render(
       <BillingPlan
@@ -256,5 +316,43 @@ describe("billing screen (BILLING-2)", () => {
     unmount();
     render(<BillingPlan role="admin" plan={{ state: "ok", planCode: "free", status: "ACTIVE" }} t={t} />);
     expect(screen.queryByTestId("billing-meter-card")).toBeNull();
+  });
+});
+
+describe("invoice list", () => {
+  const invoices = [
+    {
+      id: "in_1",
+      number: "ABC-0001",
+      status: "paid",
+      amountPaid: 1900,
+      amountDue: 0,
+      currency: "usd",
+      created: 1797000000,
+      hostedInvoiceUrl: "https://invoice.stripe.com/i/x",
+      invoicePdf: null,
+    },
+  ];
+  const plan = { state: "ok" as const, planCode: "pro", status: "ACTIVE" };
+  it("lists amount, date and a link for each invoice", () => {
+    render(<BillingPlan role="admin" plan={plan} invoices={invoices} t={t} />);
+    const row = screen.getByTestId("billing-invoice-row");
+    expect(row.textContent).toContain("$19.00");
+    expect(row.textContent).toContain("ABC-0001");
+    expect(row.textContent).toContain("2026");
+    expect(screen.getByTestId("billing-invoice-link").getAttribute("href")).toBe(
+      "https://invoice.stripe.com/i/x"
+    );
+  });
+  it("renders no invoice card when there are none, and none for members", () => {
+    const { unmount } = render(<BillingPlan role="admin" plan={plan} invoices={[]} t={t} />);
+    expect(screen.queryByTestId("billing-invoices")).toBeNull();
+    unmount();
+    render(<BillingPlan role="member" plan={plan} invoices={invoices} t={t} />);
+    expect(screen.queryByTestId("billing-invoices")).toBeNull();
+  });
+  it("renders in Arabic", () => {
+    render(<BillingPlan role="admin" plan={plan} invoices={invoices} locale="ar" t={tAr} />);
+    expect(screen.getByTestId("billing-invoices").textContent).toContain("الفواتير");
   });
 });

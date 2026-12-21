@@ -1,4 +1,4 @@
-import { zodResolver } from "@hookform/resolvers/zod";
+import { typedZodResolver } from "@calcom/lib/zod/typedZodResolver";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
@@ -14,7 +14,7 @@ export const useCreateEventTypeForm = () => {
     defaultValues: {
       length: 15,
     },
-    resolver: zodResolver(createEventTypeInput),
+    resolver: typedZodResolver(createEventTypeInput),
   });
 
   const schedulingTypeWatch = form.watch("schedulingType");

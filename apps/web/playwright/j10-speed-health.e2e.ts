@@ -41,7 +41,7 @@ function certDaysLeft(host: string): Promise<{ daysLeft: number }> {
 }
 
 test.describe("J10 acceptance: speed & health", () => {
-  test.use({ viewport: { width: 412, height: 823 }, isMobile: true, hasTouch: true });
+  test.use({ warmBooker: false, viewport: { width: 412, height: 823 }, isMobile: true, hasTouch: true });
 
   test("booking page on 4G: LCP <= 2.5 s, no console errors, health probe green, HTTPS valid", async ({
     page,

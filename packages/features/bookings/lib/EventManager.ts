@@ -4,6 +4,7 @@ import type { z } from "zod";
 
 import { getCalendar } from "@calcom/app-store/_utils/getCalendar";
 import { FAKE_DAILY_CREDENTIAL } from "@calcom/app-store/dailyvideo/lib/VideoApiAdapter";
+import { CAMV_LOCATION_TYPE, CAMV_VIDEO_TYPE } from "@calcom/lib/camvRoomUrl";
 import { appKeysSchema as calVideoKeysSchema } from "@calcom/app-store/dailyvideo/zod";
 import { getLocationFromApp, MeetLocationType, MSTeamsLocationType } from "@calcom/app-store/locations";
 import getApps from "@calcom/app-store/utils";
@@ -40,6 +41,21 @@ import type {
 const log = logger.getSubLogger({ prefix: ["EventManager"] });
 const CALENDSO_ENCRYPTION_KEY = process.env.CALENDSO_ENCRYPTION_KEY || "";
 const CALDAV_CALENDAR_TYPE = "caldav_calendar";
+/** Keyless credential for the Camv adapter (room URL derives from the booking uid). */
+const FAKE_CAMV_CREDENTIAL: CredentialForCalendarService = {
+  id: 0,
+  type: CAMV_VIDEO_TYPE,
+  key: {},
+  userId: 0,
+  user: { email: "" },
+  appId: "camv",
+  invalid: false,
+  teamId: null,
+  encryptedKey: null,
+  delegatedToId: null,
+  delegatedTo: null,
+  delegationCredentialId: null,
+};
 export const isDedicatedIntegration = (location: string): boolean => {
   return location !== MeetLocationType && location.includes("integrations:");
 };
@@ -1036,6 +1052,21 @@ export default class EventManager {
   private getVideoCredentialByCalendarEvent(event: CalendarEvent): CredentialForCalendarService | undefined {
     if (!event.location) {
       return undefined;
+    }
+
+    /**
+     * Camv (CO.3-2): location is `integrations:camv` but the credential type is `livekit_video`,
+     * so the generic `type.includes(integrationName)` lookup never matches. On the paid path
+     * (handlePaymentSuccess) no conferenceCredentialId is on the event either, which used to fall
+     * through to the Cal Video (daily) fallback below and fail. Resolve Camv explicitly; the Camv
+     * adapter needs no keys (room URL is derived from the booking uid).
+     */
+    if (event.location === CAMV_LOCATION_TYPE) {
+      const camvCredential =
+        (event.conferenceCredentialId
+          ? this.videoCredentials.find((c) => c.id === event.conferenceCredentialId && c.type === CAMV_VIDEO_TYPE)
+          : undefined) ?? this.videoCredentials.find((c) => c.type === CAMV_VIDEO_TYPE);
+      return camvCredential ?? { ...FAKE_CAMV_CREDENTIAL };
     }
 
     /** @fixme potential bug since Google Meet are saved as `integrations:google:meet` and there are no `google:meet` type in our DB */

@@ -68,3 +68,43 @@ export function reminderSendComponents(
     })),
   ];
 }
+
+// t_4998b64c: booking-created confirmation. UTILITY (CM.3/R-181), already APPROVED on the Gemora WABA (Ahmed 2026-12-18:
+// do not create or submit). This mirrors the approved text: {{1}} business/host, {{2}} event title, {{3}} when,
+// {{4}} join link, one quick-reply button ("Need to change?" -> reschedule payload).
+export const CONFIRMATION_TEMPLATE_NAME = "tw_booking_confirmation_v1";
+
+const CONFIRMATION_EXAMPLE = ["Gemora Clinic", "Consultation", "Tue 4 Nov, 10:00 (Asia/Riyadh)", "https://timeway.co/booking/abc123"];
+
+const CONFIRMATION_BODY: Record<ReminderLang, string> = {
+  en: "Your booking with {{1}} is confirmed: {{2}} on {{3}}. Join link: {{4}} We look forward to seeing you.",
+  ar: "تم تأكيد حجزك مع {{1}}: {{2}} بتاريخ {{3}}. رابط الانضمام: {{4}} نتطلع لرؤيتك.",
+};
+
+const CONFIRMATION_BUTTON: Record<ReminderLang, string> = { en: "Need to change?", ar: "هل تحتاج إلى تغيير؟" };
+
+export function confirmationTemplate(language: ReminderLang): TemplateDef {
+  return {
+    name: CONFIRMATION_TEMPLATE_NAME,
+    language,
+    category: "UTILITY",
+    components: [
+      { type: "BODY", text: CONFIRMATION_BODY[language], example: { body_text: [CONFIRMATION_EXAMPLE] } },
+      { type: "FOOTER", text: FOOTER[language] },
+      { type: "BUTTONS", buttons: [{ type: "QUICK_REPLY", text: CONFIRMATION_BUTTON[language] }] },
+    ],
+  };
+}
+
+export const ALL_CONFIRMATION_TEMPLATES: TemplateDef[] = [confirmationTemplate("en"), confirmationTemplate("ar")];
+
+export function confirmationSendComponents(
+  body: { business: string; title: string; when: string; link: string },
+  changePayload: string
+): Array<Record<string, unknown>> {
+  const clean = (s: string) => s.replace(/[\n\t]+/g, " ").replace(/ {4,}/g, "   ").trim().slice(0, 200) || "-";
+  return [
+    { type: "body", parameters: [body.business, body.title, body.when, body.link].map((text) => ({ type: "text", text: clean(text) })) },
+    { type: "button", sub_type: "quick_reply", index: "0", parameters: [{ type: "payload", payload: changePayload }] },
+  ];
+}

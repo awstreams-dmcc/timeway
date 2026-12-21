@@ -1,4 +1,4 @@
-import { zodResolver } from "@hookform/resolvers/zod";
+import { typedZodResolver } from "@calcom/lib/zod/typedZodResolver";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -45,7 +45,7 @@ export default function ExchangeSetup() {
       authenticationMethod: ExchangeAuthentication.NTLM,
       exchangeVersion: ExchangeVersion.Exchange2016,
     },
-    resolver: zodResolver(schema),
+    resolver: typedZodResolver(schema),
   });
   const authenticationMethod = form.watch("authenticationMethod");
   const authenticationMethods = [

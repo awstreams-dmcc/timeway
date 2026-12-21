@@ -71,7 +71,7 @@ export interface MembersDb {
     count(args: Row): Promise<number>;
     update(args: Row): Promise<unknown>;
     delete(args: Row): Promise<unknown>;
-    create(args: Row): Promise<unknown>;
+    create(args: Row): Promise<{ id: string } | unknown>;
   };
   organizationInvite: {
     findUnique(args: Row): Promise<{
@@ -181,6 +181,7 @@ export async function removeMember(db: MembersDb, a: { orgId: string; actorId: n
   if (m.role === "owner" && !(await otherOwnerExists(db, a.orgId, m.id)))
     throw new MembersError("conflict", "An organization needs at least one owner");
   await db.organizationMember.delete({ where: { id: m.id } });
+  return { membershipId: m.id };
 }
 
 /**
@@ -200,13 +201,21 @@ export async function acceptInvite(
   const existing = await db.organizationMember.findUnique({
     where: { orgId_userId: { orgId: inv.orgId, userId: a.userId } },
   });
-  if (!existing)
-    await db.organizationMember.create({ data: { orgId: inv.orgId, userId: a.userId, role: inv.role } });
+  const created = existing
+    ? null
+    : ((await db.organizationMember.create({
+        data: { orgId: inv.orgId, userId: a.userId, role: inv.role },
+      })) as { id?: string } | null);
   await db.organizationInvite.update({
     where: { id: inv.id },
     data: { acceptedAt: a.now ?? new Date() },
   });
-  return { orgId: inv.orgId, role: existing?.role ?? inv.role };
+  return {
+    orgId: inv.orgId,
+    role: existing?.role ?? inv.role,
+    /** Set only when this call created the membership (Passport seat sync keys on it). */
+    createdMembershipId: created?.id ?? null,
+  };
 }
 
 export type InvitePreview = { email: string; orgName: string; role: OrgRole };

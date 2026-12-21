@@ -283,6 +283,45 @@ export class BookingEmailSmsHandler {
     } catch (err) {
       this.log.error("Failed to send scheduled event related emails", err);
     }
+
+    await this._sendWhatsappConfirmation(evt, metadata);
+  }
+
+  /**
+   * t_4998b64c: WhatsApp booking confirmation (tw_booking_confirmation_v1), one send per created booking.
+   * A no-op until WHATSAFF_* / TW_WA_* env is set; never blocks or fails the booking.
+   */
+  private async _sendWhatsappConfirmation(evt: CalendarEvent, metadata?: EventTypeMetadata) {
+    try {
+      // Existing per-event-type flag metadata.twWhatsapp.confirmation; the J3-2 default is ON.
+      const { readWaSettings } = await import("@calcom/features/tw-whatsapp/settings");
+      if (!readWaSettings(metadata, null).confirmation) return;
+      const a = evt.attendees?.[0];
+      const { sendWhatsappConfirmation, whatsaffConfigFromEnv } = await import("@calcom/features/tw-whatsapp/sender");
+      const cfg = whatsaffConfigFromEnv();
+      if (!cfg || !a || !evt.uid) return;
+      const responses = (evt.responses ?? {}) as Record<string, { value?: unknown } | undefined>;
+      const respPhone = responses.attendeePhoneNumber?.value;
+      await sendWhatsappConfirmation(
+        {
+          uid: evt.uid,
+          title: evt.title,
+          eventTitle: evt.type || null,
+          startTime: new Date(evt.startTime),
+          hostName: evt.organizer?.name ?? null,
+          joinUrl: evt.videoCallData?.url ?? (evt.bookerUrl && evt.uid ? `${evt.bookerUrl}/booking/${evt.uid}` : null),
+          attendee: {
+            name: a.name ?? null,
+            phone: a.phoneNumber ?? (typeof respPhone === "string" ? respPhone : null),
+            locale: a.language?.locale ?? null,
+            timeZone: a.timeZone,
+          },
+        },
+        cfg
+      );
+    } catch (err) {
+      this.log.error("Failed to send WhatsApp booking confirmation", err);
+    }
   }
 
   /**

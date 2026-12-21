@@ -62,6 +62,7 @@ export function marketingPlans(l: FrontLocale = "en"): MarketingPlan[] {
 
 export const MARKETING_PLANS: MarketingPlan[] = marketingPlans("en");
 export const trialNotice = (l: FrontLocale) => ft(l, "trialNotice", { days: TRIAL_DAYS });
+export const whatsappNotice = (l: FrontLocale) => ft(l, "whatsappNotice");
 export const taxNotice = (l: FrontLocale) => ft(l, "taxNotice");
 export const TRIAL_NOTICE = trialNotice("en");
 export const TAX_NOTICE = taxNotice("en");

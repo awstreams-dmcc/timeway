@@ -17,6 +17,8 @@ export interface OrgLandingPort {
     logoUrl: string | null;
     brand: unknown;
   } | null>;
+  /** True when any Timeway org (any status) carries this slug: a suspended org must stay a 404. */
+  orgSlugExists(slug: string): Promise<boolean>;
   /** Users whose twOrgId is this org (bounded). */
   listOrgUsers(
     orgId: string
@@ -95,6 +97,27 @@ async function loadTeamLinks(
   return rows
     .filter((r) => !r.managed && SLUG_RE.test(r.slug))
     .map((r) => ({ title: r.title, length: r.length, href: `${base}/${encodeURIComponent(r.slug)}` }));
+}
+
+/**
+ * /team/<slug> for a slug that is not an active org: land on the team's first public event type
+ * (same ordering as the listing: position desc, id asc) instead of a 404. Null when the slug does
+ * not name exactly one team or the team has no bookable event type.
+ */
+export async function firstTeamEventHref(port: OrgLandingPort, rawSlug: string): Promise<string | null> {
+  let slug: string;
+  try {
+    slug = decodeURIComponent(rawSlug).trim().toLowerCase();
+  } catch {
+    return null;
+  }
+  if (!SLUG_RE.test(slug)) return null;
+  // A slug naming an org that is not active (suspended etc.) must 404, not leak its team's booking page.
+  if (await port.orgSlugExists(slug)) return null;
+  const rows = await port.listTeamEventTypesBySlug(slug);
+  if (new Set(rows.map((r) => r.teamId)).size !== 1) return null;
+  const first = rows.find((r) => !r.managed && SLUG_RE.test(r.slug));
+  return first ? `/team/${encodeURIComponent(slug)}/${encodeURIComponent(first.slug)}` : null;
 }
 
 export async function loadOrgLanding(port: OrgLandingPort, rawSlug: string): Promise<OrgLanding | null> {

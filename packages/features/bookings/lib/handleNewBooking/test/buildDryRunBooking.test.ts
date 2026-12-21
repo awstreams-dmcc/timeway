@@ -75,6 +75,7 @@ describe("buildDryRunBooking", () => {
       uid: "DRY_RUN_UID",
       iCalUID: "DRY_RUN_ICAL_UID",
       twOrgId: null,
+      rrHostUserId: null,
       status: BookingStatus.ACCEPTED,
       eventTypeId: baseInputs.eventTypeId,
       userId: baseOrganizerUser.id,

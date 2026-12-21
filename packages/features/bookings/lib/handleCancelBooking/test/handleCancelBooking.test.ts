@@ -289,6 +289,137 @@ describe("Cancel Booking", () => {
     expect(processPaymentRefund).toHaveBeenCalled();
   });
 
+  const runPaidCancel = async (opts: { userId?: number; cancelledBy: string }) => {
+    const handleCancelBooking = (await import("@calcom/features/bookings/lib/handleCancelBooking")).default;
+
+    const booker = getBooker({
+      email: "booker@example.com",
+      name: "Booker",
+    });
+
+    const organizer = getOrganizer({
+      name: "Organizer",
+      email: "organizer@example.com",
+      id: 101,
+      schedules: [TestData.schedules.IstWorkHours],
+      credentials: [getGoogleCalendarCredential()],
+      selectedCalendars: [TestData.selectedCalendars.google],
+    });
+
+    const uidOfBookingToBeCancelled = "h5Wv3eHgconAED2j4gcVhP";
+    const idOfBookingToBeCancelled = 1020;
+    const { dateString: plus1DateString } = getDate({ dateIncrement: 1 });
+    const booking = {
+      id: idOfBookingToBeCancelled,
+      uid: uidOfBookingToBeCancelled,
+      eventTypeId: 1,
+      userId: 101,
+      responses: {
+        email: booker.email,
+        name: booker.name,
+        location: { optionValue: "", value: BookingLocations.CalVideo },
+      },
+      status: BookingStatus.ACCEPTED,
+      startTime: `${plus1DateString}T05:00:00.000Z`,
+      endTime: `${plus1DateString}T05:15:00.000Z`,
+      metadata: {
+        videoCallUrl: "https://existing-daily-video-call-url.example.com",
+      },
+      attendees: [
+        {
+          timeZone: "Asia/Kolkata",
+          email: booker.email,
+        },
+      ],
+    };
+
+    await createBookingScenario(
+      getScenarioData({
+        webhooks: [
+          {
+            userId: organizer.id,
+            eventTriggers: ["BOOKING_CANCELLED"],
+            subscriberUrl: "http://my-webhook.example.com",
+            active: true,
+            eventTypeId: 1,
+            appId: null,
+          },
+        ],
+        eventTypes: [
+          {
+            id: 1,
+            slotInterval: 30,
+            length: 30,
+            users: [
+              {
+                id: 101,
+              },
+            ],
+          },
+        ],
+        payment: [
+          {
+            amount: 12,
+            bookingId: idOfBookingToBeCancelled,
+            currency: "usd",
+            data: {},
+            externalId: "ext_id",
+            fee: 12,
+            refunded: false,
+            success: true,
+            uid: uidOfBookingToBeCancelled,
+          },
+        ],
+        bookings: [booking],
+        organizer,
+        apps: [TestData.apps["daily-video"]],
+      })
+    );
+    mockSuccessfulVideoMeetingCreation({
+      metadataLookupKey: "dailyvideo",
+      videoMeetingData: {
+        id: "MOCK_ID",
+        password: "MOCK_PASS",
+        url: `http://mock-dailyvideo.example.com/meeting-1`,
+      },
+    });
+
+    mockCalendarToHaveNoBusySlots("googlecalendar", {
+      create: {
+        id: "MOCKED_GOOGLE_CALENDAR_EVENT_ID",
+      },
+    });
+
+    vi.mocked(processPaymentRefund).mockClear();
+    await handleCancelBooking({
+      bookingData: {
+        id: idOfBookingToBeCancelled,
+        uid: uidOfBookingToBeCancelled,
+        cancelledBy: opts.cancelledBy,
+        cancellationReason: "No reason",
+      },
+      ...(opts.userId !== undefined ? { userId: opts.userId } : {}),
+    });
+  };
+
+  test("Host cancel (authenticated owner) passes bypassRefundPolicy true", async () => {
+    await runPaidCancel({ userId: 101, cancelledBy: "organizer@example.com" });
+    expect(processPaymentRefund).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(processPaymentRefund).mock.calls[0][0].bypassRefundPolicy).toBe(true);
+  });
+
+  test("Unauthenticated cancel naming the host email passes bypassRefundPolicy false", async () => {
+    await runPaidCancel({ cancelledBy: "organizer@example.com" });
+    expect(processPaymentRefund).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(processPaymentRefund).mock.calls[0][0].bypassRefundPolicy).toBe(false);
+  });
+
+  test("Attendee cancel passes bypassRefundPolicy false", async () => {
+    await runPaidCancel({ cancelledBy: "booker@example.com" });
+    expect(processPaymentRefund).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(processPaymentRefund).mock.calls[0][0].bypassRefundPolicy).toBe(false);
+  });
+
   test("Should pass all seat payments to processPaymentRefund when fully cancelling a paid seated booking", async () => {
     const handleCancelBooking = (await import("@calcom/features/bookings/lib/handleCancelBooking")).default;
 

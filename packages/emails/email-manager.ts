@@ -24,6 +24,7 @@ import EventSuccessfullyScheduledSMS from "../sms/attendee/event-scheduled-sms";
 import { EmailType } from "./email-types";
 import AttendeeAddGuestsEmail from "./templates/attendee-add-guests-email";
 import AttendeeAwaitingPaymentEmail from "./templates/attendee-awaiting-payment-email";
+import AttendeePaymentReceiptEmail from "./templates/attendee-payment-receipt-email";
 import AttendeeCancelledEmail from "./templates/attendee-cancelled-email";
 import AttendeeCancelledSeatEmail from "./templates/attendee-cancelled-seat-email";
 import AttendeeDeclinedEmail from "./templates/attendee-declined-email";
@@ -580,6 +581,15 @@ export const sendOrganizerRequestReminderEmail = async (
       );
     }
   }
+};
+
+export const sendPaymentReceiptEmail = async (
+  calEvent: CalendarEvent,
+  receipt: { amount: number; currency: string; paymentRef?: string | null }
+) => {
+  const [payer] = calEvent.attendees;
+  if (!payer) return;
+  await sendEmail(() => new AttendeePaymentReceiptEmail(calEvent, payer, receipt));
 };
 
 export const sendAwaitingPaymentEmailAndSMS = async (

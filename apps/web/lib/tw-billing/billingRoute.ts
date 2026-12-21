@@ -3,10 +3,10 @@ import { CustomHostnameRepository } from "@calcom/features/customHostnames/repos
 import { WEBAPP_URL } from "@calcom/lib/constants";
 import { twOrgIdOf } from "@calcom/lib/server/tw-org-scope/session";
 import { prisma } from "@calcom/prisma";
-import { withTwOrg } from "@calcom/prisma/tw-org-context";
 import { buildLegacyRequest } from "@lib/buildLegacyCtx";
 import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
+import { getOrProvisionExternalRef } from "./externalRef";
 import { passportConfigFromEnv } from "./entitlement";
 import { type BillingAction, startBillingSession } from "./passportBilling";
 
@@ -20,12 +20,7 @@ export async function runBillingRoute(action: BillingAction | null) {
     action,
     {
       listAdminOrgIds: (userId) => new CustomHostnameRepository(prisma).listAdminOrgIds(userId),
-      getExternalRef: async (orgId) => {
-        const o = await withTwOrg(prisma, orgId, (tx) =>
-          tx.organization.findUnique({ where: { id: orgId }, select: { externalRef: true } })
-        );
-        return o?.externalRef ?? null;
-      },
+      getExternalRef: (orgId) => getOrProvisionExternalRef(orgId, passportConfigFromEnv()),
       passport: passportConfigFromEnv(),
       appUrl: WEBAPP_URL,
     }

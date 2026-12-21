@@ -226,4 +226,22 @@ describe("processPaymentRefund", () => {
     await processPaymentRefund({ booking: mockBooking, teamId: 1 });
     expect(handlePaymentRefund).not.toHaveBeenCalled();
   });
+  it("host cancel (bypassRefundPolicy) refunds even when policy is NEVER", async () => {
+    mockedGetPaymentAppData.mockReturnValueOnce({ ...mockAppData, refundPolicy: RefundPolicy.NEVER });
+    await prismock.app.create({ data: mockApp });
+    await prismock.credential.create({ data: mockCredential });
+    await processPaymentRefund({ booking: mockBooking, teamId: 1, bypassRefundPolicy: true });
+    expect(handlePaymentRefund).toHaveBeenCalledWith(1, expect.objectContaining({ appId: "123" }));
+  });
+
+  it("host cancel refunds outside the DAYS window and with no app refund data", async () => {
+    mockedGetPaymentAppData.mockReturnValueOnce(mockAppData);
+    await prismock.app.create({ data: mockApp });
+    await prismock.credential.create({ data: mockCredential });
+    vi.useFakeTimers();
+    vi.setSystemTime(dayjs(mockStartTime).subtract(1, "hour").toDate());
+    await processPaymentRefund({ booking: mockBooking, teamId: 1, bypassRefundPolicy: true });
+    expect(handlePaymentRefund).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
 });

@@ -1,5 +1,5 @@
 import type { ALL_VIEWS } from "@calcom/features/form-builder/schema";
-import { type FieldZodCtx, fieldTypesSchemaMap } from "@calcom/features/form-builder/schema";
+import { type FieldIssue, type FieldZodCtx, fieldTypesSchemaMap } from "@calcom/features/form-builder/schema";
 import { dbReadResponseSchema } from "@calcom/lib/dbReadResponseSchema";
 import logger from "@calcom/lib/logger";
 import type { eventTypeBookingFields } from "@calcom/prisma/zod-utils";
@@ -12,7 +12,7 @@ type TranslationFunction = (key: string, options?: Record<string, unknown>) => s
 type CommonParams = { bookingFields: BookingFields; view: View; translateFn?: TranslationFunction };
 
 export const bookingResponse = dbReadResponseSchema;
-export const bookingResponsesDbSchema = z.record(dbReadResponseSchema);
+export const bookingResponsesDbSchema = z.record(z.string(), dbReadResponseSchema);
 
 const catchAllSchema = bookingResponsesDbSchema;
 
@@ -119,7 +119,7 @@ async function superRefineField({
   };
 
   if (isRequired && !isPartialSchema && !value) {
-    zodCtx.addIssue({ code: z.ZodIssueCode.custom, message: m(`error_required_field`) });
+    zodCtx.addIssue({ code: "custom", message: m(`error_required_field`) });
     return;
   }
 
@@ -128,7 +128,7 @@ async function superRefineField({
       // Email RegExp to validate if the input is a valid email
       if (!emailSchema.safeParse(value).success) {
         zodCtx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: m("email_validation_error"),
         });
       }
@@ -140,7 +140,7 @@ async function superRefineField({
         const match = excludedEmails.find((excludedEntry) => doesEmailMatchEntry(bookerEmail, excludedEntry));
         if (match) {
           zodCtx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: "custom",
             message: m("exclude_emails_match_found_error_message"),
           });
         }
@@ -154,7 +154,7 @@ async function superRefineField({
         );
         if (requiredEmails.length > 0 && !requiredEmailsMatch) {
           zodCtx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: "custom",
             message: m("require_emails_no_match_found_error_message"),
           });
         }
@@ -182,7 +182,7 @@ async function superRefineField({
     const emailsParsed = emailSchema.array().safeParse(value);
 
     if (isRequired && (!value || (value as unknown[]).length === 0)) {
-      zodCtx.addIssue({ code: z.ZodIssueCode.custom, message: m(`error_required_field`) });
+      zodCtx.addIssue({ code: "custom", message: m(`error_required_field`) });
       return;
     }
 
@@ -194,7 +194,7 @@ async function superRefineField({
         return;
       }
       zodCtx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: m("email_validation_error"),
       });
       return;
@@ -203,7 +203,7 @@ async function superRefineField({
     const emails = emailsParsed.data;
     emails.sort().some((item, i) => {
       if (item === emails[i + 1]) {
-        zodCtx.addIssue({ code: z.ZodIssueCode.custom, message: m("duplicate_email") });
+        zodCtx.addIssue({ code: "custom", message: m("duplicate_email") });
         return true;
       }
     });
@@ -212,18 +212,18 @@ async function superRefineField({
 
   if (field.type === "multiselect") {
     if (isRequired && (!value || (value as unknown[]).length === 0)) {
-      zodCtx.addIssue({ code: z.ZodIssueCode.custom, message: m(`error_required_field`) });
+      zodCtx.addIssue({ code: "custom", message: m(`error_required_field`) });
       return;
     }
     if (!stringSchema.array().safeParse(value).success) {
-      zodCtx.addIssue({ code: z.ZodIssueCode.custom, message: m("Invalid array of strings") });
+      zodCtx.addIssue({ code: "custom", message: m("Invalid array of strings") });
     }
     return;
   }
 
   if (field.type === "checkbox") {
     if (!stringSchema.array().safeParse(value).success) {
-      zodCtx.addIssue({ code: z.ZodIssueCode.custom, message: m("Invalid array of strings") });
+      zodCtx.addIssue({ code: "custom", message: m("Invalid array of strings") });
     }
     return;
   }
@@ -235,7 +235,7 @@ async function superRefineField({
     // Validate phone number if the field is not hidden and requires validation
     if (!field.hidden && needsValidation) {
       if (!(await phoneSchema.safeParseAsync(value)).success) {
-        zodCtx.addIssue({ code: z.ZodIssueCode.custom, message: m("invalid_number") });
+        zodCtx.addIssue({ code: "custom", message: m("invalid_number") });
       }
     }
     return;
@@ -244,7 +244,7 @@ async function superRefineField({
   if (field.type === "boolean") {
     const schema = z.boolean();
     if (!schema.safeParse(value).success) {
-      zodCtx.addIssue({ code: z.ZodIssueCode.custom, message: m("Invalid Boolean") });
+      zodCtx.addIssue({ code: "custom", message: m("Invalid Boolean") });
     }
     return;
   }
@@ -259,7 +259,7 @@ async function superRefineField({
         // Either the field is required or there is a radio selected, we need to check if the optionInput is required or not.
         (isRequired || typedValue?.value) && checkOptional ? true : optionField?.required && !optionValue
       ) {
-        zodCtx.addIssue({ code: z.ZodIssueCode.custom, message: m("error_required_field") });
+        zodCtx.addIssue({ code: "custom", message: m("error_required_field") });
         return;
       }
 
@@ -267,7 +267,7 @@ async function superRefineField({
         // `typeOfOptionInput` can be any of the main types. So, the same validations should run for `optionValue`
         if (typeOfOptionInput === "phone") {
           if (!(await phoneSchema.safeParseAsync(optionValue)).success) {
-            zodCtx.addIssue({ code: z.ZodIssueCode.custom, message: m("invalid_number") });
+            zodCtx.addIssue({ code: "custom", message: m("invalid_number") });
           }
         }
       }
@@ -280,13 +280,13 @@ async function superRefineField({
   if (["address", "text", "select", "number", "radio", "textarea"].includes(field.type)) {
     const schema = stringSchema;
     if (!schema.safeParse(value).success) {
-      zodCtx.addIssue({ code: z.ZodIssueCode.custom, message: m("Invalid string") });
+      zodCtx.addIssue({ code: "custom", message: m("Invalid string") });
     }
     return;
   }
 
   zodCtx.addIssue({
-    code: z.ZodIssueCode.custom,
+    code: "custom",
     message: `Can't parse unknown booking field type: ${field.type}`,
   });
 }
@@ -321,7 +321,7 @@ export const getBookingResponsesPartialSchema = ({ bookingFields, view, translat
 // - Can happen when we are parsing the prefill query string
 // - Can happen when we are parsing a booking's responses (which was created before we added a new required field)
 export default function getBookingResponsesSchema({ bookingFields, view, translateFn }: CommonParams) {
-  const schema = bookingResponses.and(z.record(z.any()));
+  const schema = bookingResponses.and(z.record(z.string(), z.any()));
   return preprocess({ schema, bookingFields, isPartialSchema: false, view, translateFn });
 }
 
@@ -331,7 +331,7 @@ export function getBookingResponsesSchemaWithOptionalChecks({
   view,
   translateFn,
 }: CommonParams) {
-  const schema = bookingResponses.and(z.record(z.any()));
+  const schema = bookingResponses.and(z.record(z.string(), z.any()));
   return preprocess({
     schema,
     bookingFields,
@@ -343,7 +343,7 @@ export function getBookingResponsesSchemaWithOptionalChecks({
 }
 
 type FieldZodCtxState = {
-  issues: z.IssueData[];
+  issues: FieldIssue[];
 } | null;
 
 const buildFieldZodCtx = ({
@@ -362,7 +362,7 @@ const buildFieldZodCtx = ({
     };
     return {
       fieldZodCtx: {
-        addIssue: (issue: z.IssueData) => {
+        addIssue: (issue: FieldIssue) => {
           state.issues.push(issue);
         },
       },
@@ -370,14 +370,18 @@ const buildFieldZodCtx = ({
     };
   }
   return {
-    fieldZodCtx: zodCtx,
+    fieldZodCtx: {
+      addIssue: (issue: FieldIssue) => {
+        zodCtx.addIssue({ ...issue, input: undefined });
+      },
+    },
     state: null,
   };
 };
 
 // TODO: Move preprocess of `booking.responses` to FormBuilder schema as that is going to parse the fields supported by FormBuilder
 // It allows anyone using FormBuilder to get the same preprocessing automatically
-function preprocess<T extends z.ZodType>({
+function preprocess<T extends z.ZodType<Record<string, unknown>>>({
   schema,
   bookingFields,
   isPartialSchema,
@@ -391,11 +395,11 @@ function preprocess<T extends z.ZodType>({
   // - Even a field response itself can be partial so the content isn't validated e.g. a field with type="phone" can be given a partial phone number(e.g. Specifying the country code like +91)
   isPartialSchema: boolean;
   checkOptional?: boolean;
-}): z.ZodType<z.infer<T>, z.infer<T>, z.infer<T>> {
+}): z.ZodType<z.output<T>, z.input<T>> {
   const log = logger.getSubLogger({ prefix: ["getBookingResponsesSchema"] });
   const preprocessed = z.preprocess(
     (responses) => {
-      const parsedResponses = z.record(z.any()).nullable().parse(responses) || {};
+      const parsedResponses = z.record(z.string(), z.any()).nullable().parse(responses) || {};
       const newResponses = {} as typeof parsedResponses;
       // if eventType has been deleted, we won't have bookingFields and thus we can't preprocess or validate them.
       if (!bookingFields) return parsedResponses;
@@ -432,7 +436,8 @@ function preprocess<T extends z.ZodType>({
         ...newResponses,
       };
     },
-    schema.superRefine(async (responses, ctx) => {
+    schema.superRefine(async (parsedResponses, ctx) => {
+      const responses = parsedResponses as Record<string, unknown>;
       if (!bookingFields) {
         // if eventType has been deleted, we won't have bookingFields and thus we can't validate the responses.
         return;
@@ -507,10 +512,10 @@ function preprocess<T extends z.ZodType>({
   );
   if (isPartialSchema) {
     // Query Params can be completely invalid, try to preprocess as much of it in correct format but in worst case simply don't prefill instead of crashing
-    return preprocessed.catch((res?: { error?: unknown[] }) => {
-      console.error("Failed to validate query params, prefilling will be skipped entirely", res?.error);
-      return {};
-    });
+    return preprocessed.catch((ctx) => {
+      console.error("Failed to validate query params, prefilling will be skipped entirely", ctx.error);
+      return {} as z.output<T>;
+    }) as unknown as z.ZodType<z.output<T>, z.input<T>>;
   }
-  return preprocessed;
+  return preprocessed as unknown as z.ZodType<z.output<T>, z.input<T>>;
 }

@@ -410,6 +410,8 @@ async function handler(input: CancelBookingInput, dependencies?: Dependencies) {
       try {
         await processPaymentRefund({
           booking: bookingToDelete,
+          // authenticated host only; the user-supplied cancelledBy email must not unlock a refund
+          bypassRefundPolicy: !!userId && bookingToDelete.userId === userId,
         });
       } catch (error) {
         log.error(`Error processing payment refund for booking ${bookingToDelete.uid}:`, error);

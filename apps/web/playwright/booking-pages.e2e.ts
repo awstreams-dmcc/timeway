@@ -3,8 +3,8 @@ import { generateHashedLink } from "@calcom/lib/generateHashedLink";
 import { randomString } from "@calcom/lib/random";
 import type { Schedule, TimeRange } from "@calcom/types/schedule";
 import { expect } from "@playwright/test";
-import { JSDOM } from "jsdom";
-import { test, todo } from "./lib/fixtures";
+import { JSDOM, VirtualConsole } from "jsdom";
+import { test, todo, warmBookerScript } from "./lib/fixtures";
 import {
   bookFirstEvent,
   bookOptinEvent,
@@ -36,7 +36,9 @@ test("check SSR and OG - User Event Type", async ({ page, users }) => {
   await page.content();
   const response = await responsePromise;
   const ssrResponse = await response.text();
-  const document = new JSDOM(ssrResponse).window.document;
+  // Tailwind 4 @layer/@supports CSS makes jsdom print "Could not parse CSS stylesheet"; the test only reads head tags.
+  const virtualConsole = new VirtualConsole();
+  const document = new JSDOM(ssrResponse, { virtualConsole }).window.document;
 
   const titleText = document.querySelector("title")?.textContent;
   const ogImage = document.querySelector('meta[property="og:image"]')?.getAttribute("content");
@@ -319,6 +321,7 @@ test.describe("pro user", () => {
     await page.locator('[data-testid="event-type-link"]').first().click();
     await selectFirstAvailableTimeSlotNextMonth(page);
     const newContext = await browser.newContext();
+    await newContext.addInitScript(warmBookerScript);
     const pageTwoInNewContext = await newContext.newPage();
     await pageTwoInNewContext.goto(initialUrl);
     await pageTwoInNewContext.waitForURL(initialUrl);

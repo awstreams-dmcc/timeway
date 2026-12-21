@@ -109,6 +109,7 @@ test.describe("Embed Pages", () => {
         window.name = "cal-embed=";
       });
       await page.goto("http://localhost:3000/free/30min?theme=dark");
+      await page.waitForFunction(() => typeof window.getEmbedTheme === "function" && !!window.CalEmbed?.embedStore);
       let embedTheme = await page.evaluate(() => {
         return window?.getEmbedTheme?.();
       });
@@ -137,6 +138,8 @@ test.describe("Embed Pages", () => {
       });
       await page.goto("http://localhost:3000/free/30min/embed?useSlotsViewOnSmallScreen=true");
 
+      // Embed store is set after hydration; wait for it instead of racing goto() (flaky in CI)
+      await page.waitForFunction(() => !!window.CalEmbed?.embedStore?.uiConfig);
       const useSlotsViewOnSmallScreen = await page.evaluate(() => {
         return window.CalEmbed?.embedStore?.uiConfig?.useSlotsViewOnSmallScreen;
       });
@@ -152,6 +155,8 @@ test.describe("Embed Pages", () => {
       });
       await page.goto("http://localhost:3000/free/30min/embed");
 
+      // Embed store is set after hydration; wait for it instead of racing goto() (flaky in CI)
+      await page.waitForFunction(() => !!window.CalEmbed?.embedStore?.uiConfig);
       const useSlotsViewOnSmallScreen = await page.evaluate(() => {
         return window.CalEmbed?.embedStore?.uiConfig?.useSlotsViewOnSmallScreen;
       });
@@ -165,6 +170,8 @@ test.describe("Embed Pages", () => {
       });
       await page.goto("http://localhost:3000/free/30min/embed?useSlotsViewOnSmallScreen=false");
 
+      // Embed store is set after hydration; wait for it instead of racing goto() (flaky in CI)
+      await page.waitForFunction(() => !!window.CalEmbed?.embedStore?.uiConfig);
       const useSlotsViewOnSmallScreen = await page.evaluate(() => {
         return window.CalEmbed?.embedStore?.uiConfig?.useSlotsViewOnSmallScreen;
       });

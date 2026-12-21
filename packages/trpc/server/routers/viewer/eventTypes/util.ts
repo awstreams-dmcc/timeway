@@ -101,19 +101,20 @@ export const createEventPbacProcedure = (
 ) => {
   return authedProcedure
     .input(
-      z
-        .object({
-          id: z.number().optional(),
-          eventTypeId: z.number().optional(),
-          users: z.array(z.number()).optional(),
-        })
-        .refine((data) => data.id !== undefined || data.eventTypeId !== undefined, {
-          message: "At least one of 'id' or 'eventTypeId' must be present",
-          path: ["id", "eventTypeId"],
-        })
+      z.object({
+        id: z.number().optional(),
+        eventTypeId: z.number().optional(),
+        users: z.array(z.number()).optional(),
+      })
     )
     .use(async ({ ctx, input, next }) => {
       const id = input.eventTypeId ?? input.id;
+      if (id === undefined) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "At least one of 'id' or 'eventTypeId' must be present",
+        });
+      }
 
       const event = await ctx.prisma.eventType.findUnique({
         where: { id },

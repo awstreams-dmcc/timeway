@@ -20,11 +20,16 @@ export const generateMetadata = async ({ params, searchParams }: _PageProps) => 
   );
   const needsConfirmation = bookingInfo.status === BookingStatus.PENDING && eventType.requiresConfirmation;
 
+  const titleKey =
+    bookingInfo.status === BookingStatus.CANCELLED
+      ? "booking_cancelled"
+      : bookingInfo.status === BookingStatus.REJECTED
+        ? "booking_rejected"
+        : `booking_${needsConfirmation ? "submitted" : "confirmed"}${recurringBookings ? "_recurring" : ""}`;
+
   const metadata = await _generateMetadata(
-    (t) =>
-      t(`booking_${needsConfirmation ? "submitted" : "confirmed"}${recurringBookings ? "_recurring" : ""}`),
-    (t) =>
-      t(`booking_${needsConfirmation ? "submitted" : "confirmed"}${recurringBookings ? "_recurring" : ""}`),
+    (t) => t(titleKey),
+    (t) => t(titleKey),
     false,
     process.env.NEXT_PUBLIC_WEBAPP_URL ?? "",
     `/booking/${(await params).uid}`

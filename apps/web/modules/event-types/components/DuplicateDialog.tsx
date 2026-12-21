@@ -1,4 +1,4 @@
-import { zodResolver } from "@hookform/resolvers/zod";
+import { typedZodResolver } from "@calcom/lib/zod/typedZodResolver";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -53,7 +53,7 @@ const DuplicateDialog = () => {
       slug: t("event_type_duplicate_copy_text", { slug }),
       ...defaultValues,
     },
-    resolver: zodResolver(EventTypeDuplicateInput),
+    resolver: typedZodResolver(EventTypeDuplicateInput),
   });
   const { register } = form;
 
