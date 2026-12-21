@@ -4783,7 +4783,7 @@
   "tw_billing_invoice_date": "التاريخ",
   "tw_billing_invoice_number": "الفاتورة",
   "tw_billing_invoice_amount": "المبلغ",
-  "tw_billing_invoice_view": "عرض / PDF",
+  "tw_billing_invoice_view": "عرض الفاتورة",
   "tw_invoice_status_paid": "مدفوعة",
   "tw_invoice_status_open": "مفتوحة",
   "tw_invoice_status_void": "ملغاة",
