@@ -79,7 +79,8 @@ const ar: Record<FrontKey, string> = {
   yearly: "سنوي",
   billingInterval: "فترة الفوترة",
   billingUnavailable: "الفوترة غير متاحة",
-  checkoutError: "تعذّر بدء الدفع. يمكن لمالكي المؤسسة ومديريها فقط تغيير الخطة؛ وإلا فحاول مجدداً بعد قليل.",
+  checkoutError:
+    "تعذّر بدء الدفع. يمكن لمالكي المؤسسة ومديريها فقط تغيير الخطة؛ وإلا فحاول مجدداً بعد قليل.",
 };
 
 const messages: Record<FrontLocale, Record<FrontKey, string>> = { en, ar };
