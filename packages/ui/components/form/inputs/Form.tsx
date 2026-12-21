@@ -10,9 +10,10 @@ import { getErrorFromUnknown } from "@calcom/lib/errors";
 const showErrorToast = (message: string) =>
   void import("../../toast").then(({ showToast }) => showToast(message, "error")).catch(() => undefined);
 
-type FormProps<T extends object> = {
-  form: UseFormReturn<T>;
-  handleSubmit: SubmitHandler<T>;
+type FormProps<T extends FieldValues, TTransformed extends FieldValues = T> = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  form: UseFormReturn<T, any, TTransformed>;
+  handleSubmit: SubmitHandler<TTransformed>;
   /** Called when client-side validation blocks submit (otherwise Save looks dead: no request, no message). */
   handleInvalid?: SubmitErrorHandler<T>;
 } & Omit<
@@ -20,7 +21,8 @@ type FormProps<T extends object> = {
   "onSubmit"
 >;
 
-const PlainForm = <T extends FieldValues>(props: FormProps<T>, ref: Ref<HTMLFormElement>) => {
+const PlainForm = <T extends FieldValues, TTransformed extends FieldValues = T>(
+  props: FormProps<T, TTransformed>, ref: Ref<HTMLFormElement>) => {
   const { form, handleSubmit, handleInvalid, ...passThrough } = props;
 
   return (
@@ -45,6 +47,6 @@ const PlainForm = <T extends FieldValues>(props: FormProps<T>, ref: Ref<HTMLForm
   );
 };
 
-export const Form = forwardRef(PlainForm) as <T extends FieldValues>(
-  p: FormProps<T> & { ref?: Ref<HTMLFormElement> }
+export const Form = forwardRef(PlainForm) as <T extends FieldValues, TTransformed extends FieldValues = T>(
+  p: FormProps<T, TTransformed> & { ref?: Ref<HTMLFormElement> }
 ) => ReactElement;

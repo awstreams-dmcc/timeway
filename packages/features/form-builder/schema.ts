@@ -67,6 +67,7 @@ export const fieldTypeConfigSchema = z
          */
         toggleLabel: z.string().optional(),
         variants: z.record(
+          z.string(),
           z.object({
             /**
              * That's how the variant would be labelled in App UI. This label represents the field in booking questions' list
@@ -74,6 +75,7 @@ export const fieldTypeConfigSchema = z
              */
             label: z.string(),
             fieldsMap: z.record(
+              z.string(),
               z.object({
                 /**
                  * Supports translation
@@ -197,7 +199,7 @@ export const fieldTypesSchemaMap = {
         if (variantSupportedFields.includes(field.type)) {
           const schema = field.required && !isPartialSchema ? nonEmptyString() : stringSchema;
           if (!schema.safeParse(response).success) {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, message: m("Invalid string") });
+            ctx.addIssue({ code: "custom", message: m("Invalid string") });
           }
           return;
         } else {
@@ -212,9 +214,9 @@ export const fieldTypesSchemaMap = {
         const valueIdentified = response as Record<string, string>;
         if (subField.required) {
           if (!isPartialSchema && !valueIdentified[subField.name])
-            ctx.addIssue({ code: z.ZodIssueCode.custom, message: m(`error_required_field`) });
+            ctx.addIssue({ code: "custom", message: m(`error_required_field`) });
           if (!schema.safeParse(valueIdentified[subField.name]).success) {
-            ctx.addIssue({ code: z.ZodIssueCode.custom, message: m("Invalid string") });
+            ctx.addIssue({ code: "custom", message: m("Invalid string") });
             return;
           }
         }
@@ -238,7 +240,7 @@ export const fieldTypesSchemaMap = {
       if (hasExceededMaxLength) {
         const message = m(`max_characters_allowed`, { count: maxLength });
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message,
         });
         return;
@@ -246,7 +248,7 @@ export const fieldTypesSchemaMap = {
       if (hasNotReachedMinLength) {
         const message = m(`min_characters_required`, { count: minLength });
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message,
         });
         return;
@@ -264,7 +266,7 @@ export const fieldTypesSchemaMap = {
       // Check for malformed protocols (missing second slash test case)
       if (value.match(/^https?:\/[^/]/)) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           message: m("url_validation_error"),
         });
         return;
@@ -286,13 +288,15 @@ export const fieldTypesSchemaMap = {
 
       // 3. If all attempts fail, throw err
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: m("url_validation_error"),
       });
     },
   }),
 };
 
+export type FieldIssue = { code: "custom"; message: string };
+
 export type FieldZodCtx = {
-  addIssue: (issue: z.IssueData) => void;
+  addIssue: (issue: FieldIssue) => void;
 };

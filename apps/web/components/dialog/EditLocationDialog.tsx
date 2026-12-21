@@ -1,7 +1,8 @@
 import { ErrorMessage } from "@hookform/error-message";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { typedZodResolver } from "@calcom/lib/zod/typedZodResolver";
 import { isValidPhoneNumber } from "libphonenumber-js/max";
 import { useEffect, useState } from "react";
+import type { UseFormReturn } from "react-hook-form";
 import { Controller, useForm, useWatch, useFormContext } from "react-hook-form";
 import { z } from "zod";
 
@@ -47,9 +48,12 @@ interface ISetLocationDialog {
   teamId?: number;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type LocationFormValues = Record<string, any>;
+
 const LocationInput = (props: {
   eventLocationType: EventLocationType;
-  locationFormMethods: ReturnType<typeof useForm>;
+  locationFormMethods: UseFormReturn<LocationFormValues>;
   id: string;
   required: boolean;
   placeholder: string;
@@ -153,9 +157,9 @@ export const EditLocationDialog = (props: ISetLocationDialog) => {
 
   const [isLocationUpdating, setIsLocationUpdating] = useState(false);
 
-  const locationFormMethods = useForm({
+  const locationFormMethods = useForm<LocationFormValues>({
     mode: "onSubmit",
-    resolver: zodResolver(locationFormSchema),
+    resolver: typedZodResolver<LocationFormValues>(locationFormSchema),
   });
 
   const selectedLocation = useWatch({

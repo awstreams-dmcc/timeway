@@ -17,7 +17,7 @@ describe("errorFormatter", () => {
   };
 
   it("should format ZodError as BAD_REQUEST", () => {
-    const zodError = new z.ZodError([
+    const zodError = new z.ZodRealError([
       {
         path: ["name"],
         message: "Required",
@@ -67,7 +67,7 @@ describe("errorFormatter", () => {
       }),
     });
 
-    const zodError = new z.ZodError([
+    const zodError = new z.ZodRealError([
       {
         path: ["user", "age"],
         message: "Number must be greater than or equal to 18",
@@ -111,7 +111,7 @@ describe("errorFormatter", () => {
   });
 
   it("should handle multiple ZodError issues", () => {
-    const zodError = new z.ZodError([
+    const zodError = new z.ZodRealError([
       {
         path: ["name"],
         message: "Required",
@@ -201,7 +201,7 @@ describe("errorFormatter", () => {
   });
 
   it("should handle empty ZodError", () => {
-    const zodError = new z.ZodError([]);
+    const zodError = new z.ZodRealError([]);
     const error = new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
       message: "Internal Server Error",
