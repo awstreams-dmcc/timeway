@@ -1,0 +1,4 @@
+# t_9edff018 per-minute Timeway tasker drain (installed to /etc/cron.d/timeway-tasker-drain by install.sh)
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+* * * * * root /opt/timeway-tasker-drain/tasker-drain.sh
