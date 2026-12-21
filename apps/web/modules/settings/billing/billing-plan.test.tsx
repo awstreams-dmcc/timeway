@@ -281,3 +281,41 @@ describe("billing screen (BILLING-2)", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("invoice list", () => {
+  const invoices = [
+    {
+      id: "in_1",
+      number: "ABC-0001",
+      status: "paid",
+      amountPaid: 1900,
+      amountDue: 0,
+      currency: "usd",
+      created: 1797000000,
+      hostedInvoiceUrl: "https://invoice.stripe.com/i/x",
+      invoicePdf: null,
+    },
+  ];
+  const plan = { state: "ok" as const, planCode: "pro", status: "ACTIVE" };
+  it("lists amount, date and a link for each invoice", () => {
+    render(<BillingPlan role="admin" plan={plan} invoices={invoices} t={t} />);
+    const row = screen.getByTestId("billing-invoice-row");
+    expect(row.textContent).toContain("$19.00");
+    expect(row.textContent).toContain("ABC-0001");
+    expect(row.textContent).toContain("2026");
+    expect(screen.getByTestId("billing-invoice-link").getAttribute("href")).toBe(
+      "https://invoice.stripe.com/i/x"
+    );
+  });
+  it("renders no invoice card when there are none, and none for members", () => {
+    const { unmount } = render(<BillingPlan role="admin" plan={plan} invoices={[]} t={t} />);
+    expect(screen.queryByTestId("billing-invoices")).toBeNull();
+    unmount();
+    render(<BillingPlan role="member" plan={plan} invoices={invoices} t={t} />);
+    expect(screen.queryByTestId("billing-invoices")).toBeNull();
+  });
+  it("renders in Arabic", () => {
+    render(<BillingPlan role="admin" plan={plan} invoices={invoices} locale="ar" t={tAr} />);
+    expect(screen.getByTestId("billing-invoices").textContent).toContain("الفواتير");
+  });
+});
