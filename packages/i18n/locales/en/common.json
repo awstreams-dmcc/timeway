@@ -110,6 +110,8 @@
   "invite_team_notifcation_badge": "Inv.",
   "tw_reminder_title_24h": "Reminder: your event starts in 24 hours",
   "tw_reminder_title_1h": "Reminder: your event starts in 1 hour",
+  "tw_reminder_60min_title": "60-minute reminder",
+  "tw_reminder_60min_description": "Send a reminder to the attendee and hosts 60 minutes before the event. Off by default; confirmation and 24-hour reminders are always sent.",
   "your_event_has_been_scheduled": "Your event has been scheduled",
   "your_event_has_been_scheduled_recurring": "Your recurring event has been scheduled",
   "accept_our_license": "Accept our license by changing the .env variable <1>NEXT_PUBLIC_LICENSE_CONSENT</1> to '{{agree}}'.",

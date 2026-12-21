@@ -62,7 +62,7 @@ describe("wa settings", () => {
 
 describe("shouldSendAtWindow", () => {
   const env = [1440];
-  const orgA = { twWhatsapp: { enabled: true, reminderWindows: [60] } };
+  const orgA = { twReminder60Min: true, twWhatsapp: { enabled: true, reminderWindows: [60] } };
   it("org A with [60] sends at 60 only", () => {
     expect(shouldSendAtWindow(orgA, 60, env)).toBe(true);
     expect(shouldSendAtWindow(orgA, 1440, env)).toBe(false);

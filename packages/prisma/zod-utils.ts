@@ -164,6 +164,8 @@ const _eventTypeMetaDataSchemaWithoutApps = z.object({
   bookerLayouts: bookerLayouts.optional(),
   // J3-2: per-event-type WhatsApp confirmation workflow (read by tw-whatsapp, edited by the J6 screen).
   twWhatsapp: twWhatsappMetadataSchema.optional(),
+  // R-181: opt-in to the 60-minute reminder (email and WhatsApp). Unset means off.
+  twReminder60Min: z.boolean().optional(),
 });
 
 export const eventTypeMetaDataSchemaWithUntypedApps = _eventTypeMetaDataSchemaWithoutApps.merge(
