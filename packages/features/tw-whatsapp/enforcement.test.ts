@@ -106,7 +106,11 @@ describe("reminder config", () => {
   it("60-minute reminder is off unless the event type opts in", () => {
     expect(shouldSendAtWindow(null, 60, [1440, 60])).toBe(false);
     expect(shouldSendAtWindow({ twWhatsapp: { reminderWindows: [1440] } }, 60, [1440, 60])).toBe(false);
-    expect(shouldSendAtWindow({ twWhatsapp: { reminderWindows: [1440, 60] } }, 60, [1440])).toBe(true);
+    // R-181 (#471): the flag twReminder60Min is the opt-in; a stored window list alone does not enable it.
+    expect(shouldSendAtWindow({ twWhatsapp: { reminderWindows: [1440, 60] } }, 60, [1440])).toBe(false);
+    expect(
+      shouldSendAtWindow({ twReminder60Min: true, twWhatsapp: { reminderWindows: [1440, 60] } }, 60, [1440])
+    ).toBe(true);
   });
   it("24 h stays the default", () => {
     expect(shouldSendAtWindow(null, 1440, [1440])).toBe(true);
