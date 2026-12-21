@@ -2,6 +2,10 @@ import * as Sentry from "@sentry/nextjs";
 import { type Instrumentation } from "next";
 
 export async function register() {
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { seatSyncBootLine } = await import("@calcom/features/tw-members/seatSyncFlag");
+    console.info(seatSyncBootLine());
+  }
   if (process.env.NODE_ENV === "production") {
     if (process.env.NEXT_PUBLIC_SENTRY_DSN && process.env.NEXT_RUNTIME === "nodejs") {
       await import("./sentry.server.config");
