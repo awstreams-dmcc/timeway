@@ -82,9 +82,7 @@ export type TUpdateProfileInputSchema = {
 };
 
 export const ZUpdateProfileInputSchema: z.ZodType<
-  TUpdateProfileInputSchema,
-  z.ZodTypeDef,
-  TUpdateProfileInputSchemaInput
+  TUpdateProfileInputSchema, TUpdateProfileInputSchemaInput
 > = z.object({
   username: z.string().optional(),
   name: z.string().max(FULL_NAME_LENGTH_MAX_LIMIT).optional(),
