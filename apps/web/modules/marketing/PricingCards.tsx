@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { FrontLocale } from "./i18n";
 import { ft } from "./i18n";
-import { marketingPlans, taxNotice, trialNotice } from "./plans";
+import { marketingPlans, taxNotice, trialNotice, whatsappNotice } from "./plans";
 
 // L8-6-TW / FRONT-DOOR-timeway: CM.3 tier cards from price-map.md, yearly beside monthly, EN or AR.
 export function PricingCards({ locale = "en" }: { locale?: FrontLocale }) {
@@ -47,6 +47,7 @@ export function PricingCards({ locale = "en" }: { locale?: FrontLocale }) {
         ))}
       </div>
       <p className="mt-6 text-brand-ink-muted text-sm">{trialNotice(l)}</p>
+      <p className="mt-1 text-brand-ink-muted text-sm">{whatsappNotice(l)}</p>
       <p className="mt-1 text-brand-ink-muted text-sm">{taxNotice(l)}</p>
     </div>
   );
