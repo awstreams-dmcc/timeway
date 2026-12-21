@@ -58,6 +58,7 @@ const Page = async ({ searchParams }: { searchParams?: Promise<{ checkout?: stri
         role={view.role}
         plan={view.plan}
         sub={view.sub}
+        invoices={view.invoices}
         endsAt={endsAt}
         locale={locale}
         trialEndsAt={trialEndsAt}
