@@ -9,6 +9,7 @@ import {
   type ReminderWindow,
 } from "@calcom/emails/templates/booking-reminder-email";
 import { getCalEventResponses } from "@calcom/features/bookings/lib/getCalEventResponses";
+import { isWindowAllowedByOptIn } from "@calcom/features/tw-whatsapp/reminderOptIn";
 import { runWhatsappReminders } from "@calcom/features/tw-whatsapp/reminders";
 import { getTranslation } from "@calcom/i18n/server";
 import { withTwPlatformJob } from "@calcom/lib/server/tw-org-scope/unattended";
@@ -66,6 +67,7 @@ async function postHandler(request: NextRequest) {
             id: true,
             slug: true,
             bookingFields: true,
+            metadata: true,
             hosts: {
               select: { user: { select: { id: true, name: true, email: true, timeZone: true, locale: true } } },
             },
@@ -86,6 +88,8 @@ async function postHandler(request: NextRequest) {
 
     for (const booking of bookings) {
       if (doneIds.has(booking.id) || !booking.user) continue;
+      // R-181: the 1 h reminder is opt-in per event type (default off); confirmation and 24 h are unchanged.
+      if (!isWindowAllowedByOptIn(windowMin, booking.eventType?.metadata)) continue;
       // A booking made inside the window never gets that window's reminder (it just got the confirmation).
       if (dayjs(booking.createdAt).isAfter(dayjs(booking.startTime).subtract(windowMin, "minute"))) continue;
 
