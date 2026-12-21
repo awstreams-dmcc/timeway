@@ -23,7 +23,7 @@ import { SkeletonButton, SkeletonContainer, SkeletonText } from "@calcom/ui/comp
 import { showToast } from "@calcom/ui/components/toast";
 import AppListCardWebWrapper from "@calcom/web/modules/apps/components/AppListCardWebWrapper";
 import { PencilIcon } from "@coss/ui/icons";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { typedZodResolver } from "@calcom/lib/zod/typedZodResolver";
 // eslint-disable-next-line no-restricted-imports
 import { noop } from "lodash";
 import type { FC } from "react";
@@ -202,8 +202,9 @@ const EditKeysModal: FC<{
   const { dirName, slug, type, isOpen, keys, handleModelClose, fromEnabled, appName } = props;
   const appKeySchema = appKeysSchemas[dirName as keyof typeof appKeysSchemas];
 
-  const formMethods = useForm({
-    resolver: zodResolver(appKeySchema),
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const formMethods = useForm<Record<string, any>>({
+    resolver: typedZodResolver<Record<string, any>>(appKeySchema) // eslint-disable-line @typescript-eslint/no-explicit-any,
   });
 
   const saveKeysMutation = trpc.viewer.apps.saveKeys.useMutation({

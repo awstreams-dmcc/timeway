@@ -29,7 +29,7 @@ import SecondaryEmailConfirmModal from "@components/settings/SecondaryEmailConfi
 import SecondaryEmailModal from "@components/settings/SecondaryEmailModal";
 import { UsernameAvailabilityField } from "@components/ui/UsernameAvailability";
 import { InfoIcon } from "@coss/ui/icons";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { typedZodResolver } from "@calcom/lib/zod/typedZodResolver";
 import type { TRPCClientErrorLike } from "@trpc/client";
 import { revalidateSettingsProfile } from "app/cache/path/settings/my-account";
 // eslint-disable-next-line no-restricted-imports
@@ -537,7 +537,7 @@ const ProfileForm = ({
 
   const formMethods = useForm<FormValues>({
     defaultValues,
-    resolver: zodResolver(profileFormSchema),
+    resolver: typedZodResolver(profileFormSchema),
   });
 
   const {

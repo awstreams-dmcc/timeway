@@ -51,7 +51,7 @@ export function useTypedQuery<T extends z.ZodObject>(schema: T) {
     if (parsedQuerySchema.success && parsedQuerySchema.data) {
       Object.entries(parsedQuerySchema.data).forEach(([key, value]) => {
         if (key in unparsedQuery || !value) return;
-        const search = new URLSearchParams(parsedQuery);
+        const search = new URLSearchParams(parsedQuery as Record<string, string>);
         search.set(String(key), String(value));
         router.replace(`${pathname}?${search.toString()}`);
       });
@@ -65,7 +65,7 @@ export function useTypedQuery<T extends z.ZodObject>(schema: T) {
   const setQuery = useCallback(
     function setQuery<J extends OutputKeys>(key: J, value: Output[J]) {
       // Remove old value by key so we can merge new value
-      const search = new URLSearchParams(parsedQuery);
+      const search = new URLSearchParams(parsedQuery as Record<string, string>);
       search.set(String(key), String(value));
       router.replace(`${pathname}?${search.toString()}`);
     },
@@ -75,34 +75,34 @@ export function useTypedQuery<T extends z.ZodObject>(schema: T) {
 
   // Delete a key from the query
   function removeByKey(key: OutputOptionalKeys) {
-    const search = new URLSearchParams(parsedQuery);
+    const search = new URLSearchParams(parsedQuery as Record<string, string>);
     search.delete(String(key));
     router.replace(`${pathname}?${search.toString()}`);
   }
 
   // push item to existing key
-  function pushItemToKey<J extends ArrayOutputKeys>(key: J, value: ArrayOutput[J][number]) {
+  function pushItemToKey<J extends ArrayOutputKeys>(key: J, value: unknown) {
     const existingValue = parsedQuery[key];
     if (Array.isArray(existingValue)) {
-      if (existingValue.includes(value)) return; // prevent adding the same value to the array
-      // @ts-expect-error this is too much for TS it seems
-      setQuery(key, [...existingValue, value]);
+      if ((existingValue as unknown[]).includes(value)) return; // prevent adding the same value to the array
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      setQuery(key, [...existingValue, value] as any);
     } else {
-      // @ts-expect-error this is too much for TS it seems
-      setQuery(key, [value]);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      setQuery(key, [value] as any);
     }
   }
 
   // Remove item by key and value
-  function removeItemByKeyAndValue<J extends ArrayOutputKeys>(key: J, value: ArrayOutput[J][number]) {
+  function removeItemByKeyAndValue<J extends ArrayOutputKeys>(key: J, value: unknown) {
     const existingValue = parsedQuery[key];
     if (Array.isArray(existingValue) && existingValue.length > 1) {
-      // @ts-expect-error this is too much for TS it seems
-      const newValue = existingValue.filter((item) => item !== value);
-      setQuery(key, newValue);
+      const newValue = (existingValue as unknown[]).filter((item) => item !== value);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      setQuery(key, newValue as any);
     } else {
-      // @ts-expect-error this is too much for TS it seems
-      removeByKey(key);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      removeByKey(key as any);
     }
   }
 

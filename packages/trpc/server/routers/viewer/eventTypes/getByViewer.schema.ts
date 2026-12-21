@@ -20,7 +20,7 @@ export type TEventTypeInputSchema = {
   filters?: TFilterQuerySchemaStrict;
 } | null | undefined;
 
-export const ZEventTypeInputSchema: z.ZodType<TEventTypeInputSchema> = z
+export const ZEventTypeInputSchema: z.ZodType<TEventTypeInputSchema, TEventTypeInputSchema> = z
   .object({
     filters: filterQuerySchemaStrict.optional(),
   })

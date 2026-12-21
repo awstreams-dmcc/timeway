@@ -24,7 +24,8 @@ export const getScheduleSchemaObject = z.object({
   duration: z
     .string()
     .optional()
-    .transform((val) => val && parseInt(val)),
+    .transform((val) => val && parseInt(val))
+    .optional(),
   rescheduleUid: z.string().nullish(),
   // whether to do team event or user event
   isTeamEvent: z.boolean().optional().default(false),
