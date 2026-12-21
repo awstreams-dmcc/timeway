@@ -289,3 +289,4 @@ export const MICROSOFT_CALENDAR_SCOPES = [
   "Calendars.ReadWrite",
   "offline_access",
 ];
+// CI-GATE-1 validation (t_1e4897e4): throwaway, do not merge
