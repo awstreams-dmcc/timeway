@@ -17,9 +17,9 @@ describe("Daily provider switch", () => {
     vi.resetModules();
   });
 
-  it("is off when the flag is unset, even with a placeholder DAILY_API_KEY", () => {
+  it("is off when the flag is unset, even when DAILY_API_KEY is set", () => {
     delete process.env.DAILY_PROVIDER_ENABLED;
-    process.env.DAILY_API_KEY = "placeholder-not-a-real-key";
+    process.env.DAILY_API_KEY = "test-only-value";
     expect(isDailyEnabled()).toBe(false);
   });
 
