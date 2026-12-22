@@ -1,11 +1,13 @@
 import process from "node:process";
 import type { AppMeta } from "@calcom/types/App";
 
+import { isDailyEnabled } from "./lib/isDailyEnabled";
+
 export const metadata = {
   name: "Cal Video",
   description:
     "Cal Video is the in-house web-based video conferencing platform powered by Daily.co, which is minimalistic and lightweight, but has most of the features you need.",
-  installed: !!process.env.DAILY_API_KEY,
+  installed: isDailyEnabled() && !!process.env.DAILY_API_KEY,
   type: "daily_video",
   variant: "conferencing",
   url: "https://daily.co",
@@ -15,7 +17,8 @@ export const metadata = {
   category: "conferencing",
   slug: "daily-video",
   title: "Cal Video",
-  isGlobal: true,
+  // Global (so Cal Video is offered as a location) only while the Daily provider is enabled.
+  isGlobal: isDailyEnabled(),
   email: "help@cal.com",
   appData: {
     location: {
