@@ -313,4 +313,18 @@ describe("generateIcsString", () => {
       expect(unfoldedLocation(icsString)).toBe("LOCATION:Zoom");
     });
   });
+
+  describe("person with a null name (t_c439e921)", () => {
+    test("host and attendee with name null still produce an ICS (no ValidationError)", () => {
+      const event = buildCalendarEvent({
+        iCalSequence: 0,
+        organizer: { ...buildPerson(), name: null as unknown as string, email: "host-null@example.com" },
+        attendees: [{ ...buildPerson(), name: null as unknown as string, email: "guest-null@example.com" }],
+        location: null,
+      });
+      const icsString = assertHasIcsString(generateIcsString({ event, status: "CONFIRMED" }));
+      expect(icsString).toContain("mailto:host-null@example.com");
+      expect(icsString).toContain("mailto:guest-null@example.com");
+    });
+  });
 });
