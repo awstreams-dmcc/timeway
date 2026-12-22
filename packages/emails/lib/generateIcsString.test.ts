@@ -323,8 +323,10 @@ describe("generateIcsString", () => {
         location: null,
       });
       const icsString = assertHasIcsString(generateIcsString({ event, status: "CONFIRMED" }));
-      expect(icsString).toContain("mailto:host-null@example.com");
-      expect(icsString).toContain("mailto:guest-null@example.com");
+      // ICS folds lines at 75 octets; unfold before matching.
+      const unfolded = icsString.replace(/\r?\n[ \t]/g, "");
+      expect(unfolded).toContain("CN=host-null:mailto:host-null@example.com");
+      expect(unfolded).toContain("CN=guest-null:mailto:guest-null@example.com");
     });
   });
 });
