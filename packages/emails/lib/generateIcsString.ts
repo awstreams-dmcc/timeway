@@ -55,6 +55,9 @@ const CAMV_VIDEO_TYPE = camvMetadata.type;
  */
 export type IcsLocationEvent = Pick<CalendarEvent, "uid" | "location" | "videoCallData" | "additionalInformation">;
 
+// ics validates attendee names as strings; a person with no name (null) must not abort the email.
+const icsName = (p: { name?: string | null; email: string }): string => p.name || p.email.split("@")[0];
+
 export const resolveIcsLocation = (event: IcsLocationEvent): string | undefined => {
   if (event.location === CAMV_LOCATION_TYPE) {
     if (event.uid) return camvRoomUrlForBooking(event.uid);
@@ -169,7 +172,7 @@ const generateIcsString = ({
       ? []
       : [
           {
-            name: event.organizer.name,
+            name: icsName(event.organizer),
             email: event.organizer.email,
             partstat: "ACCEPTED",
             role: "CHAIR",
@@ -192,7 +195,7 @@ const generateIcsString = ({
     attendees: [
       ...hostAttendee,
       ...event.attendees.map((attendee: Person) => ({
-        name: attendee.name,
+        name: icsName(attendee),
         email: attendee.email,
         partstat,
         role: icsRole,
@@ -200,7 +203,7 @@ const generateIcsString = ({
       })),
       ...(event.team?.members
         ? event.team?.members.map((member: Person) => ({
-            name: member.name,
+            name: icsName(member),
             email: member.email,
             partstat,
             role: icsRole,

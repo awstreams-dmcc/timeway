@@ -5,6 +5,7 @@ import type { Prisma } from "@calcom/prisma/client";
 import { userMetadata as userMetadataSchema, type eventTypeLocations } from "@calcom/prisma/zod-utils";
 
 import { DailyLocationType } from "../constants";
+import { isDailyEnabled } from "../dailyvideo/lib/isDailyEnabled";
 import getApps from "../utils";
 import getAppKeysFromSlug from "./getAppKeysFromSlug";
 
@@ -28,6 +29,10 @@ export async function getDefaultLocations(user: User): Promise<EventTypeLocation
     )[0]; // There is only one possible install here so index [0] is the one we are looking for ;
     const locationType = foundApp?.locationOption?.value ?? DailyLocationType; // Default to Daily if no location type is found
     return [{ type: locationType, link: defaultConferencingData.appLink }];
+  }
+
+  if (!isDailyEnabled()) {
+    return [];
   }
 
   const appKeys = await getAppKeysFromSlug("daily-video");
