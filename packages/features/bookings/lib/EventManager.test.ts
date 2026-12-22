@@ -683,3 +683,26 @@ describe("EventManager credential lookup methods", () => {
     });
   });
 });
+
+describe("EventManager Camv video credential selection (TW J3-3)", () => {
+  const camvEvent = { location: "integrations:camv", uid: "abc123" } as any;
+
+  it("uses the stored livekit_video credential for integrations:camv (type != slug)", () => {
+    const cred = { ...buildVideoCredential({ id: 5, type: "livekit_video" }), appId: "camv" };
+    const em = new EventManager({ credentials: [cred], destinationCalendar: null });
+    const result = (em as any).getVideoCredentialByCalendarEvent(camvEvent);
+    expect(result).toMatchObject({ id: 5, type: "livekit_video" });
+  });
+
+  it("falls back to a keyless Camv credential, never Cal Video, when the host has none", () => {
+    const em = new EventManager({ credentials: [], destinationCalendar: null });
+    const result = (em as any).getVideoCredentialByCalendarEvent(camvEvent);
+    expect(result).toMatchObject({ type: "livekit_video", appId: "camv" });
+  });
+
+  it("still falls back to Cal Video for other missing integrations", () => {
+    const em = new EventManager({ credentials: [], destinationCalendar: null });
+    const result = (em as any).getVideoCredentialByCalendarEvent({ location: "integrations:zoom" } as any);
+    expect(result).toMatchObject({ type: "daily_video" });
+  });
+});
