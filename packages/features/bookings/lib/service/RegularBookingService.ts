@@ -2292,6 +2292,11 @@ async function handler(
     tracingLogger,
   });
 
+  if (!booking?.twOrgId) {
+    console.warn(
+      `[activation] first_booking_received skipped reason=booking_has_no_twOrgId booking=${booking?.id ?? "none"}`
+    );
+  }
   if (booking?.twOrgId) {
     // Fire-and-forget: analytics must never delay or fail a booking.
     void captureFirstBookingReceived({

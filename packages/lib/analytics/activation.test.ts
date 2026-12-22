@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { captureFirstBookingReceived } from "./activation";
+import { captureFirstBookingReceived, captureFirstBookingReceivedWithReason } from "./activation";
 import { toAnalyticsLocale } from "./locale";
 
 const ORG = "5f94bad6-0000-4000-8000-000000000001";
@@ -79,5 +79,72 @@ describe("captureFirstBookingReceived", () => {
     expect(toAnalyticsLocale("EN")).toBe("en");
     expect(toAnalyticsLocale("fr")).toBeNull();
     expect(toAnalyticsLocale(undefined)).toBeNull();
+  });
+});
+
+describe("captureFirstBookingReceivedWithReason (t_3c081316 branch names)", () => {
+  it.each([
+    ["no_org", { twOrgId: null }],
+    ["no_organizer_uuid", { organizerUuid: "" }],
+    ["dry_run", { isDryRun: true }],
+    ["reschedule", { isReschedule: true }],
+    ["client_disabled", { env: { host: null, key: null } }],
+  ])("returns %s", async (reason, over) => {
+    const { input } = setup(1, over as never);
+    const prev = { h: process.env.POSTHOG_INTERNAL_HOST, k: process.env.NEXT_PUBLIC_POSTHOG_KEY };
+    delete process.env.POSTHOG_INTERNAL_HOST;
+    delete process.env.NEXT_PUBLIC_POSTHOG_KEY;
+    try {
+      expect((await captureFirstBookingReceivedWithReason(input)).reason).toBe(reason);
+    } finally {
+      if (prev.h) process.env.POSTHOG_INTERNAL_HOST = prev.h;
+      if (prev.k) process.env.NEXT_PUBLIC_POSTHOG_KEY = prev.k;
+    }
+  });
+
+  it("returns not_first_booking when the scoped count is not 1", async () => {
+    expect((await captureFirstBookingReceivedWithReason(setup(0).input)).reason).toBe("not_first_booking");
+    expect((await captureFirstBookingReceivedWithReason(setup(2).input)).reason).toBe("not_first_booking");
+  });
+
+  it("reports sent with the http status", async () => {
+    expect(await captureFirstBookingReceivedWithReason(setup(1).input)).toEqual({
+      ok: true,
+      reason: "sent",
+      status: 200,
+    });
+  });
+
+  it("reports capture_rejected with the status on a non-2xx", async () => {
+    const { input } = setup(1, {
+      fetchImpl: (async () => ({ ok: false, status: 503 }) as Response) as unknown as typeof fetch,
+    });
+    expect(await captureFirstBookingReceivedWithReason(input)).toMatchObject({
+      ok: false,
+      reason: "capture_rejected",
+      status: 503,
+    });
+  });
+
+  it("reports capture_rejected with the fetch error", async () => {
+    const { input } = setup(1, {
+      fetchImpl: (async () => {
+        throw new Error("boom");
+      }) as unknown as typeof fetch,
+    });
+    expect(await captureFirstBookingReceivedWithReason(input)).toMatchObject({
+      ok: false,
+      reason: "capture_rejected",
+      error: "Error: boom",
+    });
+  });
+
+  it("returns threw when the count throws", async () => {
+    const { input } = setup(1, {
+      bookingFindMany: (async () => {
+        throw new Error("rls");
+      }) as never,
+    });
+    expect(await captureFirstBookingReceivedWithReason(input)).toMatchObject({ ok: false, reason: "threw" });
   });
 });
