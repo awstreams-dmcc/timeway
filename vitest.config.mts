@@ -132,6 +132,8 @@ setEnvVariablesThatAreUsedBeforeSetup();
 function setEnvVariablesThatAreUsedBeforeSetup() {
   // We can't set it during tests because it is used as soon as _metadata.ts is imported which happens before tests start running
   process.env.DAILY_API_KEY = "MOCK_DAILY_API_KEY";
+  // Daily is off by default; unit tests exercise the Cal Video paths, so switch it on here.
+  process.env.DAILY_PROVIDER_ENABLED = "true";
   // With same env variable, we can test both non org and org booking scenarios
   process.env.NEXT_PUBLIC_WEBAPP_URL = "http://app.cal.local:3000";
   process.env.CALCOM_SERVICE_ACCOUNT_ENCRYPTION_KEY =
