@@ -29,7 +29,7 @@ import { CredentialRepository } from "@calcom/features/credentials/repositories/
 import { symmetricDecrypt } from "@calcom/lib/crypto";
 import type { DestinationCalendar } from "@calcom/prisma/client";
 import type { CredentialForCalendarService } from "@calcom/types/Credential";
-import { createMeeting } from "@calcom/features/conferencing/lib/videoClient";
+import { createMeeting, updateMeeting } from "@calcom/features/conferencing/lib/videoClient";
 import EventManager from "./EventManager";
 
 vi.mock("@calcom/features/conferencing/lib/videoClient", () => ({
@@ -631,6 +631,50 @@ describe("EventManager credential lookup methods", () => {
         }),
       ]);
       expect(evt.videoCallData).toMatchObject({ url: "https://camv.co/r/pdnTEST" });
+    });
+  });
+
+  describe("create() with the Daily provider disabled", () => {
+    it("does not call createMeeting for an integrations:daily location and books without a video location", async () => {
+      vi.stubEnv("DAILY_PROVIDER_ENABLED", "false");
+      const mockedCreateMeeting = vi.mocked(createMeeting);
+      mockedCreateMeeting.mockClear();
+      eventManager = new EventManager({ credentials: [], destinationCalendar: null });
+      const evt = { location: "integrations:daily", uid: "dailyOff", responses: {} } as any;
+      const result = await eventManager.create(evt);
+      expect(mockedCreateMeeting).not.toHaveBeenCalled();
+      expect(result.results.every((r) => r.success !== false)).toBe(true);
+      expect(result.referencesToCreate.filter((r) => r.type.includes("daily"))).toEqual([]);
+      expect(evt.location).toBeNull();
+      vi.unstubAllEnvs();
+    });
+  });
+
+  describe("reschedule() with the Daily provider disabled", () => {
+    it("does not call createMeeting/updateMeeting for an integrations:daily location", async () => {
+      vi.stubEnv("DAILY_PROVIDER_ENABLED", "false");
+      const mockedCreateMeeting = vi.mocked(createMeeting);
+      const mockedUpdateMeeting = vi.mocked(updateMeeting);
+      mockedCreateMeeting.mockClear();
+      mockedUpdateMeeting.mockClear();
+      prisma.booking.findUnique.mockResolvedValue({
+        id: 1,
+        userId: 1,
+        attendees: [],
+        location: "integrations:daily",
+        endTime: new Date(Date.now() + 60 * 60 * 1000),
+        references: [],
+        destinationCalendar: null,
+        payment: [],
+        eventType: null,
+      } as never);
+      eventManager = new EventManager({ credentials: [], destinationCalendar: null });
+      const evt = { location: "integrations:daily", uid: "dailyOffResched", responses: {} } as any;
+      const result = await eventManager.reschedule(evt, "oldUid", 2, true);
+      expect(mockedCreateMeeting).not.toHaveBeenCalled();
+      expect(mockedUpdateMeeting).not.toHaveBeenCalled();
+      expect(result.referencesToCreate.filter((r) => r.type.includes("daily"))).toEqual([]);
+      vi.unstubAllEnvs();
     });
   });
 

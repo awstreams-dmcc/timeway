@@ -3,6 +3,8 @@ import { v5 as uuidv5 } from "uuid";
 import type { z } from "zod";
 
 import { getCalendar } from "@calcom/app-store/_utils/getCalendar";
+import { DailyLocationType } from "@calcom/app-store/constants";
+import { isDailyEnabled } from "@calcom/app-store/dailyvideo/lib/isDailyEnabled";
 import { FAKE_DAILY_CREDENTIAL } from "@calcom/app-store/dailyvideo/lib/VideoApiAdapter";
 import { CAMV_LOCATION_TYPE, CAMV_VIDEO_TYPE } from "@calcom/lib/camvRoomUrl";
 import { appKeysSchema as calVideoKeysSchema } from "@calcom/app-store/dailyvideo/zod";
@@ -308,8 +310,14 @@ export default class EventManager {
     // TODO this method shouldn't be modifying the event object that's passed in
     const evt = processLocation(event);
 
+    // Daily (Cal Video) provider off: never ask Daily for a meeting; book with no video location.
+    if (!isDailyEnabled() && evt.location === DailyLocationType) {
+      log.warn("Daily provider is disabled; creating booking without a video location");
+      evt.location = null;
+    }
+
     // Fallback to cal video if no location is set
-    if (!evt.location) {
+    if (!evt.location && isDailyEnabled()) {
       // See if cal video is enabled & has keys
       const calVideo = await prisma.app.findUnique({
         where: {
@@ -341,7 +349,7 @@ export default class EventManager {
         log.warn(
           "Falling back to Cal Video integration for Regular Credential as Google Calendar is not set as destination calendar"
         );
-        evt["location"] = "integrations:daily";
+        evt["location"] = isDailyEnabled() ? "integrations:daily" : null;
         evt["conferenceCredentialId"] = undefined;
       }
     }
@@ -433,6 +441,7 @@ export default class EventManager {
 
   public async updateLocation(event: CalendarEvent, booking: PartialBooking): Promise<CreateUpdateResult> {
     const evt = processLocation(event);
+    if (!isDailyEnabled() && evt.location === DailyLocationType) evt.location = null;
     const isDedicated = evt.location ? isDedicatedIntegration(evt.location) : null;
 
     const results: Array<EventResult<Exclude<Event, AdditionalInformation>>> = [];
@@ -639,6 +648,12 @@ export default class EventManager {
   ): Promise<CreateUpdateResult> {
     const originalEvt = processLocation(event);
     const evt = cloneDeep(originalEvt);
+    // Daily (Cal Video) provider off: never reschedule/recreate a Daily meeting; keep no video location.
+    if (!isDailyEnabled() && evt.location === DailyLocationType) {
+      log.warn("Daily provider is disabled; rescheduling booking without a video location");
+      evt.location = null;
+      originalEvt.location = null;
+    }
     if (!rescheduleUid) {
       throw new Error("You called eventManager.update without an `rescheduleUid`. This should never happen.");
     }
