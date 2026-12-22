@@ -239,20 +239,14 @@ test.describe("Event Types tests", () => {
         await expect(page.locator("text=+19199999999")).toBeVisible();
       });
 
-      test("Can add Cal video location and book with it", async ({ page }) => {
+      // Daily (Cal Video) is disabled unless DAILY_PROVIDER_ENABLED=true (#479); CI leaves it off, so the
+      // location picker must not offer it and the booking path must never reach Daily.
+      test("Cal video location is not offered while the Daily provider is disabled", async ({ page }) => {
         await gotoFirstEventType(page);
 
         await page.getByTestId("location-select").click();
-        await page.locator(`text="Cal Video (Default)"`).click();
-
-        await saveEventType(page);
-        await gotoBookingPage(page);
-        await selectFirstAvailableTimeSlotNextMonth(page);
-
-        await bookTimeSlot(page);
-
-        await expect(page.locator("[data-testid=success-page]")).toBeVisible();
-        await expect(page.locator("[data-testid=where] ")).toContainText("Cal Video");
+        await expect(page.getByTestId("location-select-item-userPhone")).toBeVisible();
+        await expect(page.locator(`text="Cal Video (Default)"`)).toHaveCount(0);
       });
 
       test("Can add Link Meeting as location and book with it", async ({ page }) => {
