@@ -634,6 +634,22 @@ describe("EventManager credential lookup methods", () => {
     });
   });
 
+  describe("create() with the Daily provider disabled", () => {
+    it("does not call createMeeting for an integrations:daily location and books without a video location", async () => {
+      vi.stubEnv("DAILY_PROVIDER_ENABLED", "false");
+      const mockedCreateMeeting = vi.mocked(createMeeting);
+      mockedCreateMeeting.mockClear();
+      eventManager = new EventManager({ credentials: [], destinationCalendar: null });
+      const evt = { location: "integrations:daily", uid: "dailyOff", responses: {} } as any;
+      const result = await eventManager.create(evt);
+      expect(mockedCreateMeeting).not.toHaveBeenCalled();
+      expect(result.results.every((r) => r.success !== false)).toBe(true);
+      expect(result.referencesToCreate.filter((r) => r.type.includes("daily"))).toEqual([]);
+      expect(evt.location).toBeNull();
+      vi.unstubAllEnvs();
+    });
+  });
+
   describe("getCalendarCredential", () => {
     it("prefers delegation credentials when delegationCredentialId is provided", async () => {
       const delegatedCredential = buildCalendarCredential({
