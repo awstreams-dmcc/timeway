@@ -648,6 +648,12 @@ export default class EventManager {
   ): Promise<CreateUpdateResult> {
     const originalEvt = processLocation(event);
     const evt = cloneDeep(originalEvt);
+    // Daily (Cal Video) provider off: never reschedule/recreate a Daily meeting; keep no video location.
+    if (!isDailyEnabled() && evt.location === DailyLocationType) {
+      log.warn("Daily provider is disabled; rescheduling booking without a video location");
+      evt.location = null;
+      originalEvt.location = null;
+    }
     if (!rescheduleUid) {
       throw new Error("You called eventManager.update without an `rescheduleUid`. This should never happen.");
     }
