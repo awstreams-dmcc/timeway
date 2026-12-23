@@ -491,6 +491,17 @@ export const manifest: Record<string, ModelCoverage> = {
       none: "/[user]/[type] and /team/[slug]/[type] loaders do not read Webhook (accessor scan, 2026-11-07)",
     },
   }),
+  WhatsappDelivery: pending({
+    pages: {
+      none: "read only by the /settings/billing page loader through loadBillingView, scoped to the session's org (WA-METER-b)",
+    },
+    trpc: {
+      none: "no router under packages/trpc/server/routers/{viewer,loggedInViewer,publicViewer} reads WhatsappDelivery (WA-METER-b)",
+    },
+    publicSlug: {
+      none: "/[user]/[type] and /team/[slug]/[type] loaders do not read WhatsappDelivery (WA-METER-b)",
+    },
+  }),
   WrongAssignmentReport: pending({
     pages: {
       none: "no page loader under apps/web/{app,modules,lib,server/lib,pages} reads WrongAssignmentReport (accessor scan, 2026-11-07)",

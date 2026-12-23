@@ -1,3 +1,4 @@
+import { allowanceFor, periodOf, type UsageMeter } from "@calcom/features/tw-whatsapp/delivery";
 import type { PassportConfig, PlanView } from "./entitlement";
 import { fetchPlan } from "./entitlement";
 import { type CurrentSubscription, type InvoiceRow, fetchCurrentSubscription, fetchInvoices } from "./passportBilling";
@@ -11,6 +12,8 @@ export type BillingView =
       plan: PlanView;
       orgId: string;
       sub: CurrentSubscription | null;
+      /** Delivered WhatsApp messages this month against the plan allowance (WA-METER-b); null when the plan has none. */
+      meter: UsageMeter | null;
       invoices: InvoiceRow[];
     };
 
@@ -22,6 +25,9 @@ export type BillingDeps = {
   /** Organization.externalRef (Passport org id) read inside withTwOrg. */
   getExternalRef: (orgId: string) => Promise<string | null>;
   passport: PassportConfig | null;
+  /** Units counted for the org in the period, read inside withTwOrg(orgId). */
+  getUsedUnits?: (orgId: string, period: string) => Promise<number>;
+  now?: () => Date;
 };
 
 /**
@@ -46,7 +52,13 @@ export async function loadBillingView(
     isAdmin && ref && paid && plan.state === "ok"
       ? await fetchCurrentSubscription(ref, plan.planCode, deps.passport)
       : null;
+  const allowance = plan.state === "ok" ? allowanceFor(plan.planCode) : null;
+  const period = periodOf((deps.now ?? (() => new Date()))());
+  const meter: UsageMeter | null =
+    allowance !== null && deps.getUsedUnits
+      ? { period, allowance, used: await deps.getUsedUnits(sessionOrgId, period).catch(() => 0) }
+      : null;
   // Admins only, and only once the org has had a paid plan; a failed read shows an empty list, never an error page.
   const invoices = isAdmin && ref && paid ? await fetchInvoices(ref, deps.passport) : [];
-  return { kind: "page", role: isAdmin ? "admin" : "member", plan, orgId: sessionOrgId, sub, invoices };
+  return { kind: "page", role: isAdmin ? "admin" : "member", plan, orgId: sessionOrgId, sub, invoices, meter };
 }
