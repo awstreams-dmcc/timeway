@@ -871,8 +871,11 @@ export class BookingsService_2024_08_13 {
       return true;
     }
 
+    // No seatUid and no authenticated user: nobody can be an org admin of the host, so this is not an
+    // individual-seat or admin reschedule. Return false so the input service rejects a seated booking
+    // reschedule without seatUid with a 400 instead of an unhandled Error (500).
     if (!authUserId) {
-      throw new Error(`No auth user found`);
+      return false;
     }
 
     if (!bookingUserId) {
