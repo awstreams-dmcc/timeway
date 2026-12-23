@@ -116,7 +116,7 @@ export function makeGate(reads: GateReads, store: FallbackStore): SendGate {
   };
 }
 
-/** Passport card-on-file read (GET /v1/orgs/:orgId/payment-method -> { hasCard }). Any failure is "unknown" = no card. */
+/** Passport card-on-file read (GET /v1/orgs/:orgId/payment-method -> { has_payment_method }, passport#210 b3249e03). Any failure is "unknown" = no card. */
 export async function fetchHasCard(
   cfg: { baseUrl: string; serviceKey: string; fetchImpl?: typeof fetch } | null,
   orgRef: string
@@ -129,8 +129,8 @@ export async function fetchHasCard(
       cache: "no-store",
     });
     if (!res.ok) return null;
-    const j = (await res.json()) as { hasCard?: unknown };
-    return typeof j.hasCard === "boolean" ? j.hasCard : null;
+    const j = (await res.json()) as { has_payment_method?: unknown };
+    return typeof j.has_payment_method === "boolean" ? j.has_payment_method : null;
   } catch {
     return null;
   }
