@@ -90,9 +90,16 @@ describe("makeGate records the fallback", () => {
 
 describe("fetchHasCard", () => {
   const cfg = (f: typeof fetch) => ({ baseUrl: "https://p.example", serviceKey: "k", fetchImpl: f });
-  it("reads hasCard", async () => {
+  it("reads has_payment_method (Passport contract, passport#210)", async () => {
+    const t = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ has_payment_method: true }) }) as unknown as typeof fetch;
+    expect(await fetchHasCard(cfg(t), "r1")).toBe(true);
+    const n = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ has_payment_method: false }) }) as unknown as typeof fetch;
+    expect(await fetchHasCard(cfg(n), "r1")).toBe(false);
+    expect(String((t as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][0])).toBe("https://p.example/v1/orgs/r1/payment-method");
+  });
+  it("the old hasCard key is not accepted", async () => {
     const f = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ hasCard: true }) }) as unknown as typeof fetch;
-    expect(await fetchHasCard(cfg(f), "r1")).toBe(true);
+    expect(await fetchHasCard(cfg(f), "r1")).toBeNull();
   });
   it("404, bad body, throw and no config are unknown", async () => {
     expect(await fetchHasCard(cfg(vi.fn().mockResolvedValue({ ok: false }) as unknown as typeof fetch), "r1")).toBeNull();
