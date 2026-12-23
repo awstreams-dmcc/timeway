@@ -1057,7 +1057,7 @@ export const fieldSchema = baseFieldSchema.merge(
     /**
      * It is used to hide fields such as location when there are less than two options
      */
-    hideWhenJustOneOption: z.boolean().default(false).optional(),
+    hideWhenJustOneOption: z.boolean().optional(),
 
     hidden: z.boolean().optional(),
     editable: EditableSchema.default("user").optional(),
@@ -1074,7 +1074,7 @@ export const fieldSchema = baseFieldSchema.merge(
         })
       )
       .optional(),
-    disableOnPrefill: z.boolean().default(false).optional(),
+    disableOnPrefill: z.boolean().optional(),
   })
 );
 
