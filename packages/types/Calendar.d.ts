@@ -189,6 +189,8 @@ export interface CalendarEvent {
   bookingId?: number;
   videoCallData?: VideoCallData;
   paymentInfo?: PaymentInfo | null;
+  /** Refunds issued for this booking at cancellation (t_07f9c630); amounts in the smallest currency unit. */
+  refundInfo?: { amount: number; currency: string; reference: string }[] | null;
   requiresConfirmation?: boolean | null;
   destinationCalendar?: DestinationCalendar[] | null;
   cancellationReason?: string | null;

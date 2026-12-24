@@ -244,4 +244,16 @@ describe("processPaymentRefund", () => {
     expect(handlePaymentRefund).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
+  it("returns the Stripe refund reference and amount for the cancellation email (t_07f9c630)", async () => {
+    mockedGetPaymentAppData.mockReturnValueOnce(mockAppData);
+    await prismock.app.create({ data: mockApp });
+    await prismock.credential.create({ data: mockCredential });
+    vi.mocked(handlePaymentRefund).mockResolvedValueOnce({
+      ...mockBooking.payment[0],
+      refunded: true,
+      data: { refundId: "re_3Uq8SBIAXNy4Hd8G0eU17MCT", refundAmount: 1000, refundCurrency: "usd" },
+    } as never);
+    const refunds = await processPaymentRefund({ booking: mockBooking, teamId: 1, bypassRefundPolicy: true });
+    expect(refunds).toEqual([{ amount: 1000, currency: "usd", reference: "re_3Uq8SBIAXNy4Hd8G0eU17MCT" }]);
+  });
 });

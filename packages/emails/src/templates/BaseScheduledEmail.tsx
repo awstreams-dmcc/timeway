@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import dayjs from "@calcom/dayjs";
 import { formatPrice } from "@calcom/lib/currencyConversions";
 import { TimeFormat } from "@calcom/lib/timeFormat";
@@ -139,6 +140,16 @@ export const BaseScheduledEmail = (
         />
       )}
       <UserFieldsResponses t={t} calEvent={props.calEvent} isOrganizer={props.isOrganizer} />
+      {props.calEvent.refundInfo?.map((refund) => (
+          <Fragment key={refund.reference}>
+            <Info
+              label={t("refund_amount")}
+              description={formatPrice(refund.amount, refund.currency, props.attendee.language.locale)}
+              withSpacer
+            />
+            <Info label={t("refund_reference")} description={refund.reference} withSpacer />
+          </Fragment>
+        ))}
       {props.calEvent.paymentInfo?.amount && (
         <Info
           label={props.calEvent.paymentInfo.paymentOption === "HOLD" ? t("no_show_fee") : t("price")}

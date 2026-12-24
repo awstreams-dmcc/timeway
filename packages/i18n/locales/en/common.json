@@ -161,6 +161,8 @@
   "round_robin_host_unavailable_for_booking": "Round robin host is unavailable for booking.",
   "help": "Help",
   "price": "Price",
+  "refund_amount": "Refund amount",
+  "refund_reference": "Refund reference",
   "paid": "Paid",
   "refunded": "Refunded",
   "record": "Record",

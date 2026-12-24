@@ -1,0 +1,51 @@
+import type { CalendarEvent, Person } from "@calcom/types/Calendar";
+import { describe, expect, it } from "vitest";
+import AttendeeCancelledEmail from "./attendee-cancelled-email";
+
+// t_07f9c630: paid-booking host-cancel email states refund amount + Stripe refund id (Timeway J8 example).
+const translate = ((key: string) =>
+  ({ refund_amount: "Refund amount", refund_reference: "Refund reference" })[key] ??
+  key) as unknown as Person["language"]["translate"];
+const person = (name: string, email: string): Person => ({
+  name,
+  email,
+  timeZone: "Asia/Dubai",
+  language: { locale: "en", translate },
+});
+const attendee = person("MD", "md@awstreams.com");
+const buildCalendarEvent = (o: Record<string, unknown>, _x?: boolean) =>
+  ({ type: "intro", uid: "uid1", cancellationReason: "Host cancelled", ...o }) as unknown as CalendarEvent;
+const base = {
+  title: "Intro call",
+  startTime: "2026-03-08T14:00:00.000Z",
+  endTime: "2026-03-08T14:30:00.000Z",
+  organizer: person("Host", "host@example.com"),
+  attendees: [attendee],
+};
+
+describe("attendee cancelled email refund lines", () => {
+  it("states refund amount and reference for a paid booking", async () => {
+    const evt = buildCalendarEvent(
+      { ...base, refundInfo: [{ amount: 1000, currency: "usd", reference: "re_3Uq8SBIAXNy4Hd8G0eU17MCT" }] },
+      true
+    );
+    const payload = (await new AttendeeCancelledEmail(evt, attendee).getNodeMailerPayload()) as {
+      html: string;
+      to: string;
+    };
+    expect(payload.to).toContain("md@awstreams.com");
+    expect(payload.html).toContain("Refund amount");
+    expect(payload.html).toContain("$10.00");
+    expect(payload.html).toContain("Refund reference");
+    expect(payload.html).toContain("re_3Uq8SBIAXNy4Hd8G0eU17MCT");
+  });
+
+  it("leaves the unpaid cancellation email unchanged (no refund lines)", async () => {
+    const evt = buildCalendarEvent(base, true);
+    const payload = (await new AttendeeCancelledEmail(evt, attendee).getNodeMailerPayload()) as {
+      html: string;
+    };
+    expect(payload.html).not.toContain("Refund amount");
+    expect(payload.html).not.toContain("Refund reference");
+  });
+});

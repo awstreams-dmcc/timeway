@@ -409,11 +409,13 @@ async function handler(input: CancelBookingInput, dependencies?: Dependencies) {
 
     if (bookingToDelete.payment.some((payment) => payment.paymentOption === "ON_BOOKING")) {
       try {
-        await processPaymentRefund({
+        const refunds = await processPaymentRefund({
           booking: bookingToDelete,
           // authenticated host only; the user-supplied cancelledBy email must not unlock a refund
           bypassRefundPolicy: !!userId && bookingToDelete.userId === userId,
         });
+        // t_07f9c630: the cancellation email is sent after this point, so it can state the refund
+        if (refunds?.length) evt.refundInfo = refunds;
       } catch (error) {
         log.error(`Error processing payment refund for booking ${bookingToDelete.uid}:`, error);
       }
