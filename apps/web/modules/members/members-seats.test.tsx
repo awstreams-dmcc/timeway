@@ -52,3 +52,16 @@ describe("Members page seat summary", () => {
     expect(screen.queryByTestId("seats-summary")).toBeNull();
   });
 });
+
+describe("TW-J9 seat line (included / used / extra x price)", () => {
+  it("Pro 5 members: 3 included, 5 used, 2 extra x $8", () => {
+    render(<MembersClient {...base} seats={computeSeatUsage("pro", 5)} />);
+    expect(screen.getByTestId("seat-line").textContent).toBe(
+      "tw_seat_line|included=3,used=5,extra=2,price=$8"
+    );
+  });
+  it("Free: flat line without price", () => {
+    render(<MembersClient {...base} seats={computeSeatUsage("free", 1)} />);
+    expect(screen.getByTestId("seat-line").textContent).toBe("tw_seat_line_flat|included=1,used=1");
+  });
+});

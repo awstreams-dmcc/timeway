@@ -1,9 +1,11 @@
 import { getServerSession } from "@calcom/features/auth/lib/getServerSession";
-import { computeSeatUsage } from "@calcom/features/tw-members/seats";
 import { canManageMembers, type OrgRole } from "@calcom/features/tw-members/members";
+import { computeSeatUsage } from "@calcom/features/tw-members/seats";
 import { prisma } from "@calcom/prisma";
 import { withTwOrg } from "@calcom/prisma/tw-org-context";
 import { buildLegacyRequest } from "@lib/buildLegacyCtx";
+import { fetchPlan, passportConfigFromEnv } from "@lib/tw-billing/entitlement";
+import { getOrProvisionExternalRef } from "@lib/tw-billing/externalRef";
 import { _generateMetadata, getTranslate } from "app/_utils";
 import { ShellMainAppDir } from "app/(use-page-wrapper)/(main-nav)/ShellMainAppDir";
 import { cookies, headers } from "next/headers";
@@ -44,7 +46,12 @@ const Page = async () => {
   }));
 
   // Seats count ACCEPTED members only (OrganizationMember rows); pending invites are not seats.
-  const seats = computeSeatUsage(planCode, members.length);
+  // The plan is Passport's (J9): the local planCode column is only a fallback when Passport is unreachable.
+  const passport = passportConfigFromEnv();
+  const ref = await getOrProvisionExternalRef(orgId, passport).catch(() => null);
+  const live = ref ? await fetchPlan(ref, passport) : null;
+  const effectivePlan = live?.state === "ok" && live.planCode ? live.planCode : planCode;
+  const seats = computeSeatUsage(effectivePlan, members.length);
 
   const me = members.find((m) => m.userId === userId);
   const myRole = (me?.role ?? null) as OrgRole | null;

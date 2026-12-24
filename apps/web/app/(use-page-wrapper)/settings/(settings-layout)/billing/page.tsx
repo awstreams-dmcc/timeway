@@ -8,8 +8,8 @@ import { withTwOrg } from "@calcom/prisma/tw-org-context";
 import { userMetadata } from "@calcom/prisma/zod-utils";
 import { buildLegacyRequest } from "@lib/buildLegacyCtx";
 import { loadBillingView } from "@lib/tw-billing/billingView";
-import { getOrProvisionExternalRef } from "@lib/tw-billing/externalRef";
 import { passportConfigFromEnv } from "@lib/tw-billing/entitlement";
+import { getOrProvisionExternalRef } from "@lib/tw-billing/externalRef";
 import { _generateMetadata, getTranslate } from "app/_utils";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -42,6 +42,8 @@ const Page = async ({ searchParams }: { searchParams?: Promise<{ checkout?: stri
     },
     getExternalRef: (orgId) => getOrProvisionExternalRef(orgId, passportConfigFromEnv()),
     passport: passportConfigFromEnv(),
+    countMembers: (orgId) =>
+      withTwOrg(prisma, orgId, (tx) => tx.organizationMember.count({ where: { orgId } })),
     getUsedUnits: (orgId, period) =>
       withTwOrg(prisma, orgId, async (tx) => {
         const a = await tx.whatsappDelivery.aggregate({ where: { orgId, period }, _sum: { units: true } });
@@ -64,6 +66,7 @@ const Page = async ({ searchParams }: { searchParams?: Promise<{ checkout?: stri
         plan={view.plan}
         sub={view.sub}
         meter={view.meter}
+        seats={view.seats}
         invoices={view.invoices}
         endsAt={endsAt}
         locale={locale}
