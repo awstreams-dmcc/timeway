@@ -108,3 +108,43 @@ export function confirmationSendComponents(
     { type: "button", sub_type: "quick_reply", index: "0", parameters: [{ type: "payload", payload: changePayload }] },
   ];
 }
+
+
+// t_9497ddcc (TW-J5): reschedule + cancel notices. UTILITY, EN+AR, no buttons (nothing left to act on).
+// Variables never end the body (Meta rejects that). {{1}} business/host, {{2}} event title, {{3}} when.
+export const RESCHEDULED_TEMPLATE_NAME = "tw_booking_rescheduled_v1";
+export const CANCELLED_TEMPLATE_NAME = "tw_booking_cancelled_v1";
+
+const NOTICE_EXAMPLE = ["Gemora Clinic", "Consultation", "Tue 4 Nov, 10:00 (Asia/Riyadh)"];
+
+const RESCHEDULED_BODY: Record<ReminderLang, string> = {
+  en: "Your booking with {{1}} has been rescheduled: {{2}} is now on {{3}}. Please check your email for the updated details.",
+  ar: "تمت إعادة جدولة حجزك مع {{1}}: {{2}} أصبح بتاريخ {{3}}. يرجى مراجعة بريدك الإلكتروني للاطلاع على التفاصيل المحدّثة.",
+};
+
+const CANCELLED_BODY: Record<ReminderLang, string> = {
+  en: "Your booking with {{1}} has been cancelled: {{2}} on {{3}}. If this is unexpected, please contact the business.",
+  ar: "تم إلغاء حجزك مع {{1}}: {{2}} بتاريخ {{3}}. إذا لم يكن ذلك متوقعاً، يرجى التواصل مع النشاط التجاري.",
+};
+
+function noticeTemplate(name: string, bodies: Record<ReminderLang, string>, language: ReminderLang): TemplateDef {
+  return {
+    name,
+    language,
+    category: "UTILITY",
+    components: [
+      { type: "BODY", text: bodies[language], example: { body_text: [NOTICE_EXAMPLE] } },
+      { type: "FOOTER", text: FOOTER[language] },
+    ],
+  };
+}
+
+export const rescheduledTemplate = (l: ReminderLang) => noticeTemplate(RESCHEDULED_TEMPLATE_NAME, RESCHEDULED_BODY, l);
+export const cancelledTemplate = (l: ReminderLang) => noticeTemplate(CANCELLED_TEMPLATE_NAME, CANCELLED_BODY, l);
+export const ALL_RESCHEDULED_TEMPLATES: TemplateDef[] = [rescheduledTemplate("en"), rescheduledTemplate("ar")];
+export const ALL_CANCELLED_TEMPLATES: TemplateDef[] = [cancelledTemplate("en"), cancelledTemplate("ar")];
+
+export function noticeSendComponents(body: { business: string; title: string; when: string }): Array<Record<string, unknown>> {
+  const clean = (s: string) => s.replace(/[\n\t]+/g, " ").replace(/ {4,}/g, "   ").trim().slice(0, 200) || "-";
+  return [{ type: "body", parameters: [body.business, body.title, body.when].map((text) => ({ type: "text", text: clean(text) })) }];
+}

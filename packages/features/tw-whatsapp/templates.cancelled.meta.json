@@ -1,0 +1,50 @@
+[
+  {
+    "name": "tw_booking_cancelled_v1",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Your booking with {{1}} has been cancelled: {{2}} on {{3}}. If this is unexpected, please contact the business.",
+        "example": {
+          "body_text": [
+            [
+              "Gemora Clinic",
+              "Consultation",
+              "Tue 4 Nov, 10:00 (Asia/Riyadh)"
+            ]
+          ]
+        }
+      },
+      {
+        "type": "FOOTER",
+        "text": "Timeway"
+      }
+    ]
+  },
+  {
+    "name": "tw_booking_cancelled_v1",
+    "language": "ar",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "تم إلغاء حجزك مع {{1}}: {{2}} بتاريخ {{3}}. إذا لم يكن ذلك متوقعاً، يرجى التواصل مع النشاط التجاري.",
+        "example": {
+          "body_text": [
+            [
+              "Gemora Clinic",
+              "Consultation",
+              "Tue 4 Nov, 10:00 (Asia/Riyadh)"
+            ]
+          ]
+        }
+      },
+      {
+        "type": "FOOTER",
+        "text": "Timeway"
+      }
+    ]
+  }
+]
