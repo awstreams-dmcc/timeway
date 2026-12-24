@@ -1,10 +1,11 @@
 import { getServerSession } from "@calcom/features/auth/lib/getServerSession";
-import { canManageMembers, type OrgRole } from "@calcom/features/tw-members/members";
 import { computeSeatUsage } from "@calcom/features/tw-members/seats";
+import { canManageMembers, type OrgRole } from "@calcom/features/tw-members/members";
 import { prisma } from "@calcom/prisma";
 import { withTwOrg } from "@calcom/prisma/tw-org-context";
 import { buildLegacyRequest } from "@lib/buildLegacyCtx";
 import { fetchPlan, passportConfigFromEnv } from "@lib/tw-billing/entitlement";
+import { effectivePlanCode } from "@lib/tw-billing/effectivePlan";
 import { getOrProvisionExternalRef } from "@lib/tw-billing/externalRef";
 import { _generateMetadata, getTranslate } from "app/_utils";
 import { ShellMainAppDir } from "app/(use-page-wrapper)/(main-nav)/ShellMainAppDir";
@@ -50,7 +51,7 @@ const Page = async () => {
   const passport = passportConfigFromEnv();
   const ref = await getOrProvisionExternalRef(orgId, passport).catch(() => null);
   const live = ref ? await fetchPlan(ref, passport) : null;
-  const effectivePlan = live?.state === "ok" && live.planCode ? live.planCode : planCode;
+  const effectivePlan = effectivePlanCode(live, planCode);
   const seats = computeSeatUsage(effectivePlan, members.length);
 
   const me = members.find((m) => m.userId === userId);

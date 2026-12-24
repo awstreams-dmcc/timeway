@@ -205,11 +205,7 @@ export default function BillingPlan({
                     <td className="py-1.5">{formatDate(inv.created, locale)}</td>
                     <td className="py-1.5">{inv.number ?? ""}</td>
                     <td className="py-1.5">
-                      {formatMoney(
-                        inv.status === "paid" ? inv.amountPaid : inv.amountDue,
-                        inv.currency,
-                        locale
-                      )}
+                      {formatMoney(inv.status === "paid" ? inv.amountPaid : inv.amountDue, inv.currency, locale)}
                     </td>
                     <td className="py-1.5">
                       {t(`tw_invoice_status_${inv.status ?? "unknown"}`, { defaultValue: inv.status ?? "" })}

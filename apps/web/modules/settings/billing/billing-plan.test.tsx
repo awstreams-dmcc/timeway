@@ -1,5 +1,5 @@
-import { computeSeatUsage } from "@calcom/features/tw-members/seats";
 /** @vitest-environment jsdom */
+import { computeSeatUsage } from "@calcom/features/tw-members/seats";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../../../packages/i18n/locales/ar/common.json";
@@ -367,7 +367,6 @@ describe("invoice list", () => {
       />
     );
     expect(screen.getByTestId("billing-seats")).toBeTruthy();
-    console.log("SEATROW:", screen.getByTestId("billing-seats").textContent);
     expect(screen.getByTestId("billing-seats").textContent).toContain("3 included");
     expect(screen.getByTestId("billing-seats").textContent).toContain("2 extra × $8");
     unmount();
@@ -379,7 +378,6 @@ describe("invoice list", () => {
         t={tAr}
       />
     );
-    console.log("SEATROW-AR:", screen.getByTestId("billing-seats").textContent);
     expect(screen.getByTestId("billing-seats").textContent).toContain("3 مضمّنة");
     ar.unmount();
     render(<BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} t={t} />);

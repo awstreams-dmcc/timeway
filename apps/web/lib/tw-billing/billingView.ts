@@ -2,12 +2,7 @@ import { computeSeatUsage, type SeatUsage } from "@calcom/features/tw-members/se
 import { allowanceFor, periodOf, type UsageMeter } from "@calcom/features/tw-whatsapp/delivery";
 import type { PassportConfig, PlanView } from "./entitlement";
 import { fetchPlan } from "./entitlement";
-import {
-  type CurrentSubscription,
-  fetchCurrentSubscription,
-  fetchInvoices,
-  type InvoiceRow,
-} from "./passportBilling";
+import { type CurrentSubscription, type InvoiceRow, fetchCurrentSubscription, fetchInvoices } from "./passportBilling";
 
 export type BillingView =
   | { kind: "login" }
@@ -33,9 +28,9 @@ export type BillingDeps = {
   /** Organization.externalRef (Passport org id) read inside withTwOrg. */
   getExternalRef: (orgId: string) => Promise<string | null>;
   passport: PassportConfig | null;
-  /** Units counted for the org in the period, read inside withTwOrg(orgId). */
   /** Accepted members (OrganizationMember rows) of the org, read inside withTwOrg(orgId). */
   countMembers?: (orgId: string) => Promise<number>;
+  /** Units counted for the org in the period, read inside withTwOrg(orgId). */
   getUsedUnits?: (orgId: string, period: string) => Promise<number>;
   now?: () => Date;
 };

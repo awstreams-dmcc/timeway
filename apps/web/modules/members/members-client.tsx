@@ -12,8 +12,8 @@ import {
 } from "app/(use-page-wrapper)/(main-nav)/members/actions";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { InviteMemberModal } from "~/users/components/UserTable/InviteMemberModal";
 import { runAction } from "./safeAction";
+import { InviteMemberModal } from "~/users/components/UserTable/InviteMemberModal";
 import { SeatLine } from "./seat-line";
 
 type Role = "owner" | "admin" | "member";
