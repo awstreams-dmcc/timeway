@@ -1,6 +1,7 @@
 import type { CalendarEvent, Person } from "@calcom/types/Calendar";
 import { describe, expect, it } from "vitest";
 import AttendeeCancelledEmail from "./attendee-cancelled-email";
+import OrganizerCancelledEmail from "./organizer-cancelled-email";
 
 // t_07f9c630: paid-booking host-cancel email states refund amount + Stripe refund id (Timeway J8 example).
 const translate = ((key: string) =>
@@ -47,5 +48,16 @@ describe("attendee cancelled email refund lines", () => {
     };
     expect(payload.html).not.toContain("Refund amount");
     expect(payload.html).not.toContain("Refund reference");
+  });
+
+  it("does not show refund lines on the organizer cancellation email", async () => {
+    const evt = buildCalendarEvent(
+      { ...base, refundInfo: [{ amount: 1000, currency: "usd", reference: "re_3Uq8SBIAXNy4Hd8G0eU17MCT" }] },
+      true
+    );
+    const payload = (await new OrganizerCancelledEmail({ calEvent: evt }).getNodeMailerPayload()) as {
+      html: string;
+    };
+    expect(payload.html).not.toContain("re_3Uq8SBIAXNy4Hd8G0eU17MCT");
   });
 });

@@ -414,6 +414,23 @@ describe("Cancel Booking", () => {
     expect(vi.mocked(processPaymentRefund).mock.calls[0][0].bypassRefundPolicy).toBe(false);
   });
 
+  test("Host cancel: refundInfo reaches the cancellation emails (attendee only), sent after the refund", async ({
+    emails,
+  }) => {
+    vi.mocked(processPaymentRefund).mockResolvedValueOnce([
+      { amount: 1000, currency: "usd", reference: "re_3Uq8SBIAXNy4Hd8G0eU17MCT" },
+    ]);
+    await runPaidCancel({ userId: 101, cancelledBy: "organizer@example.com" });
+    const sent = emails.get();
+    const toAttendee = sent.filter((e) => e.to.includes("booker@example.com"));
+    const toOrganizer = sent.filter((e) => e.to.includes("organizer@example.com"));
+    expect(toAttendee.length).toBeGreaterThan(0);
+    expect(toAttendee.some((e) => e.html.includes("re_3Uq8SBIAXNy4Hd8G0eU17MCT"))).toBe(true);
+    expect(toAttendee.some((e) => e.html.includes("$10.00"))).toBe(true);
+    // refund lines are attendee-only
+    expect(toOrganizer.every((e) => !e.html.includes("re_3Uq8SBIAXNy4Hd8G0eU17MCT"))).toBe(true);
+  });
+
   test("Attendee cancel passes bypassRefundPolicy false", async () => {
     await runPaidCancel({ cancelledBy: "booker@example.com" });
     expect(processPaymentRefund).toHaveBeenCalledTimes(1);

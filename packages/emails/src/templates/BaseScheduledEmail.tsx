@@ -140,7 +140,8 @@ export const BaseScheduledEmail = (
         />
       )}
       <UserFieldsResponses t={t} calEvent={props.calEvent} isOrganizer={props.isOrganizer} />
-      {props.calEvent.refundInfo?.map((refund) => (
+      {!props.isOrganizer &&
+        props.calEvent.refundInfo?.map((refund) => (
           <Fragment key={refund.reference}>
             <Info
               label={t("refund_amount")}
