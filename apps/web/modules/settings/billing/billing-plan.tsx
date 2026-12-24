@@ -1,5 +1,8 @@
+import type { SeatUsage } from "@calcom/features/tw-members/seats";
+import type { UsageMeter } from "@calcom/features/tw-whatsapp/delivery";
 import { type PlanView, planLabel } from "@lib/tw-billing/entitlement";
-import type { CurrentSubscription } from "@lib/tw-billing/passportBilling";
+import type { CurrentSubscription, InvoiceRow } from "@lib/tw-billing/passportBilling";
+import { seatLineText } from "~/members/seat-line";
 import { ManagePlanButton } from "./billing-actions";
 import { ChangePlan } from "./change-plan";
 import { formatDate, formatMoney } from "./format";
@@ -12,7 +15,9 @@ function Row({ id, label, value }: { id: string; label: string; value: string })
   return (
     <div className="flex justify-between gap-4 py-1.5 text-sm" data-testid={id}>
       <dt className="text-subtle">{label}</dt>
-      <dd className="text-emphasis font-medium">{value}</dd>
+      <dd className="text-emphasis font-medium">
+        <bdi>{value}</bdi>
+      </dd>
     </div>
   );
 }
@@ -22,7 +27,10 @@ export default function BillingPlan({
   role,
   plan,
   sub = null,
+  invoices = [],
   trialEndsAt,
+  meter = null,
+  seats = null,
   endsAt = null,
   checkoutReturned = false,
   locale = "en",
@@ -32,10 +40,16 @@ export default function BillingPlan({
   plan: PlanView;
   /** Interval, price and next renewal of the live subscription, from Passport's preview contract. */
   sub?: CurrentSubscription | null;
+  /** Invoice history read from Passport (amounts minor units, tax inclusive). */
+  invoices?: InvoiceRow[];
   /** ISO date of the onboarding Pro trial recorded on the user (t_35c16210); no charge is implied. */
   trialEndsAt?: string | null;
   /** Unix seconds a just-requested downgrade takes effect (returned by Passport, passed through the redirect). */
   endsAt?: number | null;
+  /** Delivered WhatsApp messages this month vs the plan allowance (WA-METER-b). */
+  meter?: UsageMeter | null;
+  /** J9 seat line: included / used / extra x price (Passport plan, accepted members). */
+  seats?: SeatUsage | null;
   checkoutReturned?: boolean;
   /** App locale of the request (en, ar): dates and money are formatted in it. */
   locale?: string;
@@ -57,6 +71,7 @@ export default function BillingPlan({
   const line = planName ? t("tw_current_plan", { plan: planName, ...plain }) : t("tw_no_active_plan");
   const status = t(`tw_status_${plan.status.toLowerCase()}`, { defaultValue: plan.status });
   if (role === "member") return <p data-testid="billing-plan-line">{line}</p>;
+  const nf = new Intl.NumberFormat(locale);
 
   const hasPaid =
     !!plan.planCode &&
@@ -77,6 +92,7 @@ export default function BillingPlan({
         </p>
         <dl>
           <Row id="billing-status" label={t("tw_billing_status_label")} value={status} />
+          {seats && <Row id="billing-seats" label={t("tw_seats_label")} value={seatLineText(seats, t)} />}
           {sub && (
             <Row
               id="billing-interval"
@@ -150,6 +166,70 @@ export default function BillingPlan({
           />
         </div>
       </div>
+      {meter && (
+        <div className={CARD} data-testid="billing-meter-card">
+          <h2 className="text-emphasis text-base font-semibold">{t("tw_meter_title")}</h2>
+          <dl>
+            <Row
+              id="billing-meter-wa"
+              label={t("tw_meter_wa_label")}
+              value={t("tw_meter_used", {
+                used: nf.format(meter.used),
+                allowance: nf.format(meter.allowance ?? 0),
+                ...plain,
+              })}
+            />
+            <Row id="billing-meter-sms" label={t("tw_meter_sms_label")} value={t("tw_meter_sms_coming")} />
+          </dl>
+          <p className="text-subtle mt-2 text-xs">{t("tw_meter_note")}</p>
+        </div>
+      )}
+      {invoices.length > 0 && (
+        <div className={CARD} data-testid="billing-invoices">
+          <h2 className="text-emphasis mb-3 text-base font-semibold">{t("tw_billing_invoices")}</h2>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-subtle text-start">
+                <th className="py-1.5 text-start font-normal">{t("tw_billing_invoice_date")}</th>
+                <th className="py-1.5 text-start font-normal">{t("tw_billing_invoice_number")}</th>
+                <th className="py-1.5 text-start font-normal">{t("tw_billing_invoice_amount")}</th>
+                <th className="py-1.5 text-start font-normal">{t("tw_billing_status_label")}</th>
+                <th className="py-1.5 text-start font-normal" />
+              </tr>
+            </thead>
+            <tbody>
+              {invoices.map((inv) => {
+                const href = inv.hostedInvoiceUrl ?? inv.invoicePdf;
+                return (
+                  <tr key={inv.id} data-testid="billing-invoice-row">
+                    <td className="py-1.5">{formatDate(inv.created, locale)}</td>
+                    <td className="py-1.5">{inv.number ?? ""}</td>
+                    <td className="py-1.5">
+                      {formatMoney(inv.status === "paid" ? inv.amountPaid : inv.amountDue, inv.currency, locale)}
+                    </td>
+                    <td className="py-1.5">
+                      {t(`tw_invoice_status_${inv.status ?? "unknown"}`, { defaultValue: inv.status ?? "" })}
+                    </td>
+                    <td className="py-1.5">
+                      {href && (
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-emphasis underline"
+                          data-testid="billing-invoice-link">
+                          {t("tw_billing_invoice_view")}
+                        </a>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className="text-subtle mt-2 text-xs">{t("tw_billing_tax_note")}</p>
+        </div>
+      )}
       <ChangePlan
         currentPlan={plan.planCode}
         hasPaidSubscription={hasPaid}

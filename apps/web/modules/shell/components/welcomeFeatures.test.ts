@@ -29,4 +29,19 @@ describe("welcome modal feature list", () => {
       expect(ar[key]).not.toContain("غير محدود");
     }
   });
+  it("states the R-181 WhatsApp allowance, definition, overage and SMS coming", () => {
+    expect(en.welcome_whatsapp_allowance).toContain("Pro 300");
+    expect(en.welcome_whatsapp_allowance).toContain("Team 1,500");
+    expect(en.welcome_whatsapp_message_definition).toContain("one delivered template or reply");
+    expect(en.welcome_whatsapp_overage).toContain("$0.06");
+    expect(en.welcome_sms_coming.toLowerCase()).toContain("coming");
+    for (const k of [
+      "welcome_whatsapp_allowance",
+      "welcome_whatsapp_message_definition",
+      "welcome_whatsapp_overage",
+      "welcome_sms_coming",
+    ]) {
+      expect(ar[k], k).toBeTruthy();
+    }
+  });
 });

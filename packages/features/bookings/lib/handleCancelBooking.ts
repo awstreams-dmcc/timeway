@@ -5,6 +5,7 @@ import dayjs from "@calcom/dayjs";
 import { sendCancelledEmailsAndSMS } from "@calcom/emails/email-manager";
 import getNextICalSequence from "@calcom/emails/lib/getICalSequence";
 import { BookingReferenceRepository } from "@calcom/features/bookingReference/repositories/BookingReferenceRepository";
+import { sendWhatsappNotice } from "@calcom/features/bookings/lib/BookingEmailSmsHandler";
 import EventManager from "@calcom/features/bookings/lib/EventManager";
 import { getCalEventResponses } from "@calcom/features/bookings/lib/getCalEventResponses";
 import { processNoShowFeeOnCancellation } from "@calcom/features/bookings/lib/payment/processNoShowFeeOnCancellation";
@@ -516,6 +517,9 @@ async function handler(input: CancelBookingInput, dependencies?: Dependencies) {
   } catch (error) {
     log.error("Error deleting event", error);
   }
+
+  // t_9497ddcc: WhatsApp cancel notice to the booker (own try/catch inside; never fails the cancel).
+  await sendWhatsappNotice("cancelled", evt, bookingToDelete?.eventType?.metadata as EventTypeMetadata, log, bookingToDelete?.eventType?.title);
   return {
     success: true,
     message: "Booking successfully cancelled.",

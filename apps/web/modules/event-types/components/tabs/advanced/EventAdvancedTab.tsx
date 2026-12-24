@@ -773,6 +773,21 @@ export const EventAdvancedTab = ({
           />
         )}
       />
+      <Controller
+        name="metadata.twReminder60Min"
+        render={({ field: { value, onChange } }) => (
+          <SettingsToggle
+            labelClassName="text-sm"
+            toggleSwitchAtTheEnd={true}
+            switchContainerClassName="border-subtle rounded-lg border py-6 px-4 sm:px-6"
+            title={t("tw_reminder_60min_title")}
+            description={t("tw_reminder_60min_description")}
+            data-testid="tw-reminder-60min-toggle"
+            checked={value === true}
+            onCheckedChange={(e) => onChange(e)}
+          />
+        )}
+      />
       {!isPlatform && (
         <Controller
           name="autoTranslateDescriptionEnabled"

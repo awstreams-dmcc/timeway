@@ -5,7 +5,7 @@ import type { EventAdvancedBaseProps } from "./EventAdvancedTab";
 import { EventAdvancedTab } from "./EventAdvancedTab";
 
 const EventAdvancedWebWrapper = ({ ...props }: EventAdvancedBaseProps) => {
-  const connectedCalendarsQuery = trpc.viewer.calendars.connectedCalendars.useQuery();
+  const connectedCalendarsQuery = trpc.viewer.calendars.connectedCalendars.useQuery(undefined);
   const verifiedEmails = undefined;
   return (
     <EventAdvancedTab

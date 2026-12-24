@@ -97,11 +97,13 @@ test("J8: paid booking is held, confirmed on payment, refunded on cancel", async
   expect(paid?.payment[0].success).toBe(true);
 
   // PASS: payment triggers the confirmation email (mailhog). handlePaymentSuccess sends it; a paid booking
-  // sends no email before payment, so the subject proves the real success path ran.
+  // sends no email before payment, so the organizer scheduled-email subject proves the real success path ran.
+  // (Was "[Action Required] Confirmed:", the broken-integration notice sent when Daily failed; with Daily off
+  // the organizer gets the normal scheduled email instead.)
   await expect
     .poll(async () => {
       const found = await getEmailsReceivedByUser({ emails, userEmail: host.email });
-      return found?.items.some((m) => /Confirmed: consultation with J8 Visitor/.test(m.subject)) ?? false;
+      return found?.items.some((m) => /^Consultation between J8 Host and J8 Visitor/.test(m.subject)) ?? false;
     })
     .toBe(true);
   const emailsAfterPayment =

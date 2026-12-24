@@ -29,7 +29,14 @@ import { CredentialRepository } from "@calcom/features/credentials/repositories/
 import { symmetricDecrypt } from "@calcom/lib/crypto";
 import type { DestinationCalendar } from "@calcom/prisma/client";
 import type { CredentialForCalendarService } from "@calcom/types/Credential";
+import { createMeeting, updateMeeting } from "@calcom/features/conferencing/lib/videoClient";
 import EventManager from "./EventManager";
+
+vi.mock("@calcom/features/conferencing/lib/videoClient", () => ({
+  createMeeting: vi.fn(),
+  updateMeeting: vi.fn(),
+  deleteMeeting: vi.fn(),
+}));
 
 vi.mock("@calcom/prisma", () => ({
   prisma,
@@ -578,6 +585,96 @@ describe("EventManager credential lookup methods", () => {
 
       expect(result).toMatchObject({ type: "zoom_video" });
       expect(mockedCredentialRepository.findCredentialForCalendarServiceById).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("getVideoCredentialByCalendarEvent (Camv)", () => {
+    it("resolves the livekit_video credential for integrations:camv without a conferenceCredentialId (paid path)", () => {
+      const camv = buildVideoCredential({ id: 26, type: "livekit_video" });
+      eventManager = new EventManager({ credentials: [camv], destinationCalendar: null });
+      const result = (eventManager as any).getVideoCredentialByCalendarEvent({ location: "integrations:camv" });
+      expect(result).toMatchObject({ id: 26, type: "livekit_video" });
+    });
+
+    it("falls back to a keyless Camv credential, never Cal Video, when the user has none", () => {
+      eventManager = new EventManager({ credentials: [], destinationCalendar: null });
+      const result = (eventManager as any).getVideoCredentialByCalendarEvent({ location: "integrations:camv" });
+      expect(result).toMatchObject({ type: "livekit_video", appId: "camv" });
+    });
+  });
+
+  describe("create() on the paid path (handlePaymentSuccess passes no conferenceCredentialId)", () => {
+    it("creates the Camv room and writes the link to the booking reference to persist", async () => {
+      const mockedCreateMeeting = vi.mocked(createMeeting);
+      mockedCreateMeeting.mockImplementation(async (credential, event) => ({
+        appName: "camv",
+        type: "livekit_video",
+        success: true,
+        uid: "pdnTEST",
+        originalEvent: event,
+        createdEvent: { type: "livekit_video", id: "pdnTEST", password: "", url: "https://camv.co/r/pdnTEST" },
+        credentialId: credential.id,
+      }) as never);
+      eventManager = new EventManager({ credentials: [], destinationCalendar: null });
+      const evt = { location: "integrations:camv", uid: "pdnTEST", responses: {} } as any;
+      const result = await eventManager.create(evt);
+      // Camv credential is used, never Cal Video
+      expect(mockedCreateMeeting).toHaveBeenCalledTimes(1);
+      expect(mockedCreateMeeting.mock.calls[0][0]).toMatchObject({ type: "livekit_video" });
+      // credentialId 0 (keyless) must not be written as an FK
+      expect(result.referencesToCreate).toEqual([
+        expect.objectContaining({
+          type: "livekit_video",
+          meetingId: "pdnTEST",
+          meetingUrl: "https://camv.co/r/pdnTEST",
+          credentialId: undefined,
+        }),
+      ]);
+      expect(evt.videoCallData).toMatchObject({ url: "https://camv.co/r/pdnTEST" });
+    });
+  });
+
+  describe("create() with the Daily provider disabled", () => {
+    it("does not call createMeeting for an integrations:daily location and books without a video location", async () => {
+      vi.stubEnv("DAILY_PROVIDER_ENABLED", "false");
+      const mockedCreateMeeting = vi.mocked(createMeeting);
+      mockedCreateMeeting.mockClear();
+      eventManager = new EventManager({ credentials: [], destinationCalendar: null });
+      const evt = { location: "integrations:daily", uid: "dailyOff", responses: {} } as any;
+      const result = await eventManager.create(evt);
+      expect(mockedCreateMeeting).not.toHaveBeenCalled();
+      expect(result.results.every((r) => r.success !== false)).toBe(true);
+      expect(result.referencesToCreate.filter((r) => r.type.includes("daily"))).toEqual([]);
+      expect(evt.location).toBeNull();
+      vi.unstubAllEnvs();
+    });
+  });
+
+  describe("reschedule() with the Daily provider disabled", () => {
+    it("does not call createMeeting/updateMeeting for an integrations:daily location", async () => {
+      vi.stubEnv("DAILY_PROVIDER_ENABLED", "false");
+      const mockedCreateMeeting = vi.mocked(createMeeting);
+      const mockedUpdateMeeting = vi.mocked(updateMeeting);
+      mockedCreateMeeting.mockClear();
+      mockedUpdateMeeting.mockClear();
+      prisma.booking.findUnique.mockResolvedValue({
+        id: 1,
+        userId: 1,
+        attendees: [],
+        location: "integrations:daily",
+        endTime: new Date(Date.now() + 60 * 60 * 1000),
+        references: [],
+        destinationCalendar: null,
+        payment: [],
+        eventType: null,
+      } as never);
+      eventManager = new EventManager({ credentials: [], destinationCalendar: null });
+      const evt = { location: "integrations:daily", uid: "dailyOffResched", responses: {} } as any;
+      const result = await eventManager.reschedule(evt, "oldUid", 2, true);
+      expect(mockedCreateMeeting).not.toHaveBeenCalled();
+      expect(mockedUpdateMeeting).not.toHaveBeenCalled();
+      expect(result.referencesToCreate.filter((r) => r.type.includes("daily"))).toEqual([]);
+      vi.unstubAllEnvs();
     });
   });
 

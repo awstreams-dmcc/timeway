@@ -183,6 +183,12 @@ async function fillPhoneLocationInput(page: Page, phoneNumber: string) {
   } else if (/^\+\d{1,3}$/.test(prefill) && phoneNumber.startsWith(prefill)) {
     // If field has a country prefix like "+1", type the rest
     toType = phoneNumber.slice(prefill.length);
+  } else if (/^\+\d{1,3}$/.test(prefill)) {
+    // The default country follows the browser timezone (e.g. "+44" under Europe/London): replace the prefix
+    await locationInput.press("ControlOrMeta+a");
+    await locationInput.press("Backspace");
+    await expect.poll(async () => locationInput.inputValue()).toMatch(/^(?:|\+)$/);
+    if ((await locationInput.inputValue()) === "+") toType = phoneNumber.slice(1);
   }
 
   // Type the phone number with a small delay to play nicely with masking

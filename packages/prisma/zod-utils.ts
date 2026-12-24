@@ -1,14 +1,6 @@
 import type { UnitTypeLongPlural } from "dayjs";
 import type { TFunction } from "i18next";
-import type {
-  AnyZodObject,
-  objectInputType,
-  objectOutputType,
-  ZodNullableDef,
-  ZodOptionalDef,
-  ZodRawShape,
-  ZodTypeAny,
-} from "zod";
+import type { ZodRawShape } from "zod";
 import z, { ZodNullable, ZodObject, ZodOptional } from "zod";
 import type { Prisma } from "./client";
 import { EventTypeCustomInputType } from "./enums";
@@ -127,7 +119,7 @@ const twWhatsappMetadataSchema = z.object({
   enabled: z.boolean().default(true),
   confirmation: z.boolean().default(true),
   reminderWindows: z.number().int().positive().array().default([1440]),
-}) as unknown as z.ZodType<TwWhatsappMetadata, z.ZodTypeDef, TwWhatsappMetadata>;
+}) as unknown as z.ZodType<TwWhatsappMetadata, TwWhatsappMetadata>;
 
 const _eventTypeMetaDataSchemaWithoutApps = z.object({
   smartContractAddress: z.string().optional(),
@@ -172,6 +164,8 @@ const _eventTypeMetaDataSchemaWithoutApps = z.object({
   bookerLayouts: bookerLayouts.optional(),
   // J3-2: per-event-type WhatsApp confirmation workflow (read by tw-whatsapp, edited by the J6 screen).
   twWhatsapp: twWhatsappMetadataSchema.optional(),
+  // R-181: opt-in to the 60-minute reminder (email and WhatsApp). Unset means off.
+  twReminder60Min: z.boolean().optional(),
 });
 
 export const eventTypeMetaDataSchemaWithUntypedApps = _eventTypeMetaDataSchemaWithoutApps.merge(
@@ -455,7 +449,7 @@ export const bookingMetadataSchema = z
     videoCallUrl: z.string().optional(),
     platformClientId: z.string().optional(),
   })
-  .and(z.record(z.string()))
+  .and(z.record(z.string(), z.string()))
   .nullable()
   .describe("BookingMetadata");
 
@@ -539,17 +533,17 @@ export const DeploymentTheme = z
   })
   .optional();
 
-export type ZodDenullish<T extends ZodTypeAny> = T extends ZodNullable<infer U> | ZodOptional<infer U>
+export type ZodDenullish<T extends z.ZodType> = T extends ZodNullable<infer U extends z.ZodType> | ZodOptional<infer U extends z.ZodType>
   ? ZodDenullish<U>
   : T;
 
 export type ZodDenullishShape<T extends ZodRawShape> = {
-  [k in keyof T]: ZodDenullish<T[k]>;
+  [k in keyof T]: T[k] extends z.ZodType ? ZodDenullish<T[k]> : T[k];
 };
 
-export const denullish = <T extends ZodTypeAny>(schema: T): ZodDenullish<T> =>
+export const denullish = <T extends z.ZodType>(schema: T): ZodDenullish<T> =>
   (schema instanceof ZodNullable || schema instanceof ZodOptional
-    ? denullish((schema._def as ZodNullableDef | ZodOptionalDef).innerType)
+    ? denullish(schema.unwrap() as z.ZodType)
     : schema) as ZodDenullish<T>;
 
 type UnknownKeysParam = "passthrough" | "strict" | "strip";
@@ -557,22 +551,16 @@ type UnknownKeysParam = "passthrough" | "strict" | "strip";
 /**
  * @see https://github.com/3x071c/lsg-remix/blob/e2a9592ba3ec5103556f2cf307c32f08aeaee32d/app/lib/util/zod.ts
  */
-export function denullishShape<
-  T extends ZodRawShape,
-  UnknownKeys extends UnknownKeysParam = "strip",
-  Catchall extends ZodTypeAny = ZodTypeAny,
-  Output = objectOutputType<T, Catchall>,
-  Input = objectInputType<T, Catchall>,
->(
-  obj: ZodObject<T, UnknownKeys, Catchall, Output, Input>
-): ZodObject<ZodDenullishShape<T>, UnknownKeys, Catchall> {
-  const a = entries(obj.shape).map(([field, schema]) => [field, denullish(schema)] as const) as {
-    [K in keyof T]: [K, ZodDenullish<T[K]>];
+export function denullishShape<T extends ZodRawShape, Config extends z.core.$ZodObjectConfig = z.core.$strip>(
+  obj: ZodObject<T, Config>
+): ZodObject<ZodDenullishShape<T>, Config> {
+  const a = entries(obj.shape).map(([field, schema]) => [field, denullish(schema as unknown as z.ZodType)] as const) as {
+    [K in keyof T]: [K, T[K] extends z.ZodType ? ZodDenullish<T[K]> : T[K]];
   }[keyof T][];
   return new ZodObject({
-    ...obj._def,
-    shape: () => fromEntries(a) as unknown as ZodDenullishShape<T>, // TODO: Safely assert type
-  });
+    ...obj._zod.def,
+    shape: fromEntries(a) as unknown as ZodDenullishShape<T>, // TODO: Safely assert type
+  }) as unknown as ZodObject<ZodDenullishShape<T>, Config>;
 }
 
 /**
@@ -642,13 +630,13 @@ export const optionToValueSchema = <T extends z.ZodTypeAny>(valueSchema: T) =>
  * @url https://github.com/colinhacks/zod/discussions/1655#discussioncomment-4367368
  */
 export const getParserWithGeneric =
-  <T extends AnyZodObject>(valueSchema: T) =>
+  <T extends z.ZodObject>(valueSchema: T) =>
   <Data>(data: Data) => {
     type Output = z.infer<T>;
     type SimpleFormValues = string | number | null | undefined;
     return valueSchema.parse(data) as {
       // TODO: Invesitage why this broke on zod 3.22.2 upgrade
-      [key in keyof Data]: Data[key] extends SimpleFormValues ? Data[key] : Output[key];
+      [key in keyof Data]: Data[key] extends SimpleFormValues ? Data[key] : key extends keyof Output ? Output[key] : never;
     };
   };
 export const sendDailyVideoRecordingEmailsSchema = z.object({
@@ -997,6 +985,7 @@ export const baseFieldSchema = z.object({
    */
   optionsInputs: z
     .record(
+      z.string(),
       z.object({
         // Support all types as needed
         // Must be a subset of `fieldTypeEnum`.TODO: Enforce it in TypeScript
@@ -1032,6 +1021,7 @@ export const baseFieldSchema = z.object({
 
 export const variantsConfigSchema = z.object({
   variants: z.record(
+    z.string(),
     z.object({
       /**
        * Variant Fields schema for a variant of the main field.
@@ -1067,7 +1057,7 @@ export const fieldSchema = baseFieldSchema.merge(
     /**
      * It is used to hide fields such as location when there are less than two options
      */
-    hideWhenJustOneOption: z.boolean().default(false).optional(),
+    hideWhenJustOneOption: z.boolean().optional(),
 
     hidden: z.boolean().optional(),
     editable: EditableSchema.default("user").optional(),
@@ -1084,9 +1074,9 @@ export const fieldSchema = baseFieldSchema.merge(
         })
       )
       .optional(),
-    disableOnPrefill: z.boolean().default(false).optional(),
+    disableOnPrefill: z.boolean().optional(),
   })
 );
 
 export const eventTypeBookingFields = z.array(fieldSchema);
-export const BookingFieldTypeEnum = eventTypeBookingFields.element.shape.type.Enum;
+export const BookingFieldTypeEnum = eventTypeBookingFields.element.shape.type.enum;

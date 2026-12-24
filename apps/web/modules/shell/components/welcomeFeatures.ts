@@ -6,4 +6,8 @@ export const WELCOME_FEATURES = [
   "accept_payments_via_stripe",
   "welcome_feature_embed",
   "camv_video_rooms",
+  "welcome_whatsapp_allowance",
+  "welcome_whatsapp_message_definition",
+  "welcome_whatsapp_overage",
+  "welcome_sms_coming",
 ] as const;

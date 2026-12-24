@@ -1,3 +1,4 @@
+import { isWindowAllowedByOptIn } from "./reminderOptIn";
 import { SEED_PHONE_FIELD, SEED_WHATSAPP_WORKFLOW } from "../tw-onboarding/seed";
 
 // J6: per-event-type WhatsApp reminder settings. Stored in eventType.metadata.twWhatsapp (J3-2 shape) and
@@ -85,11 +86,21 @@ export function parseSenderChoice(input: unknown): SenderChoice | null {
   return null;
 }
 
+// 60-minute reminder opt-in is gated by isWindowAllowedByOptIn (twReminder60Min, R-181, #471) at the top of shouldSendAtWindow.
+export const HOUR_REMINDER_MIN = 60;
+
 // J6: per-booking window filter used by the reminders cron. A stored reminderWindows array restricts the
 // event to those windows; no stored array = only the env windows apply (never another org's windows).
 export function shouldSendAtWindow(metadata: unknown, windowMin: number, envWindows: number[]): boolean {
+  if (!isWindowAllowedByOptIn(windowMin, metadata)) return false;
   const wa = (metadata as { twWhatsapp?: { enabled?: unknown; reminderWindows?: unknown } } | null)?.twWhatsapp;
   if (wa?.enabled === false) return false;
   if (Array.isArray(wa?.reminderWindows)) return wa.reminderWindows.includes(windowMin);
   return envWindows.includes(windowMin);
+}
+
+/** Toggles the 60-minute reminder in a stored window list, keeping the others (sorted descending, capped). */
+export function withHourReminder(windows: number[], on: boolean): number[] {
+  const rest = windows.filter((w) => w !== HOUR_REMINDER_MIN);
+  return (on ? [...rest, HOUR_REMINDER_MIN] : rest).sort((a, b) => b - a).slice(0, MAX_WINDOWS);
 }

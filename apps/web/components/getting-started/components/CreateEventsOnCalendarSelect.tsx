@@ -4,14 +4,14 @@ import type { RouterInputs } from "@calcom/trpc/react";
 import { trpc } from "@calcom/trpc/react";
 
 interface ICreateEventsOnCalendarSelectProps {
-  calendar?: RouterInputs["viewer"]["calendars"]["setDestinationCalendar"] | null;
+  calendar?: { integration: string; externalId: string; eventTypeId?: number | null; bookingId?: number | null } | null;
 }
 
 const CreateEventsOnCalendarSelect = (props: ICreateEventsOnCalendarSelectProps) => {
   const { calendar } = props;
   const { t } = useLocale();
   const mutation = trpc.viewer.calendars.setDestinationCalendar.useMutation();
-  const connectedCalendarsQuery = trpc.viewer.calendars.connectedCalendars.useQuery();
+  const connectedCalendarsQuery = trpc.viewer.calendars.connectedCalendars.useQuery(undefined);
 
   return (
     <>

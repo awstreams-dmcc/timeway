@@ -32,6 +32,8 @@ const en = {
   oneUser: "1 user",
   trialNotice:
     "{days}-day free trial on Pro, card required. Cancel any time before day {days} and you aren't charged.",
+  whatsappNotice:
+    "WhatsApp messages: Pro 300, Team 1,500 a month. A message is one delivered template or reply. Extra messages cost $0.06 each. SMS reminders: coming.",
   taxNotice: "Prices are in USD and include VAT where applicable.",
   fromPrice: "Plans from {amount} per user a month.",
   perMonth: "month",
@@ -67,6 +69,8 @@ const ar: Record<FrontKey, string> = {
   oneUser: "مستخدم واحد",
   trialNotice:
     "تجربة مجانية لمدة {days} يوماً على خطة Pro، وتتطلب بطاقة. ألغِ في أي وقت قبل اليوم {days} ولن يُخصم منك شيء.",
+  whatsappNotice:
+    "رسائل واتساب: Pro ‏300، Team ‏1,500 شهرياً. الرسالة هي قالب واحد مُسلَّم أو رد واحد. تكلفة كل رسالة إضافية 0.06 دولار. رسائل SMS القصيرة: قريباً.",
   taxNotice: "الأسعار بالدولار الأمريكي وتشمل ضريبة القيمة المضافة حيثما تنطبق.",
   fromPrice: "الخطط تبدأ من {amount} لكل مستخدم شهرياً.",
   perMonth: "شهرياً",
@@ -111,6 +115,7 @@ export const PLAN_COPY: Record<
       { en: "Unlimited two-way calendars", ar: "تقويمات غير محدودة بمزامنة ثنائية" },
       { en: "Your logo and colours, no badge", ar: "شعارك وألوانك، دون شارة" },
       { en: "Reminders and paid bookings (Stripe)", ar: "تذكيرات وحجوزات مدفوعة (Stripe)" },
+      { en: "300 WhatsApp messages a month included", ar: "300 رسالة واتساب شهرياً مشمولة" },
     ],
   },
   team: {
@@ -120,7 +125,7 @@ export const PLAN_COPY: Record<
     highlights: [
       { en: "Round-robin and collective scheduling", ar: "جدولة بالتناوب وجماعية" },
       { en: "Org-wide brand kit", ar: "هوية بصرية موحّدة للمؤسسة" },
-      { en: "WhatsApp confirmations (200/mo included)", ar: "تأكيدات واتساب (200 شهرياً مشمولة)" },
+      { en: "1,500 WhatsApp messages a month included", ar: "1,500 رسالة واتساب شهرياً مشمولة" },
       { en: "Full workflows, API write", ar: "مسارات عمل كاملة، وكتابة عبر الواجهة البرمجية" },
     ],
   },

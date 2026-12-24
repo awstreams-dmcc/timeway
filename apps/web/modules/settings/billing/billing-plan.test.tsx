@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { computeSeatUsage } from "@calcom/features/tw-members/seats";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../../../packages/i18n/locales/ar/common.json";
@@ -279,5 +280,107 @@ describe("billing screen (BILLING-2)", () => {
       expect(screen.getByTestId("billing-action-error").textContent).toContain("INTERNAL_ERROR")
     );
     vi.unstubAllGlobals();
+  });
+  it("meter reads x of 300 used (Pro) with SMS coming, EN and AR", () => {
+    const meter = { period: "2026-12", used: 120, allowance: 300 };
+    const { unmount } = render(
+      <BillingPlan
+        role="admin"
+        plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }}
+        meter={meter}
+        t={t}
+      />
+    );
+    expect(screen.getByTestId("billing-meter-wa").textContent).toContain("120 of 300 used");
+    expect(screen.getByTestId("billing-meter-sms").textContent).toContain("SMS coming");
+    unmount();
+    render(
+      <BillingPlan
+        role="admin"
+        plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }}
+        meter={meter}
+        t={tAr}
+      />
+    );
+    expect(screen.getByTestId("billing-meter-sms").textContent).toContain(ar.tw_meter_sms_coming);
+  });
+  it("Team meter shows 1,500; no meter and no member view render nothing", () => {
+    const { unmount } = render(
+      <BillingPlan
+        role="admin"
+        plan={{ state: "ok", planCode: "team", status: "ACTIVE" }}
+        meter={{ period: "2026-12", used: 0, allowance: 1500 }}
+        t={t}
+      />
+    );
+    expect(screen.getByTestId("billing-meter-wa").textContent).toContain("0 of 1,500 used");
+    unmount();
+    render(<BillingPlan role="admin" plan={{ state: "ok", planCode: "free", status: "ACTIVE" }} t={t} />);
+    expect(screen.queryByTestId("billing-meter-card")).toBeNull();
+  });
+});
+
+describe("invoice list", () => {
+  const invoices = [
+    {
+      id: "in_1",
+      number: "ABC-0001",
+      status: "paid",
+      amountPaid: 1900,
+      amountDue: 0,
+      currency: "usd",
+      created: 1797000000,
+      hostedInvoiceUrl: "https://invoice.stripe.com/i/x",
+      invoicePdf: null,
+    },
+  ];
+  const plan = { state: "ok" as const, planCode: "pro", status: "ACTIVE" };
+  it("lists amount, date and a link for each invoice", () => {
+    render(<BillingPlan role="admin" plan={plan} invoices={invoices} t={t} />);
+    const row = screen.getByTestId("billing-invoice-row");
+    expect(row.textContent).toContain("$19.00");
+    expect(row.textContent).toContain("ABC-0001");
+    expect(row.textContent).toContain("2026");
+    expect(screen.getByTestId("billing-invoice-link").getAttribute("href")).toBe(
+      "https://invoice.stripe.com/i/x"
+    );
+  });
+  it("renders no invoice card when there are none, and none for members", () => {
+    const { unmount } = render(<BillingPlan role="admin" plan={plan} invoices={[]} t={t} />);
+    expect(screen.queryByTestId("billing-invoices")).toBeNull();
+    unmount();
+    render(<BillingPlan role="member" plan={plan} invoices={invoices} t={t} />);
+    expect(screen.queryByTestId("billing-invoices")).toBeNull();
+  });
+  it("renders in Arabic", () => {
+    render(<BillingPlan role="admin" plan={plan} invoices={invoices} locale="ar" t={tAr} />);
+    expect(screen.getByTestId("billing-invoices").textContent).toContain("الفواتير");
+  });
+  it("J9: shows the seat line on billing (3 included, 5 used, 2 extra x $8) and none when unmetered", () => {
+    const seats = computeSeatUsage("pro", 5);
+    const { unmount } = render(
+      <BillingPlan
+        role="admin"
+        plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }}
+        seats={seats}
+        t={t}
+      />
+    );
+    expect(screen.getByTestId("billing-seats")).toBeTruthy();
+    expect(screen.getByTestId("billing-seats").textContent).toContain("3 included");
+    expect(screen.getByTestId("billing-seats").textContent).toContain("2 extra × $8");
+    unmount();
+    const ar = render(
+      <BillingPlan
+        role="admin"
+        plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }}
+        seats={seats}
+        t={tAr}
+      />
+    );
+    expect(screen.getByTestId("billing-seats").textContent).toContain("3 مضمّنة");
+    ar.unmount();
+    render(<BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} t={t} />);
+    expect(screen.queryByTestId("billing-seats")).toBeNull();
   });
 });

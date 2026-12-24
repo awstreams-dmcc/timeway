@@ -14,6 +14,7 @@ import {
   resendInvite,
   revokeInvite,
 } from "@calcom/features/tw-members/members";
+import { enqueueSeatEvent } from "@calcom/features/tw-members/passportSeats";
 import { WEBAPP_URL } from "@calcom/lib/constants";
 import { prisma } from "@calcom/prisma";
 import { translateTwErrorServer } from "@lib/tw-error-i18n.server";
@@ -167,9 +168,11 @@ export async function changeMemberRoleAction(memberId: string, role: string): Pr
 export async function removeMemberAction(memberId: string): Promise<MemberActionResult> {
   return run(async () => {
     const { orgId, userId } = await sessionScope();
-    await withTwOrg(prisma, orgId, (tx) =>
+    const removed = await withTwOrg(prisma, orgId, (tx) =>
       removeMember(tx as unknown as MembersDb, { orgId, actorId: userId, memberId: String(memberId) })
     );
+    // After commit; the Passport seat follows the membership and never blocks it.
+    await enqueueSeatEvent({ membershipId: removed.membershipId, action: "remove", orgId });
   });
 }
 
@@ -183,6 +186,8 @@ export async function acceptInviteAction(token: string): Promise<MemberActionRes
     const joined = await withTwPlatform(prisma, "org-invite-accept", (tx) =>
       acceptInvite(tx as unknown as MembersDb, { token: String(token), userId, userEmail: email })
     );
+    if (joined.createdMembershipId)
+      await enqueueSeatEvent({ membershipId: joined.createdMembershipId, action: "add", orgId: joined.orgId });
     // The invitee's working org becomes the inviting org (never the plan screen; the org's plan applies).
     await switchUserToOrg(userId, joined.orgId);
   });

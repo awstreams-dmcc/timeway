@@ -14,6 +14,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { runAction } from "./safeAction";
 import { InviteMemberModal } from "~/users/components/UserTable/InviteMemberModal";
+import { SeatLine } from "./seat-line";
 
 type Role = "owner" | "admin" | "member";
 type Member = { id: string; userId: number; name: string | null; email: string; role: Role };
@@ -59,6 +60,7 @@ export function MembersClient(props: {
     <div className="space-y-8">
       {props.seats && (
         <div className="border-subtle rounded-md border p-3 text-sm" data-testid="seats-summary">
+          <SeatLine seats={props.seats} t={t} />
           <span className="text-emphasis font-medium" data-testid="seats-usage">
             {t("tw_seats_usage", { count: props.seats.accepted, allowance: props.seats.allowance })}
           </span>

@@ -85,6 +85,7 @@ describe("BookingPageTagManager", () => {
           metadata: {
             apps: {
               zoomvideo: {
+                //@ts-expect-error Testing for an app without a tag (non-analytics app)
                 enabled: true,
               },
             },

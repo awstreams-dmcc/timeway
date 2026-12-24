@@ -10,6 +10,7 @@ type Fixture = {
   users?: Awaited<ReturnType<OrgLandingPort["listOrgUsers"]>>;
   all?: Awaited<ReturnType<OrgLandingPort["listUsersByUsername"]>>;
   events?: Awaited<ReturnType<OrgLandingPort["listPublicEventTypes"]>>;
+  orgExists?: boolean;
   team?: Awaited<ReturnType<OrgLandingPort["listTeamEventTypesBySlug"]>>;
 };
 
@@ -21,6 +22,10 @@ function port(f: Fixture) {
       return f.org === undefined
         ? { id: ORG, slug: "acme", name: "Acme", logoUrl: null, brand: null }
         : f.org;
+    },
+    async orgSlugExists(slug) {
+      calls.push(`exists:${slug}`);
+      return f.orgExists ?? false;
     },
     async listOrgUsers() {
       return f.users ?? [];
@@ -170,6 +175,9 @@ describe("firstTeamEventHref", () => {
   it("returns the first public, non-managed event type", async () => {
     const { p } = port({ team: [row("managed-parent", true), row("intro"), row("deep-dive")] });
     expect(await firstTeamEventHref(p, "Acme")).toBe("/team/acme/intro");
+  });
+  it("is null when the slug names an org of any status (suspended org stays a 404)", async () => {
+    expect(await firstTeamEventHref(port({ orgExists: true, team: [row("intro")] }).p, "acme")).toBeNull();
   });
   it("is null without events, with several teams, or on a bad slug", async () => {
     expect(await firstTeamEventHref(port({ team: [] }).p, "acme")).toBeNull();

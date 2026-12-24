@@ -1,6 +1,6 @@
 /** @vitest-environment node */
 import { describe, expect, it, vi } from "vitest";
-import { type BillingActionDeps, parseCheckoutBody, startBillingSession } from "./passportBilling";
+import { type BillingActionDeps, fetchInvoices, parseCheckoutBody, startBillingSession } from "./passportBilling";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const REF = "11111111-1111-4111-8111-111111111111";
@@ -296,5 +296,65 @@ describe("preview + cancel dates + portal code (BILLING-2)", () => {
     const r = await startBillingSession(7, null, ORG, { kind: "cancel" }, d);
     expect(r).toMatchObject({ status: 200, periodEnd: 1800000000, canceledNow: false });
     expect((r as { url: string }).url).toContain("endsAt=1800000000");
+  });
+});
+
+describe("fetchInvoices (Passport GET /v1/billing/invoices)", () => {
+  const inv = {
+    id: "in_1",
+    number: "ABC-0001",
+    status: "paid",
+    amountPaid: 1900,
+    amountDue: 0,
+    currency: "usd",
+    created: 1797000000,
+    periodStart: 1797000000,
+    periodEnd: 1799600000,
+    hostedInvoiceUrl: "https://invoice.stripe.com/i/x",
+    invoicePdf: "https://pay.stripe.com/invoice/x/pdf",
+  };
+  const cfgFor = (res: Response | Error) => {
+    const fetchImpl = vi.fn(async () => {
+      if (res instanceof Error) throw res;
+      return res;
+    });
+    return { fetchImpl, cfg: { baseUrl: "https://passport.test", serviceKey: "svc", fetchImpl: fetchImpl as never } };
+  };
+  it("GETs with the org ref and service key and maps the whitelisted fields", async () => {
+    const { fetchImpl, cfg } = cfgFor(new Response(JSON.stringify({ invoices: [inv] }), { status: 200 }));
+    const rows = await fetchInvoices(REF, cfg);
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [URL, RequestInit];
+    expect(url.pathname).toBe("/v1/billing/invoices");
+    expect(url.searchParams.get("organizationId")).toBe(REF);
+    expect((init.headers as Record<string, string>).authorization).toBe("Bearer svc");
+    expect(rows).toEqual([
+      {
+        id: "in_1",
+        number: "ABC-0001",
+        status: "paid",
+        amountPaid: 1900,
+        amountDue: 0,
+        currency: "usd",
+        created: 1797000000,
+        hostedInvoiceUrl: "https://invoice.stripe.com/i/x",
+        invoicePdf: "https://pay.stripe.com/invoice/x/pdf",
+      },
+    ]);
+  });
+  it("drops non-https links and malformed rows", async () => {
+    const { cfg } = cfgFor(
+      new Response(
+        JSON.stringify({ invoices: [{ ...inv, hostedInvoiceUrl: "javascript:alert(1)", invoicePdf: "http://x" }, { id: 5 }] }),
+        { status: 200 }
+      )
+    );
+    const rows = await fetchInvoices(REF, cfg);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ hostedInvoiceUrl: null, invoicePdf: null });
+  });
+  it("returns [] on a Passport error, a network error and no config", async () => {
+    expect(await fetchInvoices(REF, cfgFor(new Response("{}", { status: 404 })).cfg)).toEqual([]);
+    expect(await fetchInvoices(REF, cfgFor(new Error("boom")).cfg)).toEqual([]);
+    expect(await fetchInvoices(REF, null)).toEqual([]);
   });
 });
