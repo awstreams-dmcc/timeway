@@ -88,6 +88,9 @@ export interface OnboardingState {
 
   // Personal user state
   personalDetails: PersonalDetails;
+  // Id of the user personalDetails belongs to. The store persists per browser, not per account,
+  // so a different signed-in user must never inherit the previous user's draft (TW-ONB t_5a30ad8d).
+  personalDetailsOwnerId: number | null;
 
   // Actions
   setSelectedPlan: (plan: PlanType) => void;
@@ -110,6 +113,7 @@ export interface OnboardingState {
 
   // Personal actions
   setPersonalDetails: (details: Partial<PersonalDetails>) => void;
+  claimPersonalDetails: (userId: number) => void;
 
   // Reset
   resetOnboarding: () => void;
@@ -150,6 +154,7 @@ const initialState = {
     bio: "",
     avatar: null,
   },
+  personalDetailsOwnerId: null as number | null,
 };
 
 export const useOnboardingStore = create<OnboardingState>()(
@@ -195,6 +200,14 @@ export const useOnboardingStore = create<OnboardingState>()(
         set((state) => ({
           personalDetails: { ...state.personalDetails, ...details },
         })),
+
+      // Drop a draft that belongs to another account; stamp the current user as owner.
+      claimPersonalDetails: (userId) =>
+        set((state) =>
+          state.personalDetailsOwnerId === userId
+            ? {}
+            : { personalDetails: initialState.personalDetails, personalDetailsOwnerId: userId }
+        ),
 
       resetOnboarding: () => set(initialState),
       resetOnboardingPreservingPlan: () =>
@@ -255,6 +268,7 @@ export const useOnboardingStore = create<OnboardingState>()(
         teamInvites: state.teamInvites,
         teamId: state.teamId,
         personalDetails: state.personalDetails,
+        personalDetailsOwnerId: state.personalDetailsOwnerId,
       }),
     } as PersistOptions<OnboardingState, Partial<OnboardingState>>
   )
