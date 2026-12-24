@@ -23,6 +23,28 @@ export type BookingActionType =
   | (typeof BookingActionMap)["rescheduled"]
   | (typeof BookingActionMap)["requested"];
 
+/**
+ * t_9497ddcc: WhatsApp reschedule/cancel notice (tw_booking_rescheduled_v1 / tw_booking_cancelled_v1), one send per
+ * event, same per-event-type flag as the confirmation. No-op without WHATSAFF_* env; never blocks or fails the booking.
+ */
+export async function sendWhatsappNotice(
+  kind: "rescheduled" | "cancelled",
+  evt: CalendarEvent,
+  metadata: EventTypeMetadata | undefined | null,
+  log: { error: (...args: unknown[]) => unknown }
+) {
+  try {
+    const { readWaSettings } = await import("@calcom/features/tw-whatsapp/settings");
+    if (!readWaSettings(metadata, null).confirmation) return;
+    const { sendNoticeForEvent, whatsaffConfigFromEnv } = await import("@calcom/features/tw-whatsapp/sender");
+    const cfg = whatsaffConfigFromEnv();
+    if (!cfg) return;
+    await sendNoticeForEvent(kind, evt, cfg);
+  } catch (err) {
+    log.error(`Failed to send WhatsApp booking ${kind} notice`, err);
+  }
+}
+
 type EmailAndSmsPayload = {
   evt: CalendarEvent;
   eventType: {
@@ -127,6 +149,7 @@ export class BookingEmailSmsHandler {
       },
       metadata
     );
+    await sendWhatsappNotice("rescheduled", evt, metadata, this.log);
   }
 
   /**
@@ -251,6 +274,7 @@ export class BookingEmailSmsHandler {
     } catch (err) {
       this.log.error("Failed to send rescheduled round robin event related emails", err);
     }
+    await sendWhatsappNotice("rescheduled", evt, metadata, this.log);
   }
 
   /**

@@ -3,10 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 
 import { handleButtonEvent, verifyWebhookSignature, type BookingForAction, type ButtonDeps } from "./buttons";
 import { signButtonPayload, verifyButtonPayload } from "./payload";
-import { buildConfirmationSend, sendWhatsappConfirmation, buildReminderSend, normalizePhone, renderedFields, sendWhatsappReminder, whatsaffConfigFromEnv } from "./sender";
-import { ALL_CONFIRMATION_TEMPLATES, ALL_REMINDER_TEMPLATES, BUTTON_ORDER, pickLang, reminderSendComponents } from "./templates";
+import { buildNoticeSend, sendWhatsappNotice, buildConfirmationSend, sendWhatsappConfirmation, buildReminderSend, normalizePhone, renderedFields, sendWhatsappReminder, whatsaffConfigFromEnv } from "./sender";
+import { ALL_CANCELLED_TEMPLATES, ALL_RESCHEDULED_TEMPLATES, ALL_CONFIRMATION_TEMPLATES, ALL_REMINDER_TEMPLATES, BUTTON_ORDER, pickLang, reminderSendComponents } from "./templates";
 import committedMetaTemplates from "./templates.meta.json";
 import committedConfirmation from "./templates.confirmation.meta.json";
+import committedRescheduled from "./templates.rescheduled.meta.json";
+import committedCancelled from "./templates.cancelled.meta.json";
 
 const SECRET = "test-secret-not-real";
 const NOW = new Date("2026-11-01T08:00:00Z");
@@ -289,6 +291,67 @@ describe("tw_booking_confirmation_v1 (t_4998b64c)", () => {
     expect(line).toContain('"lang":"ar"');
     expect(line).toContain("Consultation");
     expect(line).toContain("wamid.X");
+    log.mockRestore();
+  });
+});
+
+describe("tw_booking_rescheduled_v1 / tw_booking_cancelled_v1 (t_9497ddcc)", () => {
+  const booking = {
+    uid: UID,
+    title: "x",
+    eventTitle: "Consultation",
+    startTime: START,
+    hostName: "Dr Noor",
+    attendee: { name: "Sara", phone: "+971 52 558 5345", locale: "ar", timeZone: "Asia/Dubai" },
+  };
+
+  it("are UTILITY, en+ar, three body params, variables never last, committed json matches", () => {
+    const sets = [
+      [ALL_RESCHEDULED_TEMPLATES, committedRescheduled, "tw_booking_rescheduled_v1"],
+      [ALL_CANCELLED_TEMPLATES, committedCancelled, "tw_booking_cancelled_v1"],
+    ] as const;
+    for (const [all, committed, name] of sets) {
+      expect(all.map((t) => t.language)).toEqual(["en", "ar"]);
+      for (const t of all) {
+        expect(t.name).toBe(name);
+        expect(t.category).toBe("UTILITY");
+        expect(JSON.stringify(t)).not.toMatch(/offer|discount|sale|promo|%|free/i);
+        const text = (t.components[0] as { text: string }).text;
+        expect(text).toMatch(/\{\{1\}\}.*\{\{2\}\}.*\{\{3\}\}/s);
+        expect(text).not.toMatch(/\{\{\d\}\}\.?$/);
+      }
+      expect(committed).toEqual(JSON.parse(JSON.stringify(all)));
+    }
+  });
+
+  it("sends once per call with the booker's language, ledger tag and no buttons", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const fetchImpl = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: { wa_message_id: "wamid.N" } }) }));
+    const cfg = { apiUrl: "https://w.example", apiKey: "k", senderId: "1", payloadSecret: "s" };
+    expect(buildNoticeSend("cancelled", { ...booking, attendee: { ...booking.attendee, phone: null } })).toBeNull();
+    for (const [kind, name, lang] of [["rescheduled", "tw_booking_rescheduled_v1", "ar"], ["cancelled", "tw_booking_cancelled_v1", "en"]] as const) {
+      fetchImpl.mockClear();
+      const b = { ...booking, attendee: { ...booking.attendee, locale: lang } };
+      expect(await sendWhatsappNotice(kind, b, cfg, fetchImpl)).toBe("sent");
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      const sent = JSON.parse((fetchImpl.mock.calls[0] as unknown as [string, { body: string }])[1].body);
+      expect(sent.templateName).toBe(name);
+      expect(sent.languageCode).toBe(lang);
+      expect(sent.contact_no).toBe("971525585345");
+      expect(sent.biz_opaque_callback_data).toBe(`tw:${UID}`);
+      expect(sent.templateComponents).toHaveLength(1);
+      expect(sent.templateComponents[0].parameters.map((p: { text: string }) => p.text)).toEqual(["Dr Noor", "Consultation", expect.stringContaining("Asia/Dubai")]);
+    }
+    expect(log.mock.calls.map((c) => String(c[0])).join("\n")).toContain("wamid.N");
+    log.mockRestore();
+  });
+
+  it("a failed send reports failed, never throws; no config skips", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const cfg = { apiUrl: "https://w.example", apiKey: "k", senderId: "1", payloadSecret: "s" };
+    const bad = vi.fn(async () => ({ ok: false, status: 400, json: async () => ({}) }));
+    expect(await sendWhatsappNotice("cancelled", booking, cfg, bad)).toBe("failed");
+    expect(await sendWhatsappNotice("cancelled", booking, null)).toBe("skipped");
     log.mockRestore();
   });
 });

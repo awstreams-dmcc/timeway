@@ -1,0 +1,50 @@
+[
+  {
+    "name": "tw_booking_rescheduled_v1",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Your booking with {{1}} has been rescheduled: {{2}} is now on {{3}}. Please check your email for the updated details.",
+        "example": {
+          "body_text": [
+            [
+              "Gemora Clinic",
+              "Consultation",
+              "Tue 4 Nov, 10:00 (Asia/Riyadh)"
+            ]
+          ]
+        }
+      },
+      {
+        "type": "FOOTER",
+        "text": "Timeway"
+      }
+    ]
+  },
+  {
+    "name": "tw_booking_rescheduled_v1",
+    "language": "ar",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "تمت إعادة جدولة حجزك مع {{1}}: {{2}} أصبح بتاريخ {{3}}. يرجى مراجعة بريدك الإلكتروني للاطلاع على التفاصيل المحدّثة.",
+        "example": {
+          "body_text": [
+            [
+              "Gemora Clinic",
+              "Consultation",
+              "Tue 4 Nov, 10:00 (Asia/Riyadh)"
+            ]
+          ]
+        }
+      },
+      {
+        "type": "FOOTER",
+        "text": "Timeway"
+      }
+    ]
+  }
+]

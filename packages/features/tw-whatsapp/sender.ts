@@ -3,7 +3,10 @@ import process from "node:process";
 import { signButtonPayload, type ButtonAction } from "./payload";
 import {
   BUTTON_ORDER,
+  CANCELLED_TEMPLATE_NAME,
   CONFIRMATION_TEMPLATE_NAME,
+  RESCHEDULED_TEMPLATE_NAME,
+  noticeSendComponents,
   REMINDER_TEMPLATE_NAME,
   confirmationSendComponents,
   pickLang,
@@ -189,4 +192,83 @@ export async function sendWhatsappConfirmation(
     `tw-wa-confirmation whatsaff_response ${JSON.stringify({ status: res.status, ok: res.ok, messageId: res.messageId ?? null, sender: cfg.senderId, bookingUid: b.uid, ...renderedFields(body) })}`
   );
   return res.ok ? "sent" : "failed";
+}
+
+export type NoticeKind = "rescheduled" | "cancelled";
+
+/** Send body for a reschedule/cancel notice (t_9497ddcc); null when there is no usable phone. Language follows the booker. */
+export function buildNoticeSend(kind: NoticeKind, b: ReminderBooking): Record<string, unknown> | null {
+  const phone = normalizePhone(b.attendee.phone);
+  if (!phone) return null;
+  const lang = pickLang(b.attendee.locale);
+  return {
+    contact_no: phone,
+    messageType: "template",
+    templateName: kind === "rescheduled" ? RESCHEDULED_TEMPLATE_NAME : CANCELLED_TEMPLATE_NAME,
+    languageCode: lang,
+    templateComponents: noticeSendComponents({
+      business: b.hostName?.trim() || "Timeway",
+      title: b.eventTitle?.trim() || b.title,
+      when: formatWhen(b.startTime, b.attendee.timeZone, lang),
+    }),
+    biz_opaque_callback_data: `tw:${b.uid}`,
+  };
+}
+
+export async function sendWhatsappNotice(
+  kind: NoticeKind,
+  b: ReminderBooking,
+  cfg: WhatsaffConfig | null = whatsaffConfigFromEnv(),
+  fetchImpl?: FetchLike
+): Promise<"sent" | "skipped" | "failed"> {
+  if (!cfg) return "skipped";
+  const body = buildNoticeSend(kind, b);
+  if (!body) {
+    console.log(`tw-wa-${kind} send_skipped ${JSON.stringify({ reason: "no_usable_phone", bookingUid: b.uid })}`);
+    return "skipped";
+  }
+  const res = await whatsaffSend(cfg, body, fetchImpl);
+  console.log(
+    `tw-wa-${kind} whatsaff_response ${JSON.stringify({ status: res.status, ok: res.ok, messageId: res.messageId ?? null, sender: cfg.senderId, bookingUid: b.uid, ...renderedFields(body) })}`
+  );
+  return res.ok ? "sent" : "failed";
+}
+
+/** Shared by the reschedule and cancel handlers: maps a CalendarEvent to the first attendee's notice. Never throws. */
+export async function sendNoticeForEvent(
+  kind: NoticeKind,
+  evt: {
+    uid?: string | null;
+    title: string;
+    type?: string | null;
+    startTime: string;
+    organizer?: { name?: string | null } | null;
+    attendees?: Array<{ name?: string | null; phoneNumber?: string | null; timeZone: string; language?: { locale?: string | null } | null }>;
+    responses?: unknown;
+  },
+  cfg: WhatsaffConfig | null = whatsaffConfigFromEnv(),
+  fetchImpl?: FetchLike
+): Promise<"sent" | "skipped" | "failed"> {
+  const a = evt.attendees?.[0];
+  if (!cfg || !a || !evt.uid) return "skipped";
+  const responses = (evt.responses ?? {}) as Record<string, { value?: unknown } | undefined>;
+  const respPhone = responses.attendeePhoneNumber?.value;
+  return sendWhatsappNotice(
+    kind,
+    {
+      uid: evt.uid,
+      title: evt.title,
+      eventTitle: evt.type || null,
+      startTime: new Date(evt.startTime),
+      hostName: evt.organizer?.name ?? null,
+      attendee: {
+        name: a.name ?? null,
+        phone: a.phoneNumber ?? (typeof respPhone === "string" ? respPhone : null),
+        locale: a.language?.locale ?? null,
+        timeZone: a.timeZone,
+      },
+    },
+    cfg,
+    fetchImpl
+  );
 }
