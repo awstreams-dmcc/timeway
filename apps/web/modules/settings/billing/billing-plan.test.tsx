@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { computeSeatUsage } from "@calcom/features/tw-members/seats";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../../../packages/i18n/locales/ar/common.json";
@@ -354,5 +355,32 @@ describe("invoice list", () => {
   it("renders in Arabic", () => {
     render(<BillingPlan role="admin" plan={plan} invoices={invoices} locale="ar" t={tAr} />);
     expect(screen.getByTestId("billing-invoices").textContent).toContain("الفواتير");
+  });
+  it("J9: shows the seat line on billing (3 included, 5 used, 2 extra x $8) and none when unmetered", () => {
+    const seats = computeSeatUsage("pro", 5);
+    const { unmount } = render(
+      <BillingPlan
+        role="admin"
+        plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }}
+        seats={seats}
+        t={t}
+      />
+    );
+    expect(screen.getByTestId("billing-seats")).toBeTruthy();
+    expect(screen.getByTestId("billing-seats").textContent).toContain("3 included");
+    expect(screen.getByTestId("billing-seats").textContent).toContain("2 extra × $8");
+    unmount();
+    const ar = render(
+      <BillingPlan
+        role="admin"
+        plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }}
+        seats={seats}
+        t={tAr}
+      />
+    );
+    expect(screen.getByTestId("billing-seats").textContent).toContain("3 مضمّنة");
+    ar.unmount();
+    render(<BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} t={t} />);
+    expect(screen.queryByTestId("billing-seats")).toBeNull();
   });
 });

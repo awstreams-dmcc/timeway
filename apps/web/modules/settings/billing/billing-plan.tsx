@@ -1,6 +1,8 @@
+import type { SeatUsage } from "@calcom/features/tw-members/seats";
 import type { UsageMeter } from "@calcom/features/tw-whatsapp/delivery";
 import { type PlanView, planLabel } from "@lib/tw-billing/entitlement";
 import type { CurrentSubscription, InvoiceRow } from "@lib/tw-billing/passportBilling";
+import { seatLineText } from "~/members/seat-line";
 import { ManagePlanButton } from "./billing-actions";
 import { ChangePlan } from "./change-plan";
 import { formatDate, formatMoney } from "./format";
@@ -13,7 +15,9 @@ function Row({ id, label, value }: { id: string; label: string; value: string })
   return (
     <div className="flex justify-between gap-4 py-1.5 text-sm" data-testid={id}>
       <dt className="text-subtle">{label}</dt>
-      <dd className="text-emphasis font-medium">{value}</dd>
+      <dd className="text-emphasis font-medium">
+        <bdi>{value}</bdi>
+      </dd>
     </div>
   );
 }
@@ -26,6 +30,7 @@ export default function BillingPlan({
   invoices = [],
   trialEndsAt,
   meter = null,
+  seats = null,
   endsAt = null,
   checkoutReturned = false,
   locale = "en",
@@ -43,6 +48,8 @@ export default function BillingPlan({
   endsAt?: number | null;
   /** Delivered WhatsApp messages this month vs the plan allowance (WA-METER-b). */
   meter?: UsageMeter | null;
+  /** J9 seat line: included / used / extra x price (Passport plan, accepted members). */
+  seats?: SeatUsage | null;
   checkoutReturned?: boolean;
   /** App locale of the request (en, ar): dates and money are formatted in it. */
   locale?: string;
@@ -85,6 +92,7 @@ export default function BillingPlan({
         </p>
         <dl>
           <Row id="billing-status" label={t("tw_billing_status_label")} value={status} />
+          {seats && <Row id="billing-seats" label={t("tw_seats_label")} value={seatLineText(seats, t)} />}
           {sub && (
             <Row
               id="billing-interval"
