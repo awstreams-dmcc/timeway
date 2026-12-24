@@ -519,7 +519,7 @@ async function handler(input: CancelBookingInput, dependencies?: Dependencies) {
   }
 
   // t_9497ddcc: WhatsApp cancel notice to the booker (own try/catch inside; never fails the cancel).
-  await sendWhatsappNotice("cancelled", evt, bookingToDelete?.eventType?.metadata as EventTypeMetadata, log);
+  await sendWhatsappNotice("cancelled", evt, bookingToDelete?.eventType?.metadata as EventTypeMetadata, log, bookingToDelete?.eventType?.title);
   return {
     success: true,
     message: "Booking successfully cancelled.",

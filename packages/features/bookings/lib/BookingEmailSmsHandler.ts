@@ -31,7 +31,8 @@ export async function sendWhatsappNotice(
   kind: "rescheduled" | "cancelled",
   evt: CalendarEvent,
   metadata: EventTypeMetadata | undefined | null,
-  log: { error: (...args: unknown[]) => unknown }
+  log: { error: (...args: unknown[]) => unknown },
+  eventTypeTitle?: string | null
 ) {
   try {
     const { readWaSettings } = await import("@calcom/features/tw-whatsapp/settings");
@@ -39,7 +40,7 @@ export async function sendWhatsappNotice(
     const { sendNoticeForEvent, whatsaffConfigFromEnv } = await import("@calcom/features/tw-whatsapp/sender");
     const cfg = whatsaffConfigFromEnv();
     if (!cfg) return;
-    await sendNoticeForEvent(kind, evt, cfg);
+    await sendNoticeForEvent(kind, { ...evt, eventTypeTitle }, cfg);
   } catch (err) {
     log.error(`Failed to send WhatsApp booking ${kind} notice`, err);
   }

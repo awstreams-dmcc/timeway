@@ -241,6 +241,9 @@ export async function sendNoticeForEvent(
     uid?: string | null;
     title: string;
     type?: string | null;
+    eventTypeId?: number | null;
+    /** Real event-type title (never the slug in `type`). Resolved from eventTypeId when absent. */
+    eventTypeTitle?: string | null;
     startTime: string;
     organizer?: { name?: string | null } | null;
     attendees?: Array<{ name?: string | null; phoneNumber?: string | null; timeZone: string; language?: { locale?: string | null } | null }>;
@@ -251,6 +254,16 @@ export async function sendNoticeForEvent(
 ): Promise<"sent" | "skipped" | "failed"> {
   const a = evt.attendees?.[0];
   if (!cfg || !a || !evt.uid) return "skipped";
+  let eventTitle = evt.eventTypeTitle?.trim() || null;
+  if (!eventTitle && evt.eventTypeId) {
+    try {
+      const { default: prisma } = await import("@calcom/prisma");
+      const row = await prisma.eventType.findUnique({ where: { id: evt.eventTypeId }, select: { title: true } });
+      eventTitle = row?.title?.trim() || null;
+    } catch {
+      eventTitle = null; // falls back to the booking title in buildNoticeSend, never the slug
+    }
+  }
   const responses = (evt.responses ?? {}) as Record<string, { value?: unknown } | undefined>;
   const respPhone = responses.attendeePhoneNumber?.value;
   return sendWhatsappNotice(
@@ -258,7 +271,7 @@ export async function sendNoticeForEvent(
     {
       uid: evt.uid,
       title: evt.title,
-      eventTitle: evt.type || null,
+      eventTitle,
       startTime: new Date(evt.startTime),
       hostName: evt.organizer?.name ?? null,
       attendee: {
