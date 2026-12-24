@@ -19,6 +19,7 @@ import { OnboardingLayout } from "../../components/OnboardingLayout";
 import { OnboardingBrowserView } from "../../components/onboarding-browser-view";
 import { OnboardingContinuationPrompt } from "../../components/onboarding-continuation-prompt";
 import { useOnboardingStore } from "../../store/onboarding-store";
+import { resolvePersonalDefaults } from "./resolve-personal-defaults";
 
 type PersonalSettingsViewProps = {
   userEmail: string;
@@ -35,6 +36,7 @@ export const PersonalSettingsView = ({
   const { t } = useLocale();
   const { data: user } = trpc.viewer.me.get.useQuery();
   const { personalDetails, setPersonalDetails } = useOnboardingStore();
+  const claimPersonalDetails = useOnboardingStore((s) => s.claimPersonalDetails);
 
   const avatarRef = useRef<HTMLInputElement>(null);
   const [imageSrc, setImageSrc] = useState<string>("");
@@ -58,10 +60,26 @@ export const PersonalSettingsView = ({
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      name: personalDetails.name || userName || "",
-      bio: personalDetails.bio || "",
+      name: userName || "",
+      bio: "",
     },
   });
+
+  // The persisted store is per browser, so wait for hydration, drop another account's draft,
+  // then fill the form from this user's own draft or their session name.
+  const claimedFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (!user || claimedFor.current === user.id) return;
+    const apply = () => {
+      const s = useOnboardingStore.getState();
+      const defaults = resolvePersonalDefaults(s.personalDetails, s.personalDetailsOwnerId, user.id, userName);
+      claimPersonalDetails(user.id);
+      claimedFor.current = user.id;
+      form.reset(defaults);
+    };
+    if (useOnboardingStore.persist.hasHydrated()) return apply();
+    return useOnboardingStore.persist.onFinishHydration(apply);
+  }, [user, userName, claimPersonalDetails, form]);
 
   const utils = trpc.useUtils();
 
