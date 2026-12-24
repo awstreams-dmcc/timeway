@@ -197,6 +197,7 @@ describe("Cancel Booking", () => {
       },
       attendees: [
         {
+          name: booker.name,
           timeZone: "Asia/Kolkata",
           email: booker.email,
         },
@@ -327,6 +328,7 @@ describe("Cancel Booking", () => {
       },
       attendees: [
         {
+          name: booker.name,
           timeZone: "Asia/Kolkata",
           email: booker.email,
         },
