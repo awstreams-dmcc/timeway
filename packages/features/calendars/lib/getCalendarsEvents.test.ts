@@ -253,6 +253,78 @@ describe("getCalendarsEvents", () => {
       ]);
     });
 
+    it("skips a calendar whose availability call throws (invalid_grant) and still returns the other calendars", async () => {
+      const officeAvailability: EventBusyDate[] = [
+        { start: new Date(2010, 11, 2, 4), end: new Date(2010, 11, 2, 16) },
+      ];
+      mockGoogleGetAvailability.mockRejectedValueOnce(new Error("invalid_grant"));
+      mockOfficeGetAvailability.mockResolvedValueOnce(officeAvailability);
+      const warn = vi.spyOn(logger.constructor.prototype, "warn");
+
+      const selectedGoogleCalendar = buildSelectedCalendar({
+        credentialId: 100,
+        externalId: "externalId",
+        integration: "google_calendar",
+        userId: 200,
+        id: "g",
+      });
+      const selectedOfficeCalendar = buildSelectedCalendar({
+        credentialId: 101,
+        externalId: "externalId",
+        integration: "office365_calendar",
+        userId: 200,
+        id: "o",
+      });
+
+      const result = await getCalendarsEvents(
+        [
+          buildRegularCredential({ ...credential, type: "google_calendar" }),
+          buildRegularCredential({
+            ...credential,
+            id: 304,
+            type: "office365_calendar",
+            key: { access_token: "access", refresh_token: "refresh", expires_in: Date.now() + 86400 },
+          }),
+        ],
+        "2010-12-01",
+        "2010-12-04",
+        [selectedGoogleCalendar, selectedOfficeCalendar],
+        "slots"
+      );
+
+      expect(result).toEqual([
+        [],
+        officeAvailability.map((av) => ({ ...av, source: "exampleApp" })),
+      ]);
+      const skipLogs = warn.mock.calls.filter((c) => String(c[0]).includes("fail open"));
+      expect(skipLogs).toHaveLength(1);
+      expect(skipLogs[0][1]).toEqual({
+        credentialId: 303,
+        userId: 808,
+        type: "google_calendar",
+        errorName: "Error",
+      });
+      expect(JSON.stringify(skipLogs[0])).not.toContain("refresh token");
+    });
+
+    it("skips a calendar whose timezone availability call throws", async () => {
+      mockGoogleGetAvailabilityWithTimeZones.mockRejectedValueOnce(new Error("invalid_grant"));
+      const selectedGoogleCalendar = buildSelectedCalendar({
+        credentialId: 100,
+        externalId: "externalId",
+        integration: "google_calendar",
+        userId: 200,
+        id: "g",
+      });
+      const result = await getCalendarsEventsWithTimezones(
+        [buildRegularCredential({ ...credential, type: "google_calendar" })],
+        "2010-12-01",
+        "2010-12-04",
+        [selectedGoogleCalendar]
+      );
+      expect(result).toEqual([[]]);
+    });
+
     it("should return availability from multiple calendars", async () => {
       const googleAvailability: EventBusyDate[] = [
         {

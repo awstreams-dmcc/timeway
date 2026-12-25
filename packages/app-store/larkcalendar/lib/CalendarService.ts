@@ -13,6 +13,7 @@ import type {
 } from "@calcom/types/Calendar";
 import type { CredentialPayload } from "@calcom/types/Credential";
 
+import { invalidateCredential } from "../../_utils/invalidateCredential";
 import refreshOAuthTokens from "../../_utils/oauth/refreshOAuthTokens";
 import { handleLarkError, isExpired, LARK_HOST } from "../common";
 import type {
@@ -61,7 +62,8 @@ class LarkCalendarService implements Calendar {
     const refreshExpireDate = larkAuthCredentials.refresh_expires_date;
     const refreshToken = larkAuthCredentials.refresh_token;
     if (isExpired(refreshExpireDate) || !refreshToken) {
-      await prisma.credential.delete({ where: { id: credential.id } });
+      // Deleting the credential would cascade to the user's selected calendars; mark it invalid so reconnecting restores them.
+      await invalidateCredential(credential.id);
       throw new Error("Lark Calendar refresh token expired");
     }
     try {
