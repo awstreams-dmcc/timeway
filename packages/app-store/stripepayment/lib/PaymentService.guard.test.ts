@@ -142,6 +142,31 @@ describe("Stripe own-account guard (WC-TW-13 G3)", () => {
     expect(stripeMock.setupIntents.create).not.toHaveBeenCalled();
   });
 
+  it("persists the Stripe refund id and amount on the payment after a successful refund (t_07f9c630)", async () => {
+    stripeMock.refunds.create.mockResolvedValueOnce({
+      id: "re_3Uq8SBIAXNy4Hd8G0eU17MCT",
+      status: "succeeded",
+      amount: 1000,
+      currency: "usd",
+    });
+    prismaMock.payment.findFirst.mockResolvedValueOnce({
+      id: 1,
+      success: true,
+      refunded: false,
+      externalId: "pi_3Uq8SBIAXNy4Hd8G0VS7AQHA",
+      data: { stripeAccount: CONNECTED_ACCOUNT },
+    });
+    await BuildPaymentService(credentialFor(CONNECTED_ACCOUNT)).refund(1);
+    const update = prismaMock.payment.update.mock.calls[0][0];
+    expect(update.data.refunded).toBe(true);
+    expect(update.data.data).toMatchObject({
+      stripeAccount: CONNECTED_ACCOUNT,
+      refundId: "re_3Uq8SBIAXNy4Hd8G0eU17MCT",
+      refundAmount: 1000,
+      refundCurrency: "usd",
+    });
+  });
+
   it("refuses refund when the payment was recorded on the platform account", async () => {
     prismaMock.payment.findFirst.mockResolvedValue({
       id: 1,

@@ -411,6 +411,13 @@ class StripePaymentService implements IAbstractPaymentService {
         },
         data: {
           refunded: true,
+          // t_07f9c630: keep the Stripe refund reference/amount so the attendee cancellation email can state them
+          data: {
+            ...((payment.data as Record<string, unknown> | null) ?? {}),
+            refundId: refund.id,
+            refundAmount: refund.amount,
+            refundCurrency: refund.currency,
+          } as unknown as Prisma.InputJsonValue,
         },
       });
       return updatedPayment;
