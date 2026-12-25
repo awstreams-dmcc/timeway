@@ -15,6 +15,20 @@ const log = logger.getSubLogger({ prefix: ["getCalendarsEvents"] });
 
 const CALENDSO_ENCRYPTION_KEY = process.env.CALENDSO_ENCRYPTION_KEY || "";
 
+// A calendar that errors must not block the booking page: log once (ids and error name only, never token
+// values or error bodies), skip that credential and let the other calendars and bookings decide availability.
+const logCalendarSkipped = (
+  credential: Pick<CredentialForCalendarService, "id" | "userId" | "type"> | undefined,
+  error: unknown
+) => {
+  log.warn("Calendar availability failed, skipping this credential (fail open)", {
+    credentialId: credential?.id,
+    userId: credential?.userId,
+    type: credential?.type,
+    error: error instanceof Error ? error.message : "unknown error",
+  });
+};
+
 // only for Google Calendar for now
 export const getCalendarsEventsWithTimezones = async (
   withCredentials: CredentialForCalendarService[],
@@ -29,15 +43,20 @@ export const getCalendarsEventsWithTimezones = async (
 
   const calendarAndCredentialPairs = await Promise.all(
     calendarCredentials.map(async (credential) => {
-      const calendar = await getCalendar(credential, "slots");
-      return [calendar, credential] as const;
+      try {
+        const calendar = await getCalendar(credential, "slots");
+        return [calendar, credential] as const;
+      } catch (error) {
+        logCalendarSkipped(credential, error);
+        return [null, credential] as const;
+      }
     })
   );
 
   const calendars = calendarAndCredentialPairs.map(([calendar]) => calendar);
   const calendarToCredentialMap = new Map(calendarAndCredentialPairs);
 
-  const results = calendars.map(async (c, i) => {
+  const results = calendars.map(async (c, i): Promise<(EventBusyDate & { timeZone: string })[]> => {
     /** Filter out nulls */
     if (!c) return [];
     /** We rely on the index so we can match credentials with calendars */
@@ -70,14 +89,20 @@ export const getCalendarsEventsWithTimezones = async (
       log.info("Allowing getAvailability even without any selected calendars for Delegation Credential");
     }
     /** We extract external Ids so we don't cache too much */
-    const eventBusyDates =
-      (await c.getAvailabilityWithTimeZones?.({
-        dateFrom,
-        dateTo,
-        selectedCalendars: passedSelectedCalendars,
-        mode: "slots",
-        fallbackToPrimary: allowFallbackToPrimary,
-      })) || [];
+    let eventBusyDates: Awaited<ReturnType<NonNullable<typeof c.getAvailabilityWithTimeZones>>>;
+    try {
+      eventBusyDates =
+        (await c.getAvailabilityWithTimeZones?.({
+          dateFrom,
+          dateTo,
+          selectedCalendars: passedSelectedCalendars,
+          mode: "slots",
+          fallbackToPrimary: allowFallbackToPrimary,
+        })) || [];
+    } catch (error) {
+      logCalendarSkipped(credential ?? calendarCredentials[i], error);
+      return [];
+    }
 
     return eventBusyDates.map((event) => ({
       ...event,
@@ -121,15 +146,20 @@ const getCalendarsEvents = async (
         key = credential.key;
       }
 
-      const calendar = await getCalendar(
-        {
-          ...credential,
-          // use encrypted secret to get unencrypted calendar creds
-          key,
-        },
-        mode
-      );
-      return [calendar, credential] as const;
+      try {
+        const calendar = await getCalendar(
+          {
+            ...credential,
+            // use encrypted secret to get unencrypted calendar creds
+            key,
+          },
+          mode
+        );
+        return [calendar, credential] as const;
+      } catch (error) {
+        logCalendarSkipped(credential, error);
+        return [null, credential] as const;
+      }
     })
   );
 
@@ -181,13 +211,19 @@ const getCalendarsEvents = async (
         selectedCalendars: passedSelectedCalendars.map(getPiiFreeSelectedCalendar),
       })
     );
-    const eventBusyDates = await calendarService.getAvailability({
-      dateFrom,
-      dateTo,
-      selectedCalendars: passedSelectedCalendars,
-      mode,
-      fallbackToPrimary: allowFallbackToPrimary,
-    });
+    let eventBusyDates: EventBusyDate[];
+    try {
+      eventBusyDates = await calendarService.getAvailability({
+        dateFrom,
+        dateTo,
+        selectedCalendars: passedSelectedCalendars,
+        mode,
+        fallbackToPrimary: allowFallbackToPrimary,
+      });
+    } catch (error) {
+      logCalendarSkipped(credential ?? calendarCredentials[i], error);
+      return [];
+    }
     performance.mark("eventBusyDatesEnd");
     performance.measure(
       `[getAvailability for ${selectedCalendarIds.join(", ")}][$1]'`,

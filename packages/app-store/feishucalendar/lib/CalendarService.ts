@@ -13,6 +13,7 @@ import type {
 } from "@calcom/types/Calendar";
 import type { CredentialPayload } from "@calcom/types/Credential";
 
+import { invalidateCredential } from "../../_utils/invalidateCredential";
 import refreshOAuthTokens from "../../_utils/oauth/refreshOAuthTokens";
 import { handleFeishuError, isExpired, FEISHU_HOST } from "../common";
 import type {
@@ -61,7 +62,8 @@ class FeishuCalendarService implements Calendar {
     const refreshExpireDate = feishuAuthCredentials.refresh_expires_date;
     const refreshToken = feishuAuthCredentials.refresh_token;
     if (isExpired(refreshExpireDate) || !refreshToken) {
-      await prisma.credential.delete({ where: { id: credential.id } });
+      // Deleting the credential would cascade to the user's selected calendars; mark it invalid so reconnecting restores them.
+      await invalidateCredential(credential.id);
       throw new Error("Feishu Calendar refresh token expired");
     }
     try {
