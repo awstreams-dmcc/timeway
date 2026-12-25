@@ -1,6 +1,7 @@
 import { calendar_v3 } from "@googleapis/calendar";
 import { OAuth2Client, JWT } from "googleapis-common";
 
+import { sendRevokedCalendarCredentialEmail } from "@calcom/emails/integration-email-service";
 import { triggerDelegationCredentialErrorWebhook } from "@calcom/features/webhooks/lib/triggerDelegationCredentialErrorWebhook";
 import {
   CalendarAppDelegationCredentialClientIdNotAuthorizedError,
@@ -26,6 +27,9 @@ import { getGoogleAppKeys } from "./getGoogleAppKeys";
 
 type DelegatedTo = NonNullable<CredentialForCalendarServiceWithEmail["delegatedTo"]>;
 const log = logger.getSubLogger({ prefix: ["app-store/googlecalendar/lib/CalendarAuth"] });
+
+const getGoogleOAuthErrorCode = (error: unknown): string | undefined =>
+  (error as { response?: { data?: { error?: unknown } } })?.response?.data?.error as string | undefined;
 
 class MyGoogleOAuth2Client extends OAuth2Client {
   constructor(client_id: string, client_secret: string, redirect_uri: string) {
@@ -160,6 +164,21 @@ export class CalendarAuth {
     }
   };
 
+  /** One banner log line and one email, only on the valid -> invalid transition. Ids only, no tokens. */
+  private async notifyOwnerOfRevokedCredential() {
+    const { id, userId, user } = this.credential;
+    log.warn("Owner banner: Google Calendar credential revoked (invalid_grant), reconnect required", {
+      credentialId: id,
+      userId,
+    });
+    if (!user?.email) return;
+    try {
+      await sendRevokedCalendarCredentialEmail({ email: user.email, name: null });
+    } catch (e) {
+      log.error("Revoked credential email failed", { credentialId: id });
+    }
+  }
+
   private initAuthMechanism(credential: CredentialForCalendarServiceWithEmail) {
     const authStrategy = this.getAuthStrategy();
     const authManager = new OAuthManager({
@@ -204,7 +223,20 @@ export class CalendarAuth {
 
         if (!result || !result.tokenObject) {
           log.debug("Fetching new token object for my Google Auth");
-          const tokenFetchedResult = await this.refreshOAuthToken({ refreshToken });
+          let tokenFetchedResult;
+          try {
+            tokenFetchedResult = await this.refreshOAuthToken({ refreshToken });
+          } catch (error) {
+            // Classify on Google's response body, never on error name or message: the refresh failure
+            // reaches OAuthManager as a generic Error. Re-emit it as the 400 body isTokenObjectUnusable reads.
+            if (getGoogleOAuthErrorCode(error) === "invalid_grant") {
+              return new Response(JSON.stringify({ error: "invalid_grant" }), {
+                status: 400,
+                statusText: "Bad Request",
+              });
+            }
+            throw error;
+          }
           result = {
             tokenObject: tokenFetchedResult.res?.data ?? null,
             status: tokenFetchedResult.res?.status,
@@ -233,7 +265,10 @@ export class CalendarAuth {
         // So, a situation where access_token is invalid but refresh_token is valid should not happen
         return null;
       },
-      invalidateTokenObject: () => invalidateCredential(this.credential.id),
+      invalidateTokenObject: async () => {
+        const becameInvalid = await invalidateCredential(this.credential.id);
+        if (becameInvalid) await this.notifyOwnerOfRevokedCredential();
+      },
       expireAccessToken: async () => {
         await oAuthManagerHelper.markTokenAsExpired(this.credential);
       },

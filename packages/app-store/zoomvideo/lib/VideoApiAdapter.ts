@@ -460,7 +460,9 @@ const ZoomVideoApiAdapter = (credential: CredentialPayload): VideoApiAdapter => 
         }
         return null;
       },
-      invalidateTokenObject: () => invalidateCredential(credential.id),
+      invalidateTokenObject: async () => {
+        await invalidateCredential(credential.id);
+      },
       expireAccessToken: () => markTokenAsExpired(credential),
       updateTokenObject: async (newTokenObject) => {
         await prisma.credential.update({

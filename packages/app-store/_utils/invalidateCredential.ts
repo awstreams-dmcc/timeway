@@ -1,7 +1,8 @@
 import prisma from "@calcom/prisma";
 import type { CredentialPayload } from "@calcom/types/Credential";
 
-export const invalidateCredential = async (credentialId: CredentialPayload["id"]) => {
+/** Returns true only when this call flipped the credential from valid to invalid. */
+export const invalidateCredential = async (credentialId: CredentialPayload["id"]): Promise<boolean> => {
   const credential = await prisma.credential.findUnique({
     where: {
       id: credentialId,
@@ -17,5 +18,7 @@ export const invalidateCredential = async (credentialId: CredentialPayload["id"]
         invalid: true,
       },
     });
+    return !credential.invalid;
   }
+  return false;
 };

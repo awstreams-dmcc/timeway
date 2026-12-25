@@ -6,6 +6,7 @@ import { formatCalEvent } from "@calcom/lib/formatCalendarEvent";
 
 import BrokenIntegrationEmail from "./templates/broken-integration-email";
 import DisabledAppEmail from "./templates/disabled-app-email";
+import RevokedCalendarCredentialEmail from "./templates/revoked-calendar-credential-email";
 import SlugReplacementEmail from "./templates/slug-replacement-email";
 
 const sendEmail = (prepare: () => BaseEmail) => {
@@ -56,4 +57,14 @@ export const sendSlugReplacementEmail = async ({
   slug: string;
 }) => {
   await sendEmail(() => new SlugReplacementEmail(email, name, teamName, slug, t));
+};
+
+export const sendRevokedCalendarCredentialEmail = async ({
+  email,
+  name,
+}: {
+  email: string;
+  name: string | null;
+}) => {
+  await sendEmail(() => new RevokedCalendarCredentialEmail(email, name));
 };
