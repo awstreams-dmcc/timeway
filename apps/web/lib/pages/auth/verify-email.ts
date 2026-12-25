@@ -9,6 +9,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { joinInvitedOrg } from "@lib/tw-invite";
 import { buildVerifiedSignInUrl } from "@calcom/features/auth/lib/verifiedSignInUrl";
 import { z } from "zod";
+import { sendWelcomeEmailOnce } from "@lib/tw-welcome-email";
 
 const verifySchema = z.object({
   token: z.string(),
@@ -161,6 +162,9 @@ async function verifyEmailHandler(req: NextApiRequest, res: NextApiResponse) {
       emailVerified: new Date(),
     },
   });
+
+  // Welcome email: once per user, after the verification mail has done its job. Never blocks the redirect.
+  await sendWelcomeEmailOnce({ id: user.id, name: user.name, email: user.email, locale: user.locale });
 
   // Org member invite carried through sign-up: join the inviting org with the invited role, then land in it.
   if (inviteToken) {

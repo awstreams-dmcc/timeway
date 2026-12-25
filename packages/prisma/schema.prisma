@@ -414,6 +414,8 @@ model User {
   /// @zod.import(["import { emailSchema } from '../../zod-utils'"]).custom.use(emailSchema)
   email               String
   emailVerified       DateTime?
+  /// TW-WELCOME-EMAIL: set once when the welcome email is claimed; existing verified users backfilled so they never get it.
+  welcomeEmailSentAt  DateTime?
   password            UserPassword?
   bio                 String?
   avatarUrl           String?
