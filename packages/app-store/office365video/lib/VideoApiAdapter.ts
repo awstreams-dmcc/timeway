@@ -117,7 +117,9 @@ const TeamsVideoApiAdapter = (credential: CredentialForCalendarServiceWithTenant
       // TODO: Implement this
       return null;
     },
-    invalidateTokenObject: () => oAuthManagerHelper.invalidateCredential(credential.id),
+    invalidateTokenObject: async () => {
+      await oAuthManagerHelper.invalidateCredential(credential.id);
+    },
     expireAccessToken: () => oAuthManagerHelper.markTokenAsExpired(credential),
     updateTokenObject: (tokenObject) => {
       if (!credential.delegatedTo) {

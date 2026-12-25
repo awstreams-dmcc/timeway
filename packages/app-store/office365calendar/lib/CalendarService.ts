@@ -110,7 +110,9 @@ class Office365CalendarService implements Calendar {
         return null;
       },
 
-      invalidateTokenObject: () => oAuthManagerHelper.invalidateCredential(credential.id),
+      invalidateTokenObject: async () => {
+        await oAuthManagerHelper.invalidateCredential(credential.id);
+      },
       expireAccessToken: () => oAuthManagerHelper.markTokenAsExpired(credential),
       updateTokenObject: (tokenObject) => {
         if (!credential.delegatedTo) {

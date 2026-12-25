@@ -43,7 +43,9 @@ export async function getOffice365AccessToken(credential: CredentialForCalendarS
     },
     isTokenObjectUnusable: async () => null,
     isAccessTokenUnusable: async () => null,
-    invalidateTokenObject: () => oAuthManagerHelper.invalidateCredential(credential.id),
+    invalidateTokenObject: async () => {
+      await oAuthManagerHelper.invalidateCredential(credential.id);
+    },
     expireAccessToken: () => oAuthManagerHelper.markTokenAsExpired(credential),
     updateTokenObject: (tokenObject) =>
       oAuthManagerHelper.updateTokenObject({ tokenObject, credentialId: credential.id }),

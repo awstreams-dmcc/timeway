@@ -125,7 +125,9 @@ class PipedriveCrmService implements CRM {
         }
         return null;
       },
-      invalidateTokenObject: () => invalidateCredential(credential.id),
+      invalidateTokenObject: async () => {
+        await invalidateCredential(credential.id);
+      },
       expireAccessToken: () => markTokenAsExpired(credential),
       updateTokenObject: async (newTokenObject) => {
         // Update api_domain in instance if it changed
