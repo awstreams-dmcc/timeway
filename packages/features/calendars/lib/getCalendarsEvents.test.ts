@@ -302,7 +302,7 @@ describe("getCalendarsEvents", () => {
         credentialId: 303,
         userId: 808,
         type: "google_calendar",
-        error: "invalid_grant",
+        errorName: "Error",
       });
       expect(JSON.stringify(skipLogs[0])).not.toContain("refresh token");
     });

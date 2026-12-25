@@ -25,7 +25,7 @@ const logCalendarSkipped = (
     credentialId: credential?.id,
     userId: credential?.userId,
     type: credential?.type,
-    error: error instanceof Error ? error.message : "unknown error",
+    errorName: error instanceof Error ? error.name : "UnknownError",
   });
 };
 
