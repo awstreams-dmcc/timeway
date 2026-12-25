@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { WELCOME_FEATURES } from "./welcomeFeatures";
+import { WELCOME_FEATURES, welcomeFeaturesFor } from "./welcomeFeatures";
 
 const en = JSON.parse(
   readFileSync(path.resolve(__dirname, "../../../../../packages/i18n/locales/en/common.json"), "utf8")
@@ -36,5 +36,21 @@ describe("welcome modal feature list", () => {
     ]) {
       expect(ar[k], k).toBeTruthy();
     }
+  });
+  it("Free does not promise unlimited calendars or event types, and states the plan limits (EN+AR)", () => {
+    const ar = JSON.parse(
+      readFileSync(path.resolve(__dirname, "../../../../../packages/i18n/locales/ar/common.json"), "utf8")
+    ) as Record<string, string>;
+    const free = welcomeFeaturesFor("free");
+    expect(free).not.toContain("unlimited_calendars");
+    expect(free).not.toContain("unlimited_event_types");
+    expect(free[0]).toBe("onboarding_plan_free_description");
+    expect(en.onboarding_plan_free_description).toContain("1 seat, 1 booking page");
+    for (const k of free) expect(en[k], k).toBeTruthy();
+    expect(ar.onboarding_plan_free_description).toContain("صفحة حجز واحدة");
+  });
+  it("paid and unknown plans keep the full list", () => {
+    for (const p of ["pro", "team", undefined, null])
+      expect(welcomeFeaturesFor(p)).toEqual([...WELCOME_FEATURES]);
   });
 });

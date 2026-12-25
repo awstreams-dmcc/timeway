@@ -9,7 +9,7 @@ import { Dialog, DialogContent } from "@calcom/ui/components/dialog";
 import { Logo } from "@calcom/ui/components/logo";
 import { CheckIcon, UserIcon } from "@coss/ui/icons";
 
-import { WELCOME_FEATURES } from "./welcomeFeatures";
+import { welcomeFeaturesFor } from "./welcomeFeatures";
 import { useWelcomeToTimewayModal } from "../hooks/useWelcomeToTimewayModal";
 
 export function WelcomeToTimewayModal() {
@@ -88,7 +88,9 @@ export function WelcomeToTimewayModal() {
           </div>
 
           <div className="mb-2 flex flex-col gap-3">
-            {WELCOME_FEATURES.map((feature) => (
+            {welcomeFeaturesFor(
+              (me?.metadata as { selectedPlan?: unknown } | null | undefined)?.selectedPlan
+            ).map((feature) => (
               <div key={feature} className="flex items-start gap-2">
                 <CheckIcon className="text-muted mt-0.5 h-4 w-4 shrink-0" />
                 <span className="text-default text-sm font-medium leading-tight">{t(feature)}</span>
