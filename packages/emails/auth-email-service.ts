@@ -9,6 +9,9 @@ import AttendeeVerifyEmail from "./templates/attendee-verify-email";
 import type { ChangeOfEmailVerifyLink } from "./templates/change-account-email-verify";
 import ChangeOfEmailVerifyEmail from "./templates/change-account-email-verify";
 
+import type { WelcomeEmailProps } from "./src/templates/WelcomeEmail";
+import WelcomeEmail from "./templates/welcome-email";
+
 const sendEmail = (prepare: () => BaseEmail) => {
   return new Promise((resolve, reject) => {
     try {
@@ -34,4 +37,8 @@ export const sendEmailVerificationCode = async (verificationInput: EmailVerifyCo
 
 export const sendChangeOfEmailVerificationLink = async (verificationInput: ChangeOfEmailVerifyLink) => {
   await sendEmail(() => new ChangeOfEmailVerifyEmail(verificationInput));
+};
+
+export const sendWelcomeEmail = async (input: WelcomeEmailProps) => {
+  await sendEmail(() => new WelcomeEmail(input));
 };
