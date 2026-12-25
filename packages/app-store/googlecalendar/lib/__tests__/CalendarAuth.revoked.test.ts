@@ -60,4 +60,16 @@ describe("revoked Google refresh token", () => {
     expect(row?.invalid).toBe(false);
     expect(sendEmail).not.toHaveBeenCalled();
   });
+
+  test("repeat invalid_grant on an already-invalid credential sends no second email", async () => {
+    const { auth, credential } = await revokedAuth();
+    await prismock.credential.update({ where: { id: credential.id }, data: { invalid: false } });
+    for (let i = 0; i < 2; i++) {
+      failNextRefreshWith(
+        Object.assign(new Error("boom"), { response: { data: { error: "invalid_grant" } } })
+      );
+      await auth.getClient().catch(() => undefined);
+    }
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
 });
