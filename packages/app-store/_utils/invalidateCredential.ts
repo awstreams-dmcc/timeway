@@ -1,24 +1,16 @@
 import prisma from "@calcom/prisma";
 import type { CredentialPayload } from "@calcom/types/Credential";
 
-/** Returns true only when this call flipped the credential from valid to invalid. */
+/**
+ * Atomically flips a credential from valid to invalid with a single conditional UPDATE.
+ * Returns true only when this call changed a row; false if the credential was already
+ * invalid or does not exist. Callers send the owner notification only on true, so
+ * concurrent invalidations of the same credential produce one email.
+ */
 export const invalidateCredential = async (credentialId: CredentialPayload["id"]): Promise<boolean> => {
-  const credential = await prisma.credential.findUnique({
-    where: {
-      id: credentialId,
-    },
+  const { count } = await prisma.credential.updateMany({
+    where: { id: credentialId, invalid: false },
+    data: { invalid: true },
   });
-
-  if (credential) {
-    await prisma.credential.update({
-      where: {
-        id: credentialId,
-      },
-      data: {
-        invalid: true,
-      },
-    });
-    return !credential.invalid;
-  }
-  return false;
+  return count > 0;
 };
