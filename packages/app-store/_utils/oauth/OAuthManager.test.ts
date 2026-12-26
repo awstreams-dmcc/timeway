@@ -383,6 +383,27 @@ describe("Credential Sync Disabled", () => {
       });
     });
 
+    test("an unusable token object on refresh calls invalidateTokenObject exactly once", async () => {
+      const invalidateTokenObject = vi.fn();
+      const expireAccessToken = vi.fn();
+      const updateTokenObject = vi.fn();
+      const auth = new OAuthManager({
+        credentialSyncVariables: useCredentialSyncVariables,
+        resourceOwner: { type: "user", id: 1 },
+        appSlug: "demo-app",
+        currentTokenObject: getDummyTokenObject({ refresh_token: "REFRESH_TOKEN", expiry_date: 0 }),
+        fetchNewTokenObject: async () => generateJsonResponse({ json: { error: "invalid_grant" }, status: 400 }),
+        isTokenObjectUnusable: async () => ({ reason: "invalid_grant" }),
+        isAccessTokenUnusable: async () => null,
+        invalidateTokenObject,
+        updateTokenObject,
+        expireAccessToken,
+      });
+      await auth.getTokenObjectOrFetch().catch(() => undefined);
+      expect(invalidateTokenObject).toHaveBeenCalledTimes(1);
+      expect(expireAccessToken).not.toHaveBeenCalled();
+    });
+
     test("If fetchNewTokenObject returns null then auth.getTokenObjectOrFetch would throw error", async () => {
       const userId = 1;
       const invalidateTokenObject = vi.fn();

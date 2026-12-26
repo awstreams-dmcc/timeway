@@ -136,7 +136,17 @@ export class SelectedCalendarRepository implements ISelectedCalendarRepository {
       where: {
         integration: { in: integrations },
         syncSubscribedAt: { not: null },
-        ...(staleBefore ? { OR: [{ syncedAt: null }, { syncedAt: { lt: staleBefore } }] } : {}),
+        AND: [
+          // An invalid credential (revoked/unusable token) cannot refresh: do not retry it every tick.
+          // Calendars without a credential row (delegation credential) stay in.
+          {
+            OR: [
+              { credentialId: null },
+              { credential: { OR: [{ invalid: false }, { invalid: null }] } },
+            ],
+          },
+          ...(staleBefore ? [{ OR: [{ syncedAt: null }, { syncedAt: { lt: staleBefore } }] }] : []),
+        ],
       },
       orderBy: { syncedAt: { sort: "asc", nulls: "first" } },
       take,
