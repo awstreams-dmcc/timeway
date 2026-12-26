@@ -31,6 +31,24 @@ const log = logger.getSubLogger({ prefix: ["app-store/googlecalendar/lib/Calenda
 const getGoogleOAuthErrorCode = (error: unknown): string | undefined =>
   (error as { response?: { data?: { error?: unknown } } })?.response?.data?.error as string | undefined;
 
+/**
+ * Recognise a revoked refresh token. Google's body (error=invalid_grant) is authoritative when present.
+ * When the body is empty ({}), fall back to other signals: the HTTP status of the token endpoint response
+ * (400 = bad grant; 401 invalid_client, 5xx and network errors with no response are NOT revocations)
+ * and the error message when Gaxios copies the code into it. A body naming any other code is never a revocation.
+ */
+export const isGoogleRevokedGrantError = (error: unknown): boolean => {
+  const e = error as
+    | { message?: unknown; code?: unknown; status?: unknown; response?: { status?: unknown; data?: unknown } }
+    | null
+    | undefined;
+  const bodyCode = getGoogleOAuthErrorCode(error);
+  if (typeof bodyCode === "string" && bodyCode.length > 0) return bodyCode === "invalid_grant";
+  if (typeof e?.message === "string" && /\binvalid_grant\b/.test(e.message)) return true;
+  const status = Number(e?.response?.status ?? e?.status ?? e?.code);
+  return status === 400 && e?.response !== undefined;
+};
+
 class MyGoogleOAuth2Client extends OAuth2Client {
   constructor(client_id: string, client_secret: string, redirect_uri: string) {
     super({
@@ -227,9 +245,9 @@ export class CalendarAuth {
           try {
             tokenFetchedResult = await this.refreshOAuthToken({ refreshToken });
           } catch (error) {
-            // Classify on Google's response body, never on error name or message: the refresh failure
-            // reaches OAuthManager as a generic Error. Re-emit it as the 400 body isTokenObjectUnusable reads.
-            if (getGoogleOAuthErrorCode(error) === "invalid_grant") {
+            // The refresh failure reaches OAuthManager as a generic Error (name "Error"), and Google's body may be
+            // empty, so classify on body, message and status (isGoogleRevokedGrantError). Re-emit it as the 400 body isTokenObjectUnusable reads.
+            if (isGoogleRevokedGrantError(error)) {
               return new Response(JSON.stringify({ error: "invalid_grant" }), {
                 status: 400,
                 statusText: "Bad Request",

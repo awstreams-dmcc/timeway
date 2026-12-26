@@ -52,6 +52,34 @@ describe("revoked Google refresh token", () => {
     expect(sendEmail).toHaveBeenCalledWith({ email: "owner@example.com", name: null });
   });
 
+  test.each([
+    ["empty body, 400 response", Object.assign(new Error("Request failed"), { response: { status: 400, data: {} } })],
+    ["no data at all, 400 response", Object.assign(new Error("Request failed"), { response: { status: 400 } })],
+    ["empty body, message carries code", Object.assign(new Error("invalid_grant"), { response: { data: {} } })],
+  ])("%s marks credential invalid and notifies once", async (_n, err) => {
+    const { auth, credential } = await revokedAuth();
+    await prismock.credential.update({ where: { id: credential.id }, data: { invalid: false } });
+    failNextRefreshWith(err);
+    await auth.getClient().catch(() => undefined);
+    const row = await prismock.credential.findUnique({ where: { id: credential.id } });
+    expect(row?.invalid).toBe(true);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ["500 empty body", Object.assign(new Error("x"), { response: { status: 500, data: {} } })],
+    ["401 empty body", Object.assign(new Error("x"), { response: { status: 401, data: {} } })],
+    ["400 with other code", Object.assign(new Error("x"), { response: { status: 400, data: { error: "invalid_request" } } })],
+    ["network error, no response", Object.assign(new Error("ECONNRESET"), { code: "ECONNRESET" })],
+  ])("%s does not invalidate or email", async (_n, err) => {
+    const { auth, credential } = await revokedAuth();
+    failNextRefreshWith(err);
+    await auth.getClient().catch(() => undefined);
+    const row = await prismock.credential.findUnique({ where: { id: credential.id } });
+    expect(row?.invalid).toBe(false);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
   test("non invalid_grant failure does not invalidate or email", async () => {
     const { auth, credential } = await revokedAuth();
     failNextRefreshWith(new Error("ETIMEDOUT"));
