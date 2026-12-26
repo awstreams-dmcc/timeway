@@ -66,6 +66,36 @@ describe("revoked Google refresh token", () => {
     expect(sendEmail).toHaveBeenCalledTimes(1);
   });
 
+  test("exact shape captured from a real Google revoke (GaxiosError, message invalid_grant, status 400, body error+description)", async () => {
+    // Captured 2026-12-26 by running OAuth2Client.refreshToken against revoked credential 11 (info+soak-g2).
+    // ownKeys: stack, message, config, response, error, status; response.data = { error, error_description }.
+    const { auth, credential } = await revokedAuth();
+    await prismock.credential.update({ where: { id: credential.id }, data: { invalid: false } });
+    failNextRefreshWith(
+      Object.assign(new Error("invalid_grant"), {
+        status: 400,
+        response: {
+          status: 400,
+          data: { error: "invalid_grant", error_description: "Token has been expired or revoked." },
+        },
+      })
+    );
+    await auth.getClient().catch(() => undefined);
+    const row = await prismock.credential.findUnique({ where: { id: credential.id } });
+    expect(row?.invalid).toBe(true);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  test("bare Error with only message invalid_grant and status 400 (no response object) is detected", async () => {
+    const { auth, credential } = await revokedAuth();
+    await prismock.credential.update({ where: { id: credential.id }, data: { invalid: false } });
+    failNextRefreshWith(Object.assign(new Error("invalid_grant"), { status: 400 }));
+    await auth.getClient().catch(() => undefined);
+    const row = await prismock.credential.findUnique({ where: { id: credential.id } });
+    expect(row?.invalid).toBe(true);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
   test.each([
     ["500 empty body", Object.assign(new Error("x"), { response: { status: 500, data: {} } })],
     ["401 empty body", Object.assign(new Error("x"), { response: { status: 401, data: {} } })],
