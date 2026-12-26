@@ -290,6 +290,33 @@ describe("SelectedCalendarRepository", () => {
     });
   });
 
+  describe("findForReconciliation", () => {
+    it("excludes calendars whose credential is invalid", async () => {
+      vi.mocked(mockPrismaClient.selectedCalendar.findMany).mockResolvedValue([]);
+      const staleBefore = new Date("2026-01-01T00:00:00Z");
+      await repository.findForReconciliation({ integrations: ["google_calendar"], staleBefore, take: 5 });
+      expect(mockPrismaClient.selectedCalendar.findMany).toHaveBeenCalledWith({
+        where: {
+          integration: { in: ["google_calendar"] },
+          syncSubscribedAt: { not: null },
+          AND: [
+            { OR: [{ credentialId: null }, { credential: { OR: [{ invalid: false }, { invalid: null }] } }] },
+            { OR: [{ syncedAt: null }, { syncedAt: { lt: staleBefore } }] },
+          ],
+        },
+        orderBy: { syncedAt: { sort: "asc", nulls: "first" } },
+        take: 5,
+      });
+    });
+
+    it("keeps the invalid-credential filter without staleBefore", async () => {
+      vi.mocked(mockPrismaClient.selectedCalendar.findMany).mockResolvedValue([]);
+      await repository.findForReconciliation({ integrations: ["google_calendar"], take: 5 });
+      const arg = vi.mocked(mockPrismaClient.selectedCalendar.findMany).mock.calls[0][0] as any;
+      expect(arg.where.AND).toHaveLength(1);
+    });
+  });
+
   describe("updateSyncStatus", () => {
     test("should update sync status", async () => {
       const updateData: Pick<
