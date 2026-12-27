@@ -216,7 +216,6 @@ export async function handlePaymentSuccess(params: {
     } else if (areEmailsEnabled) {
       await sendScheduledEmailsAndSMS({ ...evt }, undefined, undefined, undefined, eventType.metadata);
     }
-    if (isConfirmed) await sendWhatsappBookingConfirmation(evt, eventType.metadata, log);
   } finally {
     // Sent after the booking emails: the test email helper (and most inboxes) treat the first mail as the confirmation.
     if (areEmailsEnabled) {

@@ -335,4 +335,21 @@ describe("handlePaymentSuccess", () => {
     ).rejects.toThrow();
     expect(sendWhatsappBookingConfirmation).not.toHaveBeenCalled();
   });
+  it("does not send the WhatsApp confirmation again when the booking was already ACCEPTED before payment", async () => {
+    vi.mocked(getBooking).mockResolvedValue({
+      booking: { ...mockBooking, status: BookingStatus.ACCEPTED },
+      user: mockUser,
+      evt: mockEvt,
+      eventType: mockEventType,
+    } as any);
+    await expect(
+      handlePaymentSuccess({
+        paymentId: mockPaymentId,
+        appSlug: "stripe",
+        bookingId: mockBookingId,
+        traceContext: mockTraceContext,
+      })
+    ).rejects.toThrow();
+    expect(sendWhatsappBookingConfirmation).not.toHaveBeenCalled();
+  });
 });
