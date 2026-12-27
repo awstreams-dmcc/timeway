@@ -189,6 +189,7 @@ describe("button handler mapping", () => {
     expect(await handleButtonEvent(ev("cancel", "971500000000"), SECRET, d)).toEqual({ status: "rejected", reason: "sender_mismatch" });
     const late = { ...d, now: () => START };
     expect(await handleButtonEvent(ev("cancel"), SECRET, late)).toEqual({ status: "rejected", reason: "expired" });
+    expect(d.reply).toHaveBeenLastCalledWith(phone, "This booking time has already passed.");
     const other = signButtonPayload({ action: "cancel", bookingUid: "missing", expiresAt: START }, SECRET);
     expect(await handleButtonEvent({ interactive_id: other, senderNumber: phone }, SECRET, d)).toEqual({ status: "rejected", reason: "booking_not_found" });
     expect(d.cancel).not.toHaveBeenCalled();

@@ -60,7 +60,7 @@ const TEXT: Record<
     cancelled: "Your booking has been cancelled.",
     alreadyCancelled: "This booking is already cancelled.",
     reschedule: (url) => `Pick a new time here: ${url}`,
-    expired: "This reminder has expired. Please use the link in your booking email.",
+    expired: "This booking time has already passed.",
   },
   ar: {
     confirmed: "شكراً لك، تم تأكيد موعدك.",
