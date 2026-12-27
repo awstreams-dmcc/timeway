@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderOrgInviteEmail } from "./brandedEmail";
+import { renderOrgInviteEmail, renderPaymentReceiptEmail } from "./brandedEmail";
 import { resolveEmailLocale } from "./emailStrings";
 
 const base = {
@@ -54,5 +54,50 @@ describe("renderOrgInviteEmail", () => {
     const r = renderOrgInviteEmail({ ...base, orgName: "AWstreams QA" });
     expect(r.html).toContain("Join AWstreams QA on Timeway</h1>");
     expect(r.text.split("\n")[0]).toBe("Join AWstreams QA on Timeway");
+  });
+});
+
+describe("renderPaymentReceiptEmail", () => {
+  const pay = {
+    amount: 15000,
+    currency: "aed",
+    eventTitle: "Strategy <i>call</i>",
+    startTime: "2026-12-30T10:00:00Z",
+    endTime: "2026-12-30T10:30:00Z",
+    timeZone: "Asia/Dubai",
+    hostName: "Sara Ali",
+    reference: "pi_3Qabc123",
+    bookingUrl: "https://app.timeway.co/booking/uid123?changes=true",
+    baseUrl: "https://app.timeway.co",
+  };
+  it("English: logo, amount, event/time/zone, host, reference, View booking button", () => {
+    const r = renderPaymentReceiptEmail(pay);
+    expect(r.locale).toBe("en");
+    expect(r.html).toContain('dir="ltr"');
+    expect(r.html).toContain("/emails/timeway-logo.png");
+    expect(r.html).toContain("Payment received");
+    expect(r.html).toMatch(/AED\s?150\.00/);
+    expect(r.html).toContain("14:00 - 14:30");
+    expect(r.html).toContain("Asia/Dubai");
+    expect(r.html).toContain("Sara Ali");
+    expect(r.html).toContain("pi_3Qabc123");
+    expect(r.html).toContain("View booking");
+    expect(r.html).toContain(pay.bookingUrl);
+    expect(r.html).not.toContain("<i>call</i>");
+    expect(r.text).toContain("pi_3Qabc123");
+  });
+  it("Arabic: rtl, lang ar, Arabic copy, LTR-isolated amount and reference", () => {
+    const r = renderPaymentReceiptEmail({ ...pay, recipientLocale: "ar" });
+    expect(r.locale).toBe("ar");
+    expect(r.html).toContain('dir="rtl"');
+    expect(r.html).toContain('lang="ar"');
+    expect(r.html).toContain("تم استلام الدفعة");
+    expect(r.html).toContain("عرض الحجز");
+    expect(r.html).toContain("direction:ltr;unicode-bidi:embed");
+  });
+  it("omits reference row when absent and never renders a non-http link", () => {
+    const r = renderPaymentReceiptEmail({ ...pay, reference: null, bookingUrl: "javascript:alert(1)" });
+    expect(r.html).not.toContain("Reference");
+    expect(r.html).not.toMatch(/href="javascript:/);
   });
 });
