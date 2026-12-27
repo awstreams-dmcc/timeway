@@ -2,7 +2,7 @@
 
 Branded shell: `packages/emails/lib/brand/brandedEmail.ts` (logo, Ink #16395E / Seafoam #79BBAE / Paper #F8F8F4, RTL for Arabic, legal footer). Copy: `emailStrings.ts` (EN/AR). Locale: recipient's saved locale; inviter's locale for a brand-new address; else English.
 
-Templates on the shell: org member invite (this PR; screenshots `org-invite-en.png`, `org-invite-ar.png`). Remaining mails are listed in the audit on card t_acb05de3.
+Templates on the shell: org member invite (this PR; screenshots `org-invite-en.png`, `org-invite-ar.png`). Payment received receipt (t_5b6daaaf; screenshots `payment-received-en.png`, `payment-received-ar.png`). Remaining mails are listed in the audit on card t_acb05de3.
 
 ## Audit of outbound mail (at f06c44e)
 
