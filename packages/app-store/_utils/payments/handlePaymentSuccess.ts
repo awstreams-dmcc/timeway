@@ -3,6 +3,7 @@ import { sendPaymentReceiptEmail, sendScheduledEmailsAndSMS } from "@calcom/emai
 import { doesBookingRequireConfirmation } from "@calcom/features/bookings/lib/doesBookingRequireConfirmation";
 import EventManager, { placeholderCreatedEvent } from "@calcom/features/bookings/lib/EventManager";
 import { getAllCredentialsIncludeServiceAccountKey } from "@calcom/features/bookings/lib/getAllCredentialsForUsersOnEvent/getAllCredentials";
+import { sendWhatsappBookingConfirmation } from "@calcom/features/bookings/lib/BookingEmailSmsHandler";
 import { handleBookingRequested } from "@calcom/features/bookings/lib/handleBookingRequested";
 import { handleConfirmation } from "@calcom/features/bookings/lib/handleConfirmation";
 import { getBooking } from "@calcom/features/bookings/lib/payment/getBooking";
@@ -203,6 +204,8 @@ export async function handlePaymentSuccess(params: {
           platformClientParams,
           traceContext: updatedTraceContext,
         });
+        // t_f52d1766: paid bookings get the same WhatsApp confirmation as free ones.
+        await sendWhatsappBookingConfirmation(evt, eventType.metadata, log);
       } else {
         await handleBookingRequested({
           evt,

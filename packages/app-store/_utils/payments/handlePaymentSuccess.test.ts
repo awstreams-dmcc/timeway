@@ -48,6 +48,9 @@ vi.mock("@calcom/features/platform-oauth-client/get-platform-params");
 vi.mock("@calcom/features/bookings/lib/handleConfirmation");
 vi.mock("@calcom/features/bookings/lib/handleBookingRequested");
 vi.mock("@calcom/emails/email-manager");
+vi.mock("@calcom/features/bookings/lib/BookingEmailSmsHandler", () => ({
+  sendWhatsappBookingConfirmation: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("@calcom/lib/tracing/factory");
 vi.mock("@calcom/lib/logger", () => ({
   default: {
@@ -80,6 +83,7 @@ vi.mock("@calcom/features/calendars/lib/CalendarManager", () => ({
   deleteEvent: vi.fn().mockResolvedValue({}),
 }));
 
+import { sendWhatsappBookingConfirmation } from "@calcom/features/bookings/lib/BookingEmailSmsHandler";
 import { getBooking } from "@calcom/features/bookings/lib/payment/getBooking";
 import getWebhooks from "@calcom/features/webhooks/lib/getWebhooks";
 import { WebhookVersion } from "@calcom/features/webhooks/lib/interface/IWebhookRepository";
@@ -298,5 +302,54 @@ describe("handlePaymentSuccess", () => {
         }),
       })
     );
+  });
+
+  // t_f52d1766: paid bookings send tw_booking_confirmation_v1 on payment-succeeded.
+  it("sends the WhatsApp confirmation once when a paid booking is confirmed", async () => {
+    await expect(
+      handlePaymentSuccess({
+        paymentId: mockPaymentId,
+        appSlug: "stripe",
+        bookingId: mockBookingId,
+        traceContext: mockTraceContext,
+      })
+    ).rejects.toThrow();
+    expect(sendWhatsappBookingConfirmation).toHaveBeenCalledTimes(1);
+    expect(sendWhatsappBookingConfirmation).toHaveBeenCalledWith(mockEvt, mockEventType.metadata, expect.anything());
+  });
+
+  it("does not send the WhatsApp confirmation when the booking still requires host confirmation", async () => {
+    vi.mocked(getBooking).mockResolvedValue({
+      booking: { ...mockBooking, eventType: { ...mockBooking.eventType, requiresConfirmation: true } },
+      user: mockUser,
+      evt: mockEvt,
+      eventType: { ...mockEventType, requiresConfirmation: true },
+    } as any);
+    await expect(
+      handlePaymentSuccess({
+        paymentId: mockPaymentId,
+        appSlug: "stripe",
+        bookingId: mockBookingId,
+        traceContext: mockTraceContext,
+      })
+    ).rejects.toThrow();
+    expect(sendWhatsappBookingConfirmation).not.toHaveBeenCalled();
+  });
+  it("does not send the WhatsApp confirmation again when the booking was already ACCEPTED before payment", async () => {
+    vi.mocked(getBooking).mockResolvedValue({
+      booking: { ...mockBooking, status: BookingStatus.ACCEPTED },
+      user: mockUser,
+      evt: mockEvt,
+      eventType: mockEventType,
+    } as any);
+    await expect(
+      handlePaymentSuccess({
+        paymentId: mockPaymentId,
+        appSlug: "stripe",
+        bookingId: mockBookingId,
+        traceContext: mockTraceContext,
+      })
+    ).rejects.toThrow();
+    expect(sendWhatsappBookingConfirmation).not.toHaveBeenCalled();
   });
 });
