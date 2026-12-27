@@ -4,7 +4,13 @@
  * Every dynamic value passes through esc().
  */
 import { emailDir, emailLang } from "../htmlLangDir";
-import { INVITE_STRINGS, type EmailLocale, type OrgRoleKey, resolveEmailLocale } from "./emailStrings";
+import {
+  type EmailLocale,
+  INVITE_STRINGS,
+  type OrgRoleKey,
+  PAYMENT_STRINGS,
+  resolveEmailLocale,
+} from "./emailStrings";
 
 export const BRAND = {
   ink: "#16395E",
@@ -158,6 +164,123 @@ ${renderButton(t.button, i.joinLink, locale)}
     `${t.button}: ${i.joinLink}`,
     "",
     t.ignore,
+    "",
+    `Timeway - ${t.tagline}`,
+    `${t.help} ${support}`,
+  ].join("\n");
+
+  return { subject: t.subject(p), html, text, locale };
+}
+
+export type PaymentReceiptEmailInput = {
+  /** Smallest currency unit (cents/fils). */
+  amount: number;
+  currency: string;
+  eventTitle: string;
+  startTime: Date | string;
+  endTime: Date | string;
+  /** IANA zone of the recipient. */
+  timeZone: string;
+  hostName: string;
+  reference?: string | null;
+  bookingUrl: string;
+  recipientLocale?: string | null;
+  baseUrl: string;
+  supportEmail?: string;
+};
+
+export function formatReceiptAmount(amount: number, currency: string, locale: EmailLocale): string {
+  const tag = locale === "ar" ? "ar-EG-u-nu-latn" : "en";
+  try {
+    return new Intl.NumberFormat(tag, { style: "currency", currency: currency.toUpperCase() }).format(
+      amount / 100
+    );
+  } catch {
+    return `${(amount / 100).toFixed(2)} ${currency.toUpperCase()}`;
+  }
+}
+
+function formatWhen(start: Date, end: Date, zone: string, locale: EmailLocale) {
+  const tag = locale === "ar" ? "ar-EG-u-nu-latn" : "en-GB";
+  const make = (o: Intl.DateTimeFormatOptions, d: Date) => {
+    try {
+      return new Intl.DateTimeFormat(tag, { ...o, timeZone: zone }).format(d);
+    } catch {
+      return new Intl.DateTimeFormat(tag, { ...o, timeZone: "UTC" }).format(d);
+    }
+  };
+  const date = make({ weekday: "long", day: "numeric", month: "long", year: "numeric" }, start);
+  const hm = { hour: "numeric", minute: "2-digit" } as const;
+  return {
+    date,
+    time: `${make(hm, start)} - ${make(hm, end)}`,
+    zone: `${zone} (${make({ timeZoneName: "short" }, start).split(/,?\s/).pop()})`,
+  };
+}
+
+export function renderPaymentReceiptEmail(i: PaymentReceiptEmailInput): {
+  subject: string;
+  html: string;
+  text: string;
+  locale: EmailLocale;
+} {
+  const locale = resolveEmailLocale(i.recipientLocale);
+  const t = PAYMENT_STRINGS[locale];
+  const dir = emailDir(locale);
+  const side = dir === "rtl" ? "right" : "left";
+  const font = locale === "ar" ? BRAND.fontAr : BRAND.font;
+  const support = i.supportEmail ?? "help@timeway.co";
+  const amount = formatReceiptAmount(i.amount, i.currency, locale);
+  const when = formatWhen(new Date(i.startTime), new Date(i.endTime), i.timeZone, locale);
+  const p = { title: i.eventTitle };
+
+  const row = (label: string, value: string, ltrValue = false) =>
+    `<tr><td style="padding:8px 0;border-top:1px solid #E3E6EA;font-size:15px;line-height:22px;text-align:${side};"><div style="color:${BRAND.muted};font-size:13px;">${esc(label)}</div><div style="font-weight:600;color:${BRAND.ink};${ltrValue ? `direction:ltr;unicode-bidi:embed;text-align:${side};word-break:break-all;` : ""}">${esc(value)}</div></td></tr>`;
+
+  const bodyHtml = `
+<h1 style="margin:8px 0 12px 0;font-family:${font};font-size:24px;line-height:32px;color:${BRAND.ink};">${esc(t.heading)}</h1>
+<p style="margin:0 0 16px 0;">${esc(t.intro(p))}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:${BRAND.paper};border-radius:8px;border-${side}:4px solid ${BRAND.seafoam};margin:0 0 16px 0;"><tr><td style="padding:16px 18px;text-align:${side};">
+<div style="color:${BRAND.muted};font-size:13px;">${esc(t.amountLabel)}</div>
+<div style="font-size:32px;line-height:40px;font-weight:700;color:${BRAND.ink};direction:ltr;unicode-bidi:embed;text-align:${side};">${esc(amount)}</div>
+</td></tr></table>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 8px 0;">
+${row(t.eventLabel, i.eventTitle)}
+${row(t.whenLabel, `${when.date}, ${when.time}`)}
+${row(t.zoneLabel, when.zone)}
+${row(t.hostLabel, i.hostName)}
+${i.reference ? row(t.referenceLabel, i.reference, true) : ""}
+</table>
+${renderButton(t.button, i.bookingUrl, locale)}
+<p style="margin:0 0 4px 0;font-size:13px;color:${BRAND.muted};">${esc(t.fallback)}</p>
+<p style="margin:0;font-size:13px;word-break:break-all;direction:ltr;text-align:${side};"><a href="${esc(safeUrl(i.bookingUrl))}" style="color:${BRAND.ink};">${esc(i.bookingUrl)}</a></p>`;
+
+  const html = renderBrandShell({
+    locale,
+    title: t.subject(p),
+    preheader: t.preheader({ ...p, amount }),
+    bodyHtml,
+    baseUrl: i.baseUrl,
+    supportEmail: support,
+    termsLabel: t.terms,
+    privacyLabel: t.privacy,
+    helpLabel: t.help,
+    tagline: t.tagline,
+  });
+
+  const text = [
+    t.heading,
+    "",
+    t.intro(p),
+    "",
+    `${t.amountLabel}: ${amount}`,
+    `${t.eventLabel}: ${i.eventTitle}`,
+    `${t.whenLabel}: ${when.date}, ${when.time}`,
+    `${t.zoneLabel}: ${when.zone}`,
+    `${t.hostLabel}: ${i.hostName}`,
+    ...(i.reference ? [`${t.referenceLabel}: ${i.reference}`] : []),
+    "",
+    `${t.button}: ${i.bookingUrl}`,
     "",
     `Timeway - ${t.tagline}`,
     `${t.help} ${support}`,

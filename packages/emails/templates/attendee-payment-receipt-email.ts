@@ -1,11 +1,10 @@
+import { getBookingUrl } from "@calcom/lib/CalEventParser";
+import { EMAIL_FROM_NAME } from "@calcom/lib/constants";
 import type { CalendarEvent, Person } from "@calcom/types/Calendar";
-
+import { renderPaymentReceiptEmail } from "../lib/brand/brandedEmail";
 import AttendeeScheduledEmail from "./attendee-scheduled-email";
 
-const escapeHtml = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
-/** Timeway receipt sent to the payer when a payment succeeds (t_74fc399e). */
+/** Timeway receipt sent to the payer when a payment succeeds (t_74fc399e); branded HTML, EN/AR (t_5b6daaaf). */
 export default class AttendeePaymentReceiptEmail extends AttendeeScheduledEmail {
   private receipt: { amount: number; currency: string; paymentRef?: string | null };
 
@@ -19,38 +18,37 @@ export default class AttendeePaymentReceiptEmail extends AttendeeScheduledEmail 
     this.receipt = receipt;
   }
 
-  private formattedAmount() {
-    try {
-      return new Intl.NumberFormat("en", { style: "currency", currency: this.receipt.currency.toUpperCase() }).format(
-        this.receipt.amount / 100
-      );
-    } catch {
-      return `${(this.receipt.amount / 100).toFixed(2)} ${this.receipt.currency.toUpperCase()}`;
-    }
-  }
-
   protected async getNodeMailerPayload(): Promise<Record<string, unknown>> {
-    const amount = this.formattedAmount();
-    const title = this.calEvent.title;
-    const subject = this.t("payment_receipt_subject", { title });
-    const body = this.t("payment_receipt_body", {
-      title,
-      amount: this.receipt.amount / 100,
-      formatParams: { amount: { currency: this.receipt.currency.toUpperCase() } },
+    const { WEBAPP_URL, SUPPORT_MAIL_ADDRESS } = await import("@calcom/lib/constants");
+    const bookingUrl = getBookingUrl({
+      platformClientId: this.calEvent.platformClientId,
+      platformBookingUrl: this.calEvent.platformBookingUrl,
+      bookerUrl: this.calEvent.bookerUrl,
+      type: this.calEvent.type,
+      uid: this.calEvent.uid,
+      organizer: this.calEvent.organizer,
+      attendeeSeatId: this.calEvent.attendeeSeatId,
     });
-    const ref = this.receipt.paymentRef ? `Reference: ${this.receipt.paymentRef}` : "";
+    const r = renderPaymentReceiptEmail({
+      amount: this.receipt.amount,
+      currency: this.receipt.currency,
+      eventTitle: this.calEvent.title,
+      startTime: this.calEvent.startTime,
+      endTime: this.calEvent.endTime,
+      timeZone: this.getTimezone(),
+      hostName: this.calEvent.organizer.name,
+      reference: this.receipt.paymentRef,
+      bookingUrl,
+      recipientLocale: this.getLocale(),
+      baseUrl: WEBAPP_URL,
+      supportEmail: SUPPORT_MAIL_ADDRESS,
+    });
     return {
       to: `${this.attendee.name} <${this.attendee.email}>`,
-      from: `Timeway <${this.getMailerOptions().from}>`,
-      subject,
-      html: `<div style="font-family:Arial,sans-serif"><h2>${escapeHtml(
-        this.t("payment_receipt_heading")
-      )}</h2><p>${escapeHtml(body)}</p><p><b>${escapeHtml(amount)}</b></p><p>${escapeHtml(
-        this.getFormattedDate()
-      )}</p>${ref ? `<p>${escapeHtml(ref)}</p>` : ""}</div>`,
-      text: [this.t("payment_receipt_heading"), body, amount, this.getFormattedDate(), ref]
-        .filter(Boolean)
-        .join("\n"),
+      from: `${EMAIL_FROM_NAME} <${this.getMailerOptions().from}>`,
+      subject: r.subject,
+      html: r.html,
+      text: r.text,
     };
   }
 }
