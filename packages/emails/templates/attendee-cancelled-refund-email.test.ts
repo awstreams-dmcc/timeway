@@ -4,9 +4,12 @@ import AttendeeCancelledEmail from "./attendee-cancelled-email";
 import OrganizerCancelledEmail from "./organizer-cancelled-email";
 
 // t_07f9c630: paid-booking host-cancel email states refund amount + Stripe refund id (Timeway J8 example).
-const translate = ((key: string) =>
-  ({ refund_amount: "Refund amount", refund_reference: "Refund reference" })[key] ??
-  key) as unknown as Person["language"]["translate"];
+const translate = ((key: string, opts?: { amount?: string }) =>
+  ({
+    refund_amount: "Refund amount",
+    refund_reference: "Refund reference",
+    refund_issued_line: `Your payment of ${opts?.amount} has been refunded to your card; it appears in 5–10 business days`,
+  })[key] ?? key) as unknown as Person["language"]["translate"];
 const person = (name: string, email: string): Person => ({
   name,
   email,
@@ -39,6 +42,7 @@ describe("attendee cancelled email refund lines", () => {
     expect(payload.html).toContain("$10.00");
     expect(payload.html).toContain("Refund reference");
     expect(payload.html).toContain("re_3Uq8SBIAXNy4Hd8G0eU17MCT");
+    expect(payload.html).toContain("Your payment of $10.00 has been refunded to your card");
   });
 
   it("leaves the unpaid cancellation email unchanged (no refund lines)", async () => {
@@ -48,6 +52,7 @@ describe("attendee cancelled email refund lines", () => {
     };
     expect(payload.html).not.toContain("Refund amount");
     expect(payload.html).not.toContain("Refund reference");
+    expect(payload.html).not.toContain("has been refunded");
   });
 
   it("does not show refund lines on the organizer cancellation email", async () => {
