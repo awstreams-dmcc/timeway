@@ -36,7 +36,7 @@ describe("payload sign/verify", () => {
 
   it("rejects expired and malformed payloads", () => {
     const p = signButtonPayload({ action: "confirm", bookingUid: UID, expiresAt: START }, SECRET);
-    expect(verifyButtonPayload(p, SECRET, START)).toEqual({ ok: false, reason: "expired" });
+    expect(verifyButtonPayload(p, SECRET, START)).toEqual({ ok: false, reason: "expired", bookingUid: UID });
     for (const bad of ["", "tw:confirm", "xx:confirm:a:1:b", "tw:delete:a:1:b", "tw:confirm:a b:1:s", "tw:confirm:a:abc:s", 42, null, "x".repeat(200)]) {
       expect(verifyButtonPayload(bad, SECRET, NOW)).toEqual({ ok: false, reason: "malformed" });
     }
@@ -190,6 +190,12 @@ describe("button handler mapping", () => {
     const late = { ...d, now: () => START };
     expect(await handleButtonEvent(ev("cancel"), SECRET, late)).toEqual({ status: "rejected", reason: "expired" });
     expect(d.reply).toHaveBeenLastCalledWith(phone, "This booking time has already passed.");
+    const lateAr = deps({ attendeeLocale: "ar" });
+    await handleButtonEvent(ev("cancel"), SECRET, { ...lateAr, now: () => START });
+    expect(lateAr.reply).toHaveBeenLastCalledWith(phone, "انقضى وقت هذا الحجز بالفعل.");
+    const lateArEg = deps({ attendeeLocale: "ar-EG" });
+    await handleButtonEvent(ev("cancel"), SECRET, { ...lateArEg, now: () => START });
+    expect(lateArEg.reply).toHaveBeenLastCalledWith(phone, "انقضى وقت هذا الحجز بالفعل.");
     const other = signButtonPayload({ action: "cancel", bookingUid: "missing", expiresAt: START }, SECRET);
     expect(await handleButtonEvent({ interactive_id: other, senderNumber: phone }, SECRET, d)).toEqual({ status: "rejected", reason: "booking_not_found" });
     expect(d.cancel).not.toHaveBeenCalled();
