@@ -33,7 +33,8 @@ export function signButtonPayload(
 
 export type VerifyResult =
   | { ok: true; action: ButtonAction; bookingUid: string; expiresAt: Date }
-  | { ok: false; reason: "malformed" | "bad_signature" | "expired" };
+  | { ok: false; reason: "malformed" | "bad_signature" }
+  | { ok: false; reason: "expired"; bookingUid: string };
 
 export function verifyButtonPayload(payload: unknown, secret: string, now: Date = new Date()): VerifyResult {
   if (!secret || typeof payload !== "string" || payload.length > MAX_LEN) return { ok: false, reason: "malformed" };
@@ -49,6 +50,6 @@ export function verifyButtonPayload(payload: unknown, secret: string, now: Date 
     return { ok: false, reason: "bad_signature" };
   }
   const expiresAt = new Date(Number(expRaw) * 1000);
-  if (expiresAt.getTime() <= now.getTime()) return { ok: false, reason: "expired" };
+  if (expiresAt.getTime() <= now.getTime()) return { ok: false, reason: "expired", bookingUid };
   return { ok: true, action, bookingUid, expiresAt };
 }

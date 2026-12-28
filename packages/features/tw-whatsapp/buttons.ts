@@ -60,7 +60,7 @@ const TEXT: Record<
     cancelled: "Your booking has been cancelled.",
     alreadyCancelled: "This booking is already cancelled.",
     reschedule: (url) => `Pick a new time here: ${url}`,
-    expired: "This reminder has expired. Please use the link in your booking email.",
+    expired: "This booking time has already passed.",
   },
   ar: {
     confirmed: "شكراً لك، تم تأكيد موعدك.",
@@ -68,7 +68,7 @@ const TEXT: Record<
     cancelled: "تم إلغاء موعدك.",
     alreadyCancelled: "تم إلغاء هذا الموعد مسبقاً.",
     reschedule: (url) => `اختر موعداً جديداً من هنا: ${url}`,
-    expired: "انتهت صلاحية هذا التذكير. يرجى استخدام الرابط في رسالة تأكيد الحجز.",
+    expired: "انقضى وقت هذا الحجز بالفعل.",
   },
 };
 
@@ -83,7 +83,11 @@ export async function handleButtonEvent(event: unknown, secret: string, deps: Bu
 
   const v = verifyButtonPayload(payload, secret, deps.now());
   if (!v.ok) {
-    if (v.reason === "expired" && from) await deps.reply(from, TEXT.en.expired).catch(() => undefined);
+    if (v.reason === "expired" && from) {
+      // Signature already verified, so the uid is trusted; look up the booking only for its locale (en on any miss).
+      const b = await deps.findBooking(v.bookingUid).catch(() => null);
+      await deps.reply(from, TEXT[pickLang(b?.attendeeLocale)].expired).catch(() => undefined);
+    }
     return { status: "rejected", reason: v.reason };
   }
 
