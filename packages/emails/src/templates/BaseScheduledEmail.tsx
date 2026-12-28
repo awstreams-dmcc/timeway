@@ -149,6 +149,13 @@ export const BaseScheduledEmail = (
               withSpacer
             />
             <Info label={t("refund_reference")} description={refund.reference} withSpacer />
+            <Info
+              label={t("refunded")}
+              description={t("refund_issued_line", {
+                amount: formatPrice(refund.amount, refund.currency, props.attendee.language.locale),
+              })}
+              withSpacer
+            />
           </Fragment>
         ))}
       {props.calEvent.paymentInfo?.amount && (

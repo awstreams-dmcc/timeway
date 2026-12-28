@@ -163,6 +163,7 @@
   "price": "Price",
   "refund_amount": "Refund amount",
   "refund_reference": "Refund reference",
+  "refund_issued_line": "Your payment of {{amount}} has been refunded to your card; it appears in 5–10 business days",
   "paid": "Paid",
   "refunded": "Refunded",
   "record": "Record",
