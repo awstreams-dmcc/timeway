@@ -3,6 +3,9 @@ import { sendWelcomeEmail } from "@calcom/emails/auth-email-service";
 import logger from "@calcom/lib/logger";
 import { prisma } from "@calcom/prisma";
 
+import { SEATS_INCLUDED } from "@calcom/features/tw-members/seats";
+import { WA_ALLOWANCE } from "@calcom/features/tw-whatsapp/delivery";
+
 import { TIMEWAY_PRICES } from "~/marketing/front-door.generated";
 
 const log = logger.getSubLogger({ prefix: ["[welcome-email]"] });
@@ -24,6 +27,7 @@ export async function sendWelcomeEmailOnce(user: { id: number; name?: string | n
         user: { name: user.name, email: user.email },
         locale: user.locale,
         proPrice: TIMEWAY_PRICES.timeway_pro_monthly,
+        proPlan: { waAllowance: WA_ALLOWANCE.pro, seats: SEATS_INCLUDED.pro },
       });
       return { sent: true as const };
     } catch (e) {

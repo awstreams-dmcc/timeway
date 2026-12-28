@@ -4,6 +4,7 @@ import { emailDir } from "../../lib/htmlLangDir";
 import {
   formatWelcomePrice,
   WELCOME_COPY,
+  type WelcomePlan,
   type WelcomeProPrice,
   welcomeLocale,
 } from "../../lib/welcome-copy";
@@ -13,6 +14,7 @@ export type WelcomeEmailProps = {
   user: { name?: string | null; email: string };
   locale?: string | null;
   proPrice: WelcomeProPrice;
+  proPlan: WelcomePlan;
   /** Overridable for tests; default to the app's real routes. */
   links?: { bookingLink?: string; calendar?: string; reminders?: string; upgrade?: string; camv?: string };
 };
@@ -32,6 +34,7 @@ export const WelcomeEmail = (props: WelcomeEmailProps) => {
   const l = welcomeLinks(props.links);
   const align = dir === "rtl" ? "right" : "left";
   const name = props.user.name?.trim() || props.user.email.split("@")[0];
+  const trial = props.proPrice.trialDays && props.proPrice.trialDays > 0 ? props.proPrice.trialDays : 0;
   const stepHrefs = [l.bookingLink, l.calendar, l.reminders];
   const h2 = { fontWeight: 600, fontSize: "20px", lineHeight: "28px", margin: "24px 0 8px" } as const;
   const p = { fontWeight: 400, fontSize: "16px", lineHeight: "24px", margin: "0 0 8px" } as const;
@@ -70,7 +73,15 @@ export const WelcomeEmail = (props: WelcomeEmailProps) => {
             backgroundColor: "#F9FAFB",
           }}>
           <p style={{ ...h2, margin: "0 0 8px" }}>{c.upgradeTitle}</p>
-          <p style={p}>{c.upgradeBody(formatWelcomePrice(props.proPrice), props.proPrice.trialDays ?? null)}</p>
+          <p style={p}>{c.upgradeIntro(formatWelcomePrice(props.proPrice))}</p>
+          <ul style={{ ...p, margin: "0 0 8px", padding: dir === "rtl" ? "0 20px 0 0" : "0 0 0 20px" }}>
+            {c.upgradeBullets(props.proPlan).map((b) => (
+              <li key={b} style={{ margin: "0 0 6px" }}>
+                {b}
+              </li>
+            ))}
+          </ul>
+          {trial ? <p style={{ ...p, fontWeight: 600 }}>{c.trialLine(trial)}</p> : null}
           <CallToAction label={c.upgradeButton} href={l.upgrade} />
         </div>
 
