@@ -148,4 +148,6 @@ export type UsageMeter = {
   period: string;
   used: number;
   allowance: number | null;
+  /** TW-TRIAL-WA-CAP: true while status=trialing; used/allowance are then the trial window and the trial cap. */
+  trial?: boolean;
 };

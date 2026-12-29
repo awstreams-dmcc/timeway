@@ -42,6 +42,8 @@ export type BillingActionDeps = {
   listAdminOrgIds: (userId: number) => Promise<string[]>;
   getExternalRef: (orgId: string) => Promise<string | null>;
   passport: PassportConfig | null;
+  /** TW-TRIAL-WA-CAP: the admin's verified phone (VerifiedNumber, E.164), for Passport's one-trial-per-phone guard. Optional; never blocks checkout. */
+  getOwnerPhone?: (userId: number) => Promise<string | null>;
   /** Public https origin of this app, from server config, never from the request. */
   appUrl: string;
 };
@@ -143,6 +145,7 @@ export async function startBillingSession(
   let out: Record<string, unknown> | null;
   if (action.kind === "checkout") {
     if (!email) return { status: 400, error: "account has no email" };
+    const ownerPhone = await deps.getOwnerPhone?.(userId).catch(() => null);
     const success = new URL(back);
     success.searchParams.set("checkout", "success");
     const cancel = new URL("/upgrade", deps.appUrl);
@@ -153,6 +156,7 @@ export async function startBillingSession(
         planCode: action.planCode,
         interval: action.interval,
         customerEmail: email,
+        ...(ownerPhone ? { ownerPhone } : {}),
         successUrl: success.toString(),
         cancelUrl: cancel.toString(),
       },
