@@ -261,6 +261,7 @@ export default function BillingPlan({
         hasPaidSubscription={hasPaid}
         trialing={trialing}
         periodEnd={!trialing && sub ? sub.nextRenewalAt : null}
+        trialCancelsAt={trialing && !endDate ? (sub?.cancelsAt ?? null) : null}
         locale={locale}
         labels={{
           title: t("tw_change_plan"),
@@ -292,6 +293,10 @@ export default function BillingPlan({
           perMonth: t("tw_per_month"),
           perYear: t("tw_per_year"),
           taxNote: t("tw_billing_tax_note"),
+          trialCancelNotice:
+            trialing && sub?.cancelsAt && !endDate
+              ? t("tw_billing_trial_cancel_notice", { date: formatDate(sub.cancelsAt, locale) ?? "", ...plain })
+              : undefined,
         }}
       />
     </section>

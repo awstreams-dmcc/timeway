@@ -228,6 +228,24 @@ describe("billing screen (BILLING-2)", () => {
     expect(screen.getByTestId("billing-trial-cancel-notice")).toBeTruthy();
     expect(screen.queryByTestId("billing-renewal")).toBeNull();
   });
+  it("TRIALING + cancelsAt: the Change-plan card says the trial ends without charge on that date; other states unchanged", () => {
+    const base = { state: "ok" as const, planCode: "pro", status: "TRIALING" };
+    const { unmount } = render(
+      <BillingPlan role="admin" plan={base} sub={{ ...sub, cancelsAt: 1799752848 }} t={t} />
+    );
+    const card = screen.getByTestId("change-plan");
+    const note = card.querySelector('[data-testid="change-plan-trial-cancel-notice"]');
+    expect(note?.textContent).toMatch(/will not be charged/);
+    expect(note?.textContent).toContain("January 12, 2027");
+    unmount();
+    render(<BillingPlan role="admin" plan={base} sub={{ ...sub, cancelsAt: null }} t={t} />);
+    expect(screen.queryByTestId("change-plan-trial-cancel-notice")).toBeNull();
+    unmount();
+    render(
+      <BillingPlan role="admin" plan={{ ...base, status: "ACTIVE" }} sub={{ ...sub, cancelsAt: 1799752848 }} t={t} />
+    );
+    expect(screen.queryByTestId("change-plan-trial-cancel-notice")).toBeNull();
+  });
   it("shows neither row when nothing is pending", () => {
     render(
       <BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} sub={sub} t={t} />
