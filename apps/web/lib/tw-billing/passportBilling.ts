@@ -250,8 +250,14 @@ export function pendingFromPreview(
     pc && (pc.toInterval === "month" || pc.toInterval === "year") && typeof pc.effectiveAt === "number"
       ? { interval: pc.toInterval as Interval, effectiveAt: pc.effectiveAt }
       : null;
+  // Passport reports the scheduled cancellation as cancelAt (Stripe cancel_at: the portal's "cancel at end of trial"
+  // arrives with cancel_at_period_end=false). Older Passport builds only send cancelAtPeriodEnd + periodEnd.
   const cancelsAt =
-    b.cancelAtPeriodEnd === true && typeof b.periodEnd === "number" ? (b.periodEnd as number) : null;
+    typeof b.cancelAt === "number"
+      ? (b.cancelAt as number)
+      : b.cancelAtPeriodEnd === true && typeof b.periodEnd === "number"
+        ? (b.periodEnd as number)
+        : null;
   return { pendingInterval, cancelsAt };
 }
 

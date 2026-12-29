@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../../../packages/i18n/locales/ar/common.json";
 import en from "../../../../../packages/i18n/locales/en/common.json";
-import { fetchCurrentSubscription } from "../../../lib/tw-billing/passportBilling";
+import { fetchCurrentSubscription, pendingFromPreview } from "../../../lib/tw-billing/passportBilling";
 import BillingPlan from "./billing-plan";
 import { routeFor } from "./change-plan";
 
@@ -205,6 +205,17 @@ describe("billing screen (BILLING-2)", () => {
     console.log("PLANCARD pending-cancel:", screen.getByTestId("billing-pending-cancel").textContent);
     expect(screen.getByTestId("billing-pending-interval")).toBeTruthy();
     expect(screen.getByTestId("billing-pending-cancel")).toBeTruthy();
+  });
+  it("TW-BILLING-CANCEL-AT: portal cancel_at on a trial maps to cancelsAt and shows the no-charge notice", () => {
+    expect(pendingFromPreview({ cancelAtPeriodEnd: false, cancelAt: 1799752848, periodEnd: 1 }).cancelsAt).toBe(1799752848);
+    expect(pendingFromPreview({ cancelAtPeriodEnd: true, periodEnd: 7 }).cancelsAt).toBe(7);
+    expect(pendingFromPreview({ cancelAtPeriodEnd: false, periodEnd: 7 }).cancelsAt).toBeNull();
+    render(
+      <BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "TRIALING" }} sub={{ ...sub, cancelsAt: 1799752848 }} t={t} />
+    );
+    expect(screen.getByTestId("billing-pending-cancel")).toBeTruthy();
+    expect(screen.getByTestId("billing-trial-cancel-notice")).toBeTruthy();
+    expect(screen.queryByTestId("billing-renewal")).toBeNull();
   });
   it("shows neither row when nothing is pending", () => {
     render(
