@@ -15,8 +15,9 @@ export default async function SettingsLayoutAppDir(props: SettingsLayoutProps) {
     return redirect("/auth/login");
   }
 
-  const canManageCustomDomain =
-    isCustomDomainsEnabled() && (await new CustomHostnameRepository(prisma).listAdminOrgIds(userId)).length > 0;
+  // Owners/admins of a Timeway org (Free and Pro alike); members get neither entry.
+  const isOrgAdmin = (await new CustomHostnameRepository(prisma).listAdminOrgIds(userId)).length > 0;
+  const canManageCustomDomain = isCustomDomainsEnabled() && isOrgAdmin;
 
   return (
     <SettingsLayoutAppDirClient
@@ -27,6 +28,7 @@ export default async function SettingsLayoutAppDir(props: SettingsLayoutProps) {
         canViewOrganizationBilling: false,
         canUpdateOrganization: false,
         canManageCustomDomain,
+        canViewTwBilling: isOrgAdmin,
       }}
     />
   );
