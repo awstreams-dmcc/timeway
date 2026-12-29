@@ -2,7 +2,12 @@ import { computeSeatUsage, type SeatUsage } from "@calcom/features/tw-members/se
 import { allowanceFor, periodOf, type UsageMeter } from "@calcom/features/tw-whatsapp/delivery";
 import type { PassportConfig, PlanView } from "./entitlement";
 import { fetchPlan } from "./entitlement";
-import { type CurrentSubscription, type InvoiceRow, fetchCurrentSubscription, fetchInvoices } from "./passportBilling";
+import {
+  type CurrentSubscription,
+  type InvoiceRow,
+  fetchCurrentSubscription,
+  fetchInvoices,
+} from "./passportBilling";
 
 export type BillingView =
   | { kind: "login" }
@@ -66,8 +71,11 @@ export async function loadBillingView(
   // Admins only, and only once the org has had a paid plan; a failed read shows an empty list, never an error page.
   const invoices = isAdmin && ref && paid ? await fetchInvoices(ref, deps.passport) : [];
   const seats =
-    plan.state === "ok" && deps.countMembers
-      ? computeSeatUsage(plan.planCode, await deps.countMembers(sessionOrgId).catch(() => 0))
+    (plan.state === "ok" || plan.state === "unknownOrg") && deps.countMembers
+      ? computeSeatUsage(
+          plan.state === "ok" ? plan.planCode : "free",
+          await deps.countMembers(sessionOrgId).catch(() => 0)
+        )
       : null;
   return {
     kind: "page",

@@ -63,21 +63,24 @@ export default function BillingPlan({
       </p>
     );
   }
-  const label = planLabel(plan.planCode);
+  const unknownOrg = plan.state === "unknownOrg";
+  // An org Passport does not know is on Free with no subscription (t_f24df6c5).
+  const eff = plan.state === "unknownOrg" ? { planCode: "free" as string | null, status: "NONE" } : plan;
+  const label = planLabel(eff.planCode);
   const plain = { interpolation: { escapeValue: false } };
   const planName = label
-    ? t(`tw_plan_${plan.planCode?.toLowerCase()}`, { defaultValue: label, ...plain })
+    ? t(`tw_plan_${eff.planCode?.toLowerCase()}`, { defaultValue: label, ...plain })
     : null;
   const line = planName ? t("tw_current_plan", { plan: planName, ...plain }) : t("tw_no_active_plan");
-  const status = t(`tw_status_${plan.status.toLowerCase()}`, { defaultValue: plan.status });
+  const status = t(`tw_status_${eff.status.toLowerCase()}`, { defaultValue: eff.status });
   if (role === "member") return <p data-testid="billing-plan-line">{line}</p>;
   const nf = new Intl.NumberFormat(locale);
 
   const hasPaid =
-    !!plan.planCode &&
-    plan.planCode.toLowerCase() !== "free" &&
-    ["ACTIVE", "TRIALING", "PAST_DUE"].includes(plan.status.toUpperCase());
-  const trialing = plan.status.toUpperCase() === "TRIALING";
+    !!eff.planCode &&
+    eff.planCode.toLowerCase() !== "free" &&
+    ["ACTIVE", "TRIALING", "PAST_DUE"].includes(eff.status.toUpperCase());
+  const trialing = eff.status.toUpperCase() === "TRIALING";
   const price = sub ? formatMoney(sub.priceCents, sub.currency, locale) : null;
   const renewal = sub ? formatDate(sub.nextRenewalAt, locale) : null;
   const trialEnd = sub ? formatDate(sub.trialEnd, locale) : null;
@@ -92,7 +95,17 @@ export default function BillingPlan({
         </p>
         <dl>
           <Row id="billing-status" label={t("tw_billing_status_label")} value={status} />
-          {seats && <Row id="billing-seats" label={t("tw_seats_label")} value={seatLineText(seats, t)} />}
+          {seats && (
+            <Row
+              id="billing-seats"
+              label={t("tw_seats_label")}
+              value={
+                unknownOrg
+                  ? t("tw_seat_line_free_unknown", { used: seats.accepted, ...plain })
+                  : seatLineText(seats, t)
+              }
+            />
+          )}
           {sub && (
             <Row
               id="billing-interval"
@@ -157,13 +170,15 @@ export default function BillingPlan({
           </p>
         )}
         <div className="mt-4">
-          <ManagePlanButton
-            labels={{
-              manage: t("tw_manage_plan"),
-              error: t("tw_billing_action_error"),
-              errorCode: t("tw_billing_portal_error", { code: "{{code}}", ...plain }),
-            }}
-          />
+          {!unknownOrg && (
+            <ManagePlanButton
+              labels={{
+                manage: t("tw_manage_plan"),
+                error: t("tw_billing_action_error"),
+                errorCode: t("tw_billing_portal_error", { code: "{{code}}", ...plain }),
+              }}
+            />
+          )}
         </div>
       </div>
       {meter && (
@@ -205,7 +220,11 @@ export default function BillingPlan({
                     <td className="py-1.5">{formatDate(inv.created, locale)}</td>
                     <td className="py-1.5">{inv.number ?? ""}</td>
                     <td className="py-1.5">
-                      {formatMoney(inv.status === "paid" ? inv.amountPaid : inv.amountDue, inv.currency, locale)}
+                      {formatMoney(
+                        inv.status === "paid" ? inv.amountPaid : inv.amountDue,
+                        inv.currency,
+                        locale
+                      )}
                     </td>
                     <td className="py-1.5">
                       {t(`tw_invoice_status_${inv.status ?? "unknown"}`, { defaultValue: inv.status ?? "" })}
@@ -231,7 +250,7 @@ export default function BillingPlan({
         </div>
       )}
       <ChangePlan
-        currentPlan={plan.planCode}
+        currentPlan={eff.planCode}
         hasPaidSubscription={hasPaid}
         trialing={trialing}
         periodEnd={!trialing && sub ? sub.nextRenewalAt : null}

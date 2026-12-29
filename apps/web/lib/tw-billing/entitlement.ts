@@ -10,7 +10,11 @@ import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from "jose";
 
 export const ENTITLEMENT_TYP = "passport-entitlements+jwt";
 
-export type PlanView = { state: "ok"; planCode: string | null; status: string } | { state: "unreachable" };
+export type PlanView =
+  | { state: "ok"; planCode: string | null; status: string }
+  /** Passport answered 404 ORGANIZATION_UNKNOWN: the org has no Passport record, so it is on the Free plan (t_f24df6c5). */
+  | { state: "unknownOrg" }
+  | { state: "unreachable" };
 
 export type PassportConfig = {
   baseUrl: string;
@@ -51,6 +55,15 @@ function keysFor(baseUrl: string): JWTVerifyGetKey {
   return jwks.keys;
 }
 
+async function readErrorCode(res: Response): Promise<string | null> {
+  try {
+    const code = ((await res.json()) as { code?: unknown } | null)?.code;
+    return typeof code === "string" ? code : null;
+  } catch {
+    return null;
+  }
+}
+
 /** `orgRef` is the Passport organization id (Organization.externalRef on the Timeway side). */
 export async function fetchPlan(orgRef: string, cfg: PassportConfig | null): Promise<PlanView> {
   if (!cfg) return { state: "unreachable" };
@@ -62,7 +75,12 @@ export async function fetchPlan(orgRef: string, cfg: PassportConfig | null): Pro
       signal: AbortSignal.timeout(cfg.timeoutMs ?? 4000),
       cache: "no-store",
     });
-    if (!res.ok) return { state: "unreachable" };
+    if (!res.ok) {
+      // Only a 404 whose machine code is ORGANIZATION_UNKNOWN means "no such org"; every other failure stays unreachable.
+      if (res.status === 404 && (await readErrorCode(res)) === "ORGANIZATION_UNKNOWN")
+        return { state: "unknownOrg" };
+      return { state: "unreachable" };
+    }
     const body = (await res.json()) as { token?: string };
     if (!body.token) return { state: "unreachable" };
     const { payload } = await jwtVerify(body.token, cfg.keys ?? keysFor(cfg.baseUrl), {
