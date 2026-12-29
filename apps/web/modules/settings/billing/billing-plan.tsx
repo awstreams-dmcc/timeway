@@ -127,7 +127,7 @@ export default function BillingPlan({
           {trialing && trialEnd && (
             <Row id="billing-trial" label={t("tw_billing_trial_ends")} value={trialEnd} />
           )}
-          {renewal && !endDate && (
+          {renewal && !endDate && !sub?.cancelsAt && (
             <Row
               id="billing-renewal"
               label={trialing ? t("tw_billing_first_charge") : t("tw_billing_next_renewal")}
@@ -162,6 +162,11 @@ export default function BillingPlan({
         {endDate && (
           <p role="status" className="mt-3 text-sm" data-testid="billing-downgrade-notice">
             {t("tw_billing_downgrade_notice", { date: endDate, ...plain })}
+          </p>
+        )}
+        {trialing && sub?.cancelsAt && !endDate && (
+          <p role="status" className="mt-3 text-sm" data-testid="billing-trial-cancel-notice">
+            {t("tw_billing_trial_cancel_notice", { date: formatDate(sub.cancelsAt, locale) ?? "", ...plain })}
           </p>
         )}
         {checkoutReturned && (
