@@ -42,6 +42,8 @@ export type ChangePlanLabels = {
   perMonth: string;
   perYear: string;
   taxNote: string;
+  /** TRIALING with a scheduled cancellation: already includes the date. Shown only when set. */
+  trialCancelNotice?: string;
 };
 
 /** Where a confirmed choice goes. Free cancels (t_5684a208); a paid plan with no live subscription goes through Checkout. */
@@ -61,6 +63,7 @@ export function ChangePlan({
   hasPaidSubscription,
   trialing = false,
   periodEnd = null,
+  trialCancelsAt = null,
   locale = "en",
   labels,
 }: {
@@ -69,6 +72,8 @@ export function ChangePlan({
   trialing?: boolean;
   /** Unix seconds the paid period ends (the Free downgrade date); null while trialing or unknown. */
   periodEnd?: number | null;
+  /** Unix seconds a scheduled cancellation takes effect; the no-charge notice shows only while trialing. */
+  trialCancelsAt?: number | null;
   locale?: string;
   labels: ChangePlanLabels;
 }) {
@@ -114,6 +119,11 @@ export function ChangePlan({
   return (
     <section data-testid="change-plan" className="border-subtle rounded-xl border p-4 sm:p-6">
       <h2 className="text-emphasis mb-3 text-base font-semibold">{labels.title}</h2>
+      {trialing && trialCancelsAt && labels.trialCancelNotice && (
+        <p role="status" className="mb-3 text-sm" data-testid="change-plan-trial-cancel-notice">
+          {labels.trialCancelNotice}
+        </p>
+      )}
       {(step === "choose" || step === "error" || step === "loading") && (
         <form
           className="flex flex-col gap-4"
