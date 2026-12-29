@@ -65,7 +65,9 @@ export default function BillingPlan({
   }
   const unknownOrg = plan.state === "unknownOrg";
   // An org Passport does not know is on Free with no subscription (t_f24df6c5).
-  const eff = plan.state === "unknownOrg" ? { planCode: "free" as string | null, status: "NONE" } : plan;
+  // An "ok" answer with no plan code and status NONE is the same thing: no subscription, Free (t_5d71e52b).
+  const noSub = plan.state === "unknownOrg" || (!plan.planCode && plan.status.toUpperCase() === "NONE");
+  const eff = noSub ? { planCode: "free" as string | null, status: "NONE" } : plan;
   const label = planLabel(eff.planCode);
   const plain = { interpolation: { escapeValue: false } };
   const planName = label
@@ -170,7 +172,7 @@ export default function BillingPlan({
           </p>
         )}
         <div className="mt-4">
-          {!unknownOrg && (
+          {!noSub && (
             <ManagePlanButton
               labels={{
                 manage: t("tw_manage_plan"),

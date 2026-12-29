@@ -73,7 +73,7 @@ export async function loadBillingView(
   const seats =
     (plan.state === "ok" || plan.state === "unknownOrg") && deps.countMembers
       ? computeSeatUsage(
-          plan.state === "ok" ? plan.planCode : "free",
+          plan.state === "ok" ? (plan.planCode ?? "free") : "free",
           await deps.countMembers(sessionOrgId).catch(() => 0)
         )
       : null;

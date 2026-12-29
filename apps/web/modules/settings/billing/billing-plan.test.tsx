@@ -46,6 +46,17 @@ describe("BillingPlan", () => {
     expect((screen.getByTestId("change-plan-target") as HTMLSelectElement).textContent).toContain("Pro");
     expect(screen.queryByTestId("billing-manage")).toBeNull();
   });
+  it("no subscription (ok, no plan, NONE) renders Free with Upgrade and no portal button (t_5d71e52b)", () => {
+    render(<BillingPlan role="admin" plan={{ state: "ok", planCode: null, status: "NONE" }} t={t} />);
+    expect(screen.getByTestId("billing-plan-line").textContent).toBe("Current plan: Free");
+    expect(screen.queryByText(en.tw_no_active_plan)).toBeNull();
+    expect(screen.getByTestId("change-plan")).toBeTruthy();
+    expect(screen.queryByTestId("billing-manage")).toBeNull();
+  });
+  it("Pro trial keeps the Manage button", () => {
+    render(<BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "TRIALING" }} t={t} />);
+    expect(screen.getByTestId("billing-manage")).toBeTruthy();
+  });
   it("shows the recorded Pro trial end to an admin", () => {
     render(
       <BillingPlan
@@ -290,6 +301,18 @@ describe("billing screen (BILLING-2)", () => {
     await waitFor(() =>
       expect(screen.getByTestId("billing-action-error").textContent).toContain("INTERNAL_ERROR")
     );
+    vi.unstubAllGlobals();
+  });
+  it("a portal failure with no machine code never prints (code: none)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("oops", { status: 500 }))
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} t={t} />);
+    fireEvent.click(screen.getByTestId("billing-manage"));
+    await waitFor(() => expect(screen.getByTestId("billing-action-error")).toBeTruthy());
+    expect(screen.getByTestId("billing-action-error").textContent).not.toContain("none");
     vi.unstubAllGlobals();
   });
   it("meter reads x of 300 used (Pro) with SMS coming, EN and AR", () => {
