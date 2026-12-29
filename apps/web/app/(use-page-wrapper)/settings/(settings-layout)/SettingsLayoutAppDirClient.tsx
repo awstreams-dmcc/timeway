@@ -270,6 +270,7 @@ interface SettingsPermissions {
   canViewOrganizationBilling?: boolean;
   canUpdateOrganization?: boolean;
   canManageCustomDomain?: boolean;
+  canViewTwBilling?: boolean;
 }
 
 const useTabs = ({
@@ -307,6 +308,15 @@ const useTabs = ({
                   child.name === "profile" ||
                   (child.name === "custom_domain" && permissions?.canManageCustomDomain)
               ),
+              ...(permissions?.canViewTwBilling
+                ? [
+                    {
+                      name: "billing",
+                      href: "/settings/billing",
+                      trackingMetadata: { section: "organization", page: "billing" },
+                    },
+                  ]
+                : []),
               // J9: /members (invite, roles) is reachable from Settings.
               { name: "members", href: "/members", trackingMetadata: { section: "organization", page: "members" } },
             ],
