@@ -4707,6 +4707,7 @@
   "tw_seats_label": "المقاعد",
   "tw_seat_line": "{{included}} مضمّنة · {{used}} مستخدمة · {{extra}} إضافية × {{price}}/شهريًا",
   "tw_seat_line_flat": "{{included}} مضمّنة · {{used}} مستخدمة",
+  "tw_seat_line_free_unknown": "مجانية · {{used}} مستخدمة",
   "tw_invite_expired": "منتهية الصلاحية",
   "tw_invite_expires": "تنتهي في {{date}}",
   "tw_invitation_resent": "تمت إعادة إرسال الدعوة",

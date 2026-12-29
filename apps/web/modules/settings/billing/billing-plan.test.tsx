@@ -35,6 +35,17 @@ describe("BillingPlan", () => {
     expect(screen.getByTestId("billing-error")).toBeTruthy();
     expect(screen.queryByTestId("billing-plan-line")).toBeNull();
   });
+  it("unknownOrg renders the Free plan with Free · n used and the upgrade control (t_f24df6c5)", () => {
+    render(
+      <BillingPlan role="admin" plan={{ state: "unknownOrg" }} seats={computeSeatUsage("free", 2)} t={t} />
+    );
+    expect(screen.queryByTestId("billing-error")).toBeNull();
+    expect(screen.getByTestId("billing-plan-line").textContent).toBe("Current plan: Free");
+    expect(screen.getByTestId("billing-seats").textContent).toBe(`${en.tw_seats_label}Free · 2 used`);
+    expect(screen.getByTestId("change-plan")).toBeTruthy();
+    expect((screen.getByTestId("change-plan-target") as HTMLSelectElement).textContent).toContain("Pro");
+    expect(screen.queryByTestId("billing-manage")).toBeNull();
+  });
   it("shows the recorded Pro trial end to an admin", () => {
     render(
       <BillingPlan
