@@ -250,8 +250,14 @@ export function pendingFromPreview(
     pc && (pc.toInterval === "month" || pc.toInterval === "year") && typeof pc.effectiveAt === "number"
       ? { interval: pc.toInterval as Interval, effectiveAt: pc.effectiveAt }
       : null;
+  // t_ddb0a4e9: a portal cancel on a trial sets Stripe cancel_at with cancel_at_period_end=false, so prefer Passport's
+  // cancelAt; fall back to periodEnd for an older Passport that only reports cancelAtPeriodEnd.
   const cancelsAt =
-    b.cancelAtPeriodEnd === true && typeof b.periodEnd === "number" ? (b.periodEnd as number) : null;
+    typeof b.cancelAt === "number"
+      ? (b.cancelAt as number)
+      : b.cancelAtPeriodEnd === true && typeof b.periodEnd === "number"
+        ? (b.periodEnd as number)
+        : null;
   return { pendingInterval, cancelsAt };
 }
 
