@@ -126,6 +126,8 @@ export async function cancelPassportSubscription(
   return out !== null;
 }
 
+const E164 = /^\+[1-9]\d{6,14}$/;
+
 /** Owner/admin of the SESSION org only; the org is never taken from the request. */
 export async function startBillingSession(
   userId: number | undefined,
@@ -145,7 +147,9 @@ export async function startBillingSession(
   let out: Record<string, unknown> | null;
   if (action.kind === "checkout") {
     if (!email) return { status: 400, error: "account has no email" };
-    const ownerPhone = await deps.getOwnerPhone?.(userId).catch(() => null);
+    const rawPhone = await deps.getOwnerPhone?.(userId).catch(() => null);
+    // Passport rejects non-E.164 with a 400 (would fail the whole checkout): send only a valid value, else omit.
+    const ownerPhone = typeof rawPhone === "string" && E164.test(rawPhone) ? rawPhone : null;
     const success = new URL(back);
     success.searchParams.set("checkout", "success");
     const cancel = new URL("/upgrade", deps.appUrl);
