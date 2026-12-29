@@ -66,7 +66,7 @@ export function ManagePlanButton({
       </Button>
       {state === "error" && (
         <p role="alert" className="text-error mt-2 text-sm" data-testid="billing-action-error">
-          {labels.errorCode.replace("{{code}}", code ?? "none") || labels.error}
+          {code && code !== "none" ? labels.errorCode.replace("{{code}}", code) : labels.error}
         </p>
       )}
     </div>
