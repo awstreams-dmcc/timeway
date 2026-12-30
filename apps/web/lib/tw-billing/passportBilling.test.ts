@@ -49,6 +49,17 @@ describe("checkout", () => {
     });
     expect(JSON.stringify(c.body)).not.toMatch(/price|amount/i);
   });
+  it("forwards ownerPhone only when E.164, omits otherwise", async () => {
+    const a = { kind: "checkout", planCode: "pro", interval: "month" } as const;
+    const ok = deps({ checkoutUrl: "https://c.test/x" }, { getOwnerPhone: async () => "+966512345678" });
+    await startBillingSession(7, "a@b.co", ORG, a, ok.d);
+    expect(call(ok.fetchImpl).body.ownerPhone).toBe("+966512345678");
+    for (const bad of ["0512345678", "+0123456789", "+12345", "+1234567890123456", "+96651 2345678", "", null]) {
+      const t = deps({ checkoutUrl: "https://c.test/x" }, { getOwnerPhone: async () => bad });
+      await startBillingSession(7, "a@b.co", ORG, a, t.d);
+      expect("ownerPhone" in call(t.fetchImpl).body).toBe(false);
+    }
+  });
   it("rejects unauthenticated, member, and unreachable Passport", async () => {
     const a = { kind: "checkout", planCode: "pro", interval: "month" } as const;
     expect((await startBillingSession(undefined, "a@b.co", ORG, a, deps({}).d)).status).toBe(401);

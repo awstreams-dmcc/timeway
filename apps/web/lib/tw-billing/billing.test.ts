@@ -8,11 +8,11 @@ const REF = "11111111-1111-4111-8111-111111111111";
 const OTHER = "33333333-3333-4333-8333-333333333333";
 const ORG = "22222222-2222-4222-8222-222222222222";
 
-async function setup(planCode: string | null, over: Partial<{ typ: string; sub: string }> = {}) {
+async function setup(planCode: string | null, over: Partial<{ typ: string; sub: string; status: string }> = {}) {
   const { publicKey, privateKey } = await generateKeyPair("RS256");
   const jwk = { ...(await exportJWK(publicKey)), alg: "RS256", kid: "k" };
   const token = await new SignJWT({
-    ent: { organizationId: REF, product: "TIMEWAY", planCode, status: "ACTIVE" },
+    ent: { organizationId: REF, product: "TIMEWAY", planCode, status: over.status ?? "ACTIVE" },
   })
     .setProtectedHeader({ alg: "RS256", kid: "k", typ: over.typ ?? "passport-entitlements+jwt" })
     .setIssuer("passport")
@@ -158,6 +158,23 @@ describe("loadBillingView", () => {
     });
     expect(await mk("free", async () => 7)).toMatchObject({ meter: null });
     expect(await mk("pro")).toMatchObject({ meter: null });
+  });
+  it("meter while trialing is the separate trial cap (TW-TRIAL-WA-CAP)", async () => {
+    const cfg = await setup("pro", { status: "TRIALING" });
+    const v = await loadBillingView(
+      1,
+      ORG,
+      deps(
+        {
+          listAdminOrgIds: async () => [ORG],
+          getUsedUnits: async () => 250,
+          getUsedSince: async () => 12,
+          now: () => new Date("2026-12-18T00:00:00Z"),
+        },
+        cfg
+      )
+    );
+    expect(v).toMatchObject({ meter: { trial: true, used: 12, allowance: 30 } });
   });
   it("unknown org -> page with Free seats and no subscription or invoices", async () => {
     const cfg = await setup("pro");

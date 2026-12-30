@@ -141,7 +141,7 @@ describe("runWhatsappReminders enforcement gate (WA-METER-c)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(out).toMatchObject({ emailFallback: 2, capBlocked: 2 });
     expect(g.notifyOwner).toHaveBeenCalledTimes(1);
-    expect(g.notifyOwner).toHaveBeenCalledWith("org1", { period: "2026-12", used: 900, allowance: 300 });
+    expect(g.notifyOwner).toHaveBeenCalledWith("org1", { period: "2026-12", used: 900, allowance: 300, trial: false });
   });
 
   it("an uncovered fallback is a failure, never a silent drop", async () => {

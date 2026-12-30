@@ -195,7 +195,7 @@ export default function BillingPlan({
             <Row
               id="billing-meter-wa"
               label={t("tw_meter_wa_label")}
-              value={t("tw_meter_used", {
+              value={t(meter.trial ? "tw_meter_used_trial" : "tw_meter_used", {
                 used: nf.format(meter.used),
                 allowance: nf.format(meter.allowance ?? 0),
                 ...plain,
@@ -203,7 +203,12 @@ export default function BillingPlan({
             />
             <Row id="billing-meter-sms" label={t("tw_meter_sms_label")} value={t("tw_meter_sms_coming")} />
           </dl>
-          <p className="text-subtle mt-2 text-xs">{t("tw_meter_note")}</p>
+          <p className="text-subtle mt-2 text-xs">{t(meter.trial ? "tw_meter_note_trial" : "tw_meter_note")}</p>
+          {meter.trial && meter.allowance !== null && meter.used >= meter.allowance && (
+            <p role="status" className="mt-2 text-sm" data-testid="billing-trial-cap-upgrade">
+              {t("tw_meter_trial_upgrade")}
+            </p>
+          )}
         </div>
       )}
       {invoices.length > 0 && (

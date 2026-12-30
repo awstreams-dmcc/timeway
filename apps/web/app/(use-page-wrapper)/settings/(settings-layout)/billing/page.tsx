@@ -44,6 +44,11 @@ const Page = async ({ searchParams }: { searchParams?: Promise<{ checkout?: stri
     passport: passportConfigFromEnv(),
     countMembers: (orgId) =>
       withTwOrg(prisma, orgId, (tx) => tx.organizationMember.count({ where: { orgId } })),
+    getUsedSince: (orgId, since) =>
+      withTwOrg(prisma, orgId, async (tx) => {
+        const a = await tx.whatsappDelivery.aggregate({ where: { orgId, deliveredAt: { gte: since } }, _sum: { units: true } });
+        return a._sum.units ?? 0;
+      }),
     getUsedUnits: (orgId, period) =>
       withTwOrg(prisma, orgId, async (tx) => {
         const a = await tx.whatsappDelivery.aggregate({ where: { orgId, period }, _sum: { units: true } });
