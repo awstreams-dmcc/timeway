@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import ar from "../../../../../packages/i18n/locales/ar/common.json";
 import en from "../../../../../packages/i18n/locales/en/common.json";
-import { fetchCurrentSubscription } from "../../../lib/tw-billing/passportBilling";
+import { fetchCurrentSubscription, pendingFromPreview } from "../../../lib/tw-billing/passportBilling";
 import BillingPlan from "./billing-plan";
 import { routeFor } from "./change-plan";
 
@@ -34,6 +34,28 @@ describe("BillingPlan", () => {
     render(<BillingPlan role="admin" plan={{ state: "unreachable" }} t={t} />);
     expect(screen.getByTestId("billing-error")).toBeTruthy();
     expect(screen.queryByTestId("billing-plan-line")).toBeNull();
+  });
+  it("unknownOrg renders the Free plan with Free · n used and the upgrade control (t_f24df6c5)", () => {
+    render(
+      <BillingPlan role="admin" plan={{ state: "unknownOrg" }} seats={computeSeatUsage("free", 2)} t={t} />
+    );
+    expect(screen.queryByTestId("billing-error")).toBeNull();
+    expect(screen.getByTestId("billing-plan-line").textContent).toBe("Current plan: Free");
+    expect(screen.getByTestId("billing-seats").textContent).toBe(`${en.tw_seats_label}Free · 2 used`);
+    expect(screen.getByTestId("change-plan")).toBeTruthy();
+    expect((screen.getByTestId("change-plan-target") as HTMLSelectElement).textContent).toContain("Pro");
+    expect(screen.queryByTestId("billing-manage")).toBeNull();
+  });
+  it("no subscription (ok, no plan, NONE) renders Free with Upgrade and no portal button (t_5d71e52b)", () => {
+    render(<BillingPlan role="admin" plan={{ state: "ok", planCode: null, status: "NONE" }} t={t} />);
+    expect(screen.getByTestId("billing-plan-line").textContent).toBe("Current plan: Free");
+    expect(screen.queryByText(en.tw_no_active_plan)).toBeNull();
+    expect(screen.getByTestId("change-plan")).toBeTruthy();
+    expect(screen.queryByTestId("billing-manage")).toBeNull();
+  });
+  it("Pro trial keeps the Manage button", () => {
+    render(<BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "TRIALING" }} t={t} />);
+    expect(screen.getByTestId("billing-manage")).toBeTruthy();
   });
   it("shows the recorded Pro trial end to an admin", () => {
     render(
@@ -195,6 +217,35 @@ describe("billing screen (BILLING-2)", () => {
     expect(screen.getByTestId("billing-pending-interval")).toBeTruthy();
     expect(screen.getByTestId("billing-pending-cancel")).toBeTruthy();
   });
+  it("TW-BILLING-CANCEL-AT: portal cancel_at on a trial maps to cancelsAt and shows the no-charge notice", () => {
+    expect(pendingFromPreview({ cancelAtPeriodEnd: false, cancelAt: 1799752848, periodEnd: 1 }).cancelsAt).toBe(1799752848);
+    expect(pendingFromPreview({ cancelAtPeriodEnd: true, periodEnd: 7 }).cancelsAt).toBe(7);
+    expect(pendingFromPreview({ cancelAtPeriodEnd: false, periodEnd: 7 }).cancelsAt).toBeNull();
+    render(
+      <BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "TRIALING" }} sub={{ ...sub, cancelsAt: 1799752848 }} t={t} />
+    );
+    expect(screen.getByTestId("billing-pending-cancel")).toBeTruthy();
+    expect(screen.getByTestId("billing-trial-cancel-notice")).toBeTruthy();
+    expect(screen.queryByTestId("billing-renewal")).toBeNull();
+  });
+  it("TRIALING + cancelsAt: the Change-plan card says the trial ends without charge on that date; other states unchanged", () => {
+    const base = { state: "ok" as const, planCode: "pro", status: "TRIALING" };
+    const { unmount } = render(
+      <BillingPlan role="admin" plan={base} sub={{ ...sub, cancelsAt: 1799752848 }} t={t} />
+    );
+    const card = screen.getByTestId("change-plan");
+    const note = card.querySelector('[data-testid="change-plan-trial-cancel-notice"]');
+    expect(note?.textContent).toMatch(/will not be charged/);
+    expect(note?.textContent).toContain("January 12, 2027");
+    unmount();
+    render(<BillingPlan role="admin" plan={base} sub={{ ...sub, cancelsAt: null }} t={t} />);
+    expect(screen.queryByTestId("change-plan-trial-cancel-notice")).toBeNull();
+    unmount();
+    render(
+      <BillingPlan role="admin" plan={{ ...base, status: "ACTIVE" }} sub={{ ...sub, cancelsAt: 1799752848 }} t={t} />
+    );
+    expect(screen.queryByTestId("change-plan-trial-cancel-notice")).toBeNull();
+  });
   it("shows neither row when nothing is pending", () => {
     render(
       <BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} sub={sub} t={t} />
@@ -279,6 +330,18 @@ describe("billing screen (BILLING-2)", () => {
     await waitFor(() =>
       expect(screen.getByTestId("billing-action-error").textContent).toContain("INTERNAL_ERROR")
     );
+    vi.unstubAllGlobals();
+  });
+  it("a portal failure with no machine code never prints (code: none)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("oops", { status: 500 }))
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<BillingPlan role="admin" plan={{ state: "ok", planCode: "pro", status: "ACTIVE" }} t={t} />);
+    fireEvent.click(screen.getByTestId("billing-manage"));
+    await waitFor(() => expect(screen.getByTestId("billing-action-error")).toBeTruthy());
+    expect(screen.getByTestId("billing-action-error").textContent).not.toContain("none");
     vi.unstubAllGlobals();
   });
   it("meter reads x of 300 used (Pro) with SMS coming, EN and AR", () => {

@@ -22,6 +22,9 @@ export async function runBillingRoute(action: BillingAction | null) {
       listAdminOrgIds: (userId) => new CustomHostnameRepository(prisma).listAdminOrgIds(userId),
       getExternalRef: (orgId) => getOrProvisionExternalRef(orgId, passportConfigFromEnv()),
       passport: passportConfigFromEnv(),
+      getOwnerPhone: async (userId) =>
+        (await prisma.verifiedNumber.findFirst({ where: { userId }, orderBy: { id: "desc" }, select: { phoneNumber: true } }))
+          ?.phoneNumber ?? null,
       appUrl: WEBAPP_URL,
     }
   );

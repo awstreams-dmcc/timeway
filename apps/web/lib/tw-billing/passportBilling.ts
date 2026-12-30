@@ -42,6 +42,8 @@ export type BillingActionDeps = {
   listAdminOrgIds: (userId: number) => Promise<string[]>;
   getExternalRef: (orgId: string) => Promise<string | null>;
   passport: PassportConfig | null;
+  /** TW-TRIAL-WA-CAP: the admin's verified phone (VerifiedNumber, E.164), for Passport's one-trial-per-phone guard. Optional; never blocks checkout. */
+  getOwnerPhone?: (userId: number) => Promise<string | null>;
   /** Public https origin of this app, from server config, never from the request. */
   appUrl: string;
 };
@@ -124,6 +126,8 @@ export async function cancelPassportSubscription(
   return out !== null;
 }
 
+const E164 = /^\+[1-9]\d{6,14}$/;
+
 /** Owner/admin of the SESSION org only; the org is never taken from the request. */
 export async function startBillingSession(
   userId: number | undefined,
@@ -143,6 +147,9 @@ export async function startBillingSession(
   let out: Record<string, unknown> | null;
   if (action.kind === "checkout") {
     if (!email) return { status: 400, error: "account has no email" };
+    const rawPhone = await deps.getOwnerPhone?.(userId).catch(() => null);
+    // Passport rejects non-E.164 with a 400 (would fail the whole checkout): send only a valid value, else omit.
+    const ownerPhone = typeof rawPhone === "string" && E164.test(rawPhone) ? rawPhone : null;
     const success = new URL(back);
     success.searchParams.set("checkout", "success");
     const cancel = new URL("/upgrade", deps.appUrl);
@@ -153,6 +160,7 @@ export async function startBillingSession(
         planCode: action.planCode,
         interval: action.interval,
         customerEmail: email,
+        ...(ownerPhone ? { ownerPhone } : {}),
         successUrl: success.toString(),
         cancelUrl: cancel.toString(),
       },
@@ -250,8 +258,14 @@ export function pendingFromPreview(
     pc && (pc.toInterval === "month" || pc.toInterval === "year") && typeof pc.effectiveAt === "number"
       ? { interval: pc.toInterval as Interval, effectiveAt: pc.effectiveAt }
       : null;
+  // Passport reports the scheduled cancellation as cancelAt (Stripe cancel_at: the portal's "cancel at end of trial"
+  // arrives with cancel_at_period_end=false). Older Passport builds only send cancelAtPeriodEnd + periodEnd.
   const cancelsAt =
-    b.cancelAtPeriodEnd === true && typeof b.periodEnd === "number" ? (b.periodEnd as number) : null;
+    typeof b.cancelAt === "number"
+      ? (b.cancelAt as number)
+      : b.cancelAtPeriodEnd === true && typeof b.periodEnd === "number"
+        ? (b.periodEnd as number)
+        : null;
   return { pendingInterval, cancelsAt };
 }
 

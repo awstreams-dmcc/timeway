@@ -63,21 +63,26 @@ export default function BillingPlan({
       </p>
     );
   }
-  const label = planLabel(plan.planCode);
+  const unknownOrg = plan.state === "unknownOrg";
+  // An org Passport does not know is on Free with no subscription (t_f24df6c5).
+  // An "ok" answer with no plan code and status NONE is the same thing: no subscription, Free (t_5d71e52b).
+  const noSub = plan.state === "unknownOrg" || (!plan.planCode && plan.status.toUpperCase() === "NONE");
+  const eff = noSub ? { planCode: "free" as string | null, status: "NONE" } : plan;
+  const label = planLabel(eff.planCode);
   const plain = { interpolation: { escapeValue: false } };
   const planName = label
-    ? t(`tw_plan_${plan.planCode?.toLowerCase()}`, { defaultValue: label, ...plain })
+    ? t(`tw_plan_${eff.planCode?.toLowerCase()}`, { defaultValue: label, ...plain })
     : null;
   const line = planName ? t("tw_current_plan", { plan: planName, ...plain }) : t("tw_no_active_plan");
-  const status = t(`tw_status_${plan.status.toLowerCase()}`, { defaultValue: plan.status });
+  const status = t(`tw_status_${eff.status.toLowerCase()}`, { defaultValue: eff.status });
   if (role === "member") return <p data-testid="billing-plan-line">{line}</p>;
   const nf = new Intl.NumberFormat(locale);
 
   const hasPaid =
-    !!plan.planCode &&
-    plan.planCode.toLowerCase() !== "free" &&
-    ["ACTIVE", "TRIALING", "PAST_DUE"].includes(plan.status.toUpperCase());
-  const trialing = plan.status.toUpperCase() === "TRIALING";
+    !!eff.planCode &&
+    eff.planCode.toLowerCase() !== "free" &&
+    ["ACTIVE", "TRIALING", "PAST_DUE"].includes(eff.status.toUpperCase());
+  const trialing = eff.status.toUpperCase() === "TRIALING";
   const price = sub ? formatMoney(sub.priceCents, sub.currency, locale) : null;
   const renewal = sub ? formatDate(sub.nextRenewalAt, locale) : null;
   const trialEnd = sub ? formatDate(sub.trialEnd, locale) : null;
@@ -92,7 +97,17 @@ export default function BillingPlan({
         </p>
         <dl>
           <Row id="billing-status" label={t("tw_billing_status_label")} value={status} />
-          {seats && <Row id="billing-seats" label={t("tw_seats_label")} value={seatLineText(seats, t)} />}
+          {seats && (
+            <Row
+              id="billing-seats"
+              label={t("tw_seats_label")}
+              value={
+                unknownOrg
+                  ? t("tw_seat_line_free_unknown", { used: seats.accepted, ...plain })
+                  : seatLineText(seats, t)
+              }
+            />
+          )}
           {sub && (
             <Row
               id="billing-interval"
@@ -114,7 +129,7 @@ export default function BillingPlan({
           {trialing && trialEnd && (
             <Row id="billing-trial" label={t("tw_billing_trial_ends")} value={trialEnd} />
           )}
-          {renewal && !endDate && (
+          {renewal && !endDate && !sub?.cancelsAt && (
             <Row
               id="billing-renewal"
               label={trialing ? t("tw_billing_first_charge") : t("tw_billing_next_renewal")}
@@ -151,19 +166,26 @@ export default function BillingPlan({
             {t("tw_billing_downgrade_notice", { date: endDate, ...plain })}
           </p>
         )}
+        {trialing && sub?.cancelsAt && !endDate && (
+          <p role="status" className="mt-3 text-sm" data-testid="billing-trial-cancel-notice">
+            {t("tw_billing_trial_cancel_notice", { date: formatDate(sub.cancelsAt, locale) ?? "", ...plain })}
+          </p>
+        )}
         {checkoutReturned && (
           <p role="status" className="mt-3 text-sm" data-testid="billing-checkout-return">
             {t("tw_checkout_return")}
           </p>
         )}
         <div className="mt-4">
-          <ManagePlanButton
-            labels={{
-              manage: t("tw_manage_plan"),
-              error: t("tw_billing_action_error"),
-              errorCode: t("tw_billing_portal_error", { code: "{{code}}", ...plain }),
-            }}
-          />
+          {!noSub && (
+            <ManagePlanButton
+              labels={{
+                manage: t("tw_manage_plan"),
+                error: t("tw_billing_action_error"),
+                errorCode: t("tw_billing_portal_error", { code: "{{code}}", ...plain }),
+              }}
+            />
+          )}
         </div>
       </div>
       {meter && (
@@ -173,7 +195,7 @@ export default function BillingPlan({
             <Row
               id="billing-meter-wa"
               label={t("tw_meter_wa_label")}
-              value={t("tw_meter_used", {
+              value={t(meter.trial ? "tw_meter_used_trial" : "tw_meter_used", {
                 used: nf.format(meter.used),
                 allowance: nf.format(meter.allowance ?? 0),
                 ...plain,
@@ -181,7 +203,12 @@ export default function BillingPlan({
             />
             <Row id="billing-meter-sms" label={t("tw_meter_sms_label")} value={t("tw_meter_sms_coming")} />
           </dl>
-          <p className="text-subtle mt-2 text-xs">{t("tw_meter_note")}</p>
+          <p className="text-subtle mt-2 text-xs">{t(meter.trial ? "tw_meter_note_trial" : "tw_meter_note")}</p>
+          {meter.trial && meter.allowance !== null && meter.used >= meter.allowance && (
+            <p role="status" className="mt-2 text-sm" data-testid="billing-trial-cap-upgrade">
+              {t("tw_meter_trial_upgrade")}
+            </p>
+          )}
         </div>
       )}
       {invoices.length > 0 && (
@@ -205,7 +232,11 @@ export default function BillingPlan({
                     <td className="py-1.5">{formatDate(inv.created, locale)}</td>
                     <td className="py-1.5">{inv.number ?? ""}</td>
                     <td className="py-1.5">
-                      {formatMoney(inv.status === "paid" ? inv.amountPaid : inv.amountDue, inv.currency, locale)}
+                      {formatMoney(
+                        inv.status === "paid" ? inv.amountPaid : inv.amountDue,
+                        inv.currency,
+                        locale
+                      )}
                     </td>
                     <td className="py-1.5">
                       {t(`tw_invoice_status_${inv.status ?? "unknown"}`, { defaultValue: inv.status ?? "" })}
@@ -231,10 +262,11 @@ export default function BillingPlan({
         </div>
       )}
       <ChangePlan
-        currentPlan={plan.planCode}
+        currentPlan={eff.planCode}
         hasPaidSubscription={hasPaid}
         trialing={trialing}
         periodEnd={!trialing && sub ? sub.nextRenewalAt : null}
+        trialCancelsAt={trialing && !endDate ? (sub?.cancelsAt ?? null) : null}
         locale={locale}
         labels={{
           title: t("tw_change_plan"),
@@ -266,6 +298,10 @@ export default function BillingPlan({
           perMonth: t("tw_per_month"),
           perYear: t("tw_per_year"),
           taxNote: t("tw_billing_tax_note"),
+          trialCancelNotice:
+            trialing && sub?.cancelsAt && !endDate
+              ? t("tw_billing_trial_cancel_notice", { date: formatDate(sub.cancelsAt, locale) ?? "", ...plain })
+              : undefined,
         }}
       />
     </section>

@@ -165,6 +165,15 @@ async function postHandler(request: NextRequest) {
         return p.state === "ok" ? p.planCode : null;
       },
       hasCard: (ref) => fetchHasCard(passport, ref),
+      isTrialing: async (ref) => {
+        const p = await fetchPlan(ref, passport);
+        return p.state === "ok" && p.status.toUpperCase() === "TRIALING";
+      },
+      usedSince: (orgId, since) =>
+        withTwOrg(prisma, orgId, async (tx) => {
+          const a = await tx.whatsappDelivery.aggregate({ where: { orgId, deliveredAt: { gte: since } }, _sum: { units: true } });
+          return a._sum.units ?? 0;
+        }),
     },
     {
       // Zero-unit marker rows in tw_whatsapp_delivery (unique message id): durable record, never counted against the allowance.

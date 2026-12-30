@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { decideSend, fetchHasCard, hardCapFor, makeDecider, makeGate, type GateReads } from "./enforcement";
+import { TRIAL_WA_CAP, decideSend, decideTrialSend, fetchHasCard, trialWindowStart, hardCapFor, makeDecider, makeGate, type GateReads } from "./enforcement";
 import { ALL_REMINDER_TEMPLATES } from "./templates";
 import meta from "./templates.meta.json";
 import { shouldSendAtWindow, withHourReminder } from "./settings";
@@ -132,5 +132,43 @@ describe("reminder config", () => {
     const cats = (Array.isArray(meta) ? meta : Object.values(meta as object)).flatMap((x: any) => (x && typeof x === "object" && "category" in x ? [x.category] : []));
     expect(cats.length).toBeGreaterThan(0);
     for (const c of cats) expect(c).toBe("UTILITY");
+  });
+});
+
+describe("TW-TRIAL-WA-CAP", () => {
+  it("cap is 30 in a 14-day window", () => {
+    expect(TRIAL_WA_CAP).toBe(30);
+    expect(trialWindowStart(new Date("2026-12-29T00:00:00Z")).toISOString()).toBe("2026-12-15T00:00:00.000Z");
+  });
+  it("30 send on WhatsApp, the 31st is email with an owner notice; unknown usage never blocks", () => {
+    expect(decideTrialSend(29).channel).toBe("whatsapp");
+    expect(decideTrialSend(30)).toMatchObject({ channel: "email", reason: "trial_cap", notifyOwner: true, used: 30, allowance: 30 });
+    expect(decideTrialSend(null).channel).toBe("whatsapp");
+  });
+  const reads = (trialing: boolean, since: number): GateReads => ({
+    externalRef: async () => "ref1",
+    used: async () => 0,
+    planCode: async () => "pro",
+    hasCard: async () => true,
+    isTrialing: async () => trialing,
+    usedSince: async () => since,
+  });
+  it("trialing org with a card is still hard-stopped at 30 (no overage), and one run cannot overshoot", async () => {
+    const d = makeDecider(reads(true, 28));
+    const now = new Date("2026-12-29T00:00:00Z");
+    const r = [await d("o1", now), await d("o1", now), await d("o1", now)];
+    expect(r.map((x) => x.channel)).toEqual(["whatsapp", "whatsapp", "email"]);
+    expect(r[2].reason).toBe("trial_cap");
+  });
+  it("after conversion (not trialing) the monthly allowance and overage rules apply again", async () => {
+    const d = makeDecider({ ...reads(false, 99), used: async () => 99 });
+    expect((await d("o1", new Date("2026-12-29T00:00:00Z"))).reason).toBe("within_allowance");
+  });
+  it("the trial owner notice uses its own once-only marker", async () => {
+    const mark = vi.fn().mockResolvedValue(true);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await makeGate(reads(true, 30), { mark }).notifyOwner("o1", { period: "2026-12", used: 30, allowance: 30, trial: true });
+    expect(mark.mock.calls[0][1]).toBe("captrial:o1");
+    warn.mockRestore();
   });
 });

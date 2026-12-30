@@ -1,8 +1,14 @@
 import { computeSeatUsage, type SeatUsage } from "@calcom/features/tw-members/seats";
 import { allowanceFor, periodOf, type UsageMeter } from "@calcom/features/tw-whatsapp/delivery";
+import { TRIAL_WA_CAP, trialWindowStart } from "@calcom/features/tw-whatsapp/enforcement";
 import type { PassportConfig, PlanView } from "./entitlement";
 import { fetchPlan } from "./entitlement";
-import { type CurrentSubscription, type InvoiceRow, fetchCurrentSubscription, fetchInvoices } from "./passportBilling";
+import {
+  type CurrentSubscription,
+  type InvoiceRow,
+  fetchCurrentSubscription,
+  fetchInvoices,
+} from "./passportBilling";
 
 export type BillingView =
   | { kind: "login" }
@@ -32,6 +38,8 @@ export type BillingDeps = {
   countMembers?: (orgId: string) => Promise<number>;
   /** Units counted for the org in the period, read inside withTwOrg(orgId). */
   getUsedUnits?: (orgId: string, period: string) => Promise<number>;
+  /** Units delivered since `since` (trial window), read inside withTwOrg(orgId). */
+  getUsedSince?: (orgId: string, since: Date) => Promise<number>;
   now?: () => Date;
 };
 
@@ -58,16 +66,24 @@ export async function loadBillingView(
       ? await fetchCurrentSubscription(ref, plan.planCode, deps.passport)
       : null;
   const allowance = plan.state === "ok" ? allowanceFor(plan.planCode) : null;
-  const period = periodOf((deps.now ?? (() => new Date()))());
+  const now = (deps.now ?? (() => new Date()))();
+  const period = periodOf(now);
+  // TW-TRIAL-WA-CAP: while trialing, the meter is the separate trial allowance (30 in the 14-day window); 300 applies from the first charge.
+  const trialing = plan.state === "ok" && plan.status.toUpperCase() === "TRIALING";
   const meter: UsageMeter | null =
-    allowance !== null && deps.getUsedUnits
-      ? { period, allowance, used: await deps.getUsedUnits(sessionOrgId, period).catch(() => 0) }
-      : null;
+    trialing && deps.getUsedSince
+      ? { period, allowance: TRIAL_WA_CAP, trial: true, used: await deps.getUsedSince(sessionOrgId, trialWindowStart(now)).catch(() => 0) }
+      : allowance !== null && deps.getUsedUnits
+        ? { period, allowance, used: await deps.getUsedUnits(sessionOrgId, period).catch(() => 0) }
+        : null;
   // Admins only, and only once the org has had a paid plan; a failed read shows an empty list, never an error page.
   const invoices = isAdmin && ref && paid ? await fetchInvoices(ref, deps.passport) : [];
   const seats =
-    plan.state === "ok" && deps.countMembers
-      ? computeSeatUsage(plan.planCode, await deps.countMembers(sessionOrgId).catch(() => 0))
+    (plan.state === "ok" || plan.state === "unknownOrg") && deps.countMembers
+      ? computeSeatUsage(
+          plan.state === "ok" ? (plan.planCode ?? "free") : "free",
+          await deps.countMembers(sessionOrgId).catch(() => 0)
+        )
       : null;
   return {
     kind: "page",

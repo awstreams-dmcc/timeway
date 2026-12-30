@@ -13,8 +13,19 @@ import { allowanceFor, periodOf } from "./delivery";
 
 export const HARD_CAP_MULTIPLIER = 3;
 
+/** TW-TRIAL-WA-CAP (Wasfie 12-29): a trialing org sends at most 30 WhatsApp messages in its 14-day trial, hard stop. */
+export const TRIAL_WA_CAP = 30;
+export const TRIAL_WINDOW_DAYS = 14;
+export const trialWindowStart = (now: Date): Date => new Date(now.getTime() - TRIAL_WINDOW_DAYS * 86_400_000);
+
+/** Trial hard stop: refused (never queued, never billed, never counted) once the trial has used its cap. Unknown usage never blocks. */
+export function decideTrialSend(usedInTrial: number | null): SendDecision {
+  if (usedInTrial === null || usedInTrial < TRIAL_WA_CAP) return { channel: "whatsapp", reason: "within_trial", notifyOwner: false };
+  return { channel: "email", reason: "trial_cap", notifyOwner: true, used: usedInTrial, allowance: TRIAL_WA_CAP };
+}
+
 export type SendChannel = "whatsapp" | "email";
-export type SendReason = "within_allowance" | "overage_billed" | "no_allowance" | "allowance_no_card" | "hard_cap_no_card";
+export type SendReason = "within_allowance" | "overage_billed" | "no_allowance" | "allowance_no_card" | "hard_cap_no_card" | "within_trial" | "trial_cap";
 
 export type SendDecision = {
   channel: SendChannel;
@@ -43,7 +54,7 @@ export type SendGate = {
   /** Records the redirect; true when an email reminder covers this booking/window (the TW-WF-1 email leg), false when none does. */
   emailFallback: (b: { id: number; twOrgId: string | null }, windowMin: number, d: SendDecision, now: Date) => Promise<boolean>;
   /** Once per org per month when the hard cap blocks WhatsApp. */
-  notifyOwner: (twOrgId: string, info: { period: string; used: number; allowance: number }) => Promise<void>;
+  notifyOwner: (twOrgId: string, info: { period: string; used: number; allowance: number; trial?: boolean }) => Promise<void>;
 };
 
 export type GateReads = {
@@ -52,11 +63,15 @@ export type GateReads = {
   planCode: (externalRef: string) => Promise<string | null>;
   /** null = unknown (treated as no card). */
   hasCard: (externalRef: string) => Promise<boolean | null>;
+  /** Optional: true while the org's Passport subscription status is TRIALING. */
+  isTrialing?: (externalRef: string) => Promise<boolean>;
+  /** Optional: delivered WhatsApp units for the org since `since` (the trial window). */
+  usedSince?: (orgId: string, since: Date) => Promise<number>;
 };
 
 /** One read of count/plan/card per org per run; the decision itself is recomputed with a local count as sends are made. */
 export function makeDecider(reads: GateReads): SendGate["decide"] {
-  const cache = new Map<string, { used: number; allowance: number | null; hasCard: boolean }>();
+  const cache = new Map<string, { used: number; allowance: number | null; hasCard: boolean; trialUsed?: number }>();
   return async (twOrgId, now) => {
     if (!twOrgId) return { channel: "whatsapp", reason: "no_allowance", notifyOwner: false };
     const period = periodOf(now);
@@ -69,11 +84,18 @@ export function makeDecider(reads: GateReads): SendGate["decide"] {
         const used = await reads.used(twOrgId, period);
         const hasCard = ref && allowance !== null ? (await reads.hasCard(ref)) === true : false;
         s = { used, allowance, hasCard };
+        if (ref && reads.isTrialing && reads.usedSince && (await reads.isTrialing(ref)))
+          s.trialUsed = await reads.usedSince(twOrgId, trialWindowStart(now));
       } catch {
         // A failed read must not drop or block a reminder.
         return { channel: "whatsapp", reason: "no_allowance", notifyOwner: false };
       }
       cache.set(key, s);
+    }
+    if (s.trialUsed !== undefined) {
+      const t = decideTrialSend(s.trialUsed);
+      if (t.channel === "whatsapp") s.trialUsed += 1;
+      return t;
     }
     const d = decideSend(s);
     // Sends made in this run are not delivered yet; count them so one run cannot overshoot the cap by a whole batch.
@@ -91,6 +113,8 @@ export type FallbackStore = {
 };
 
 export const fallbackMessageId = (bookingId: number, windowMin: number) => `fb:${bookingId}:${windowMin}`;
+/** One trial-cap notice per org (the trial is one 14-day window; the marker row is unique per message id). */
+export const trialCapNoticeMessageId = (orgId: string) => `captrial:${orgId}`;
 export const capNoticeMessageId = (orgId: string, period: string) => `cap:${orgId}:${period}`;
 
 /**
@@ -109,9 +133,19 @@ export function makeGate(reads: GateReads, store: FallbackStore): SendGate {
       return EMAIL_LEG_WINDOWS.includes(windowMin);
     },
     notifyOwner: async (orgId, info) => {
-      const fresh = await store.mark(orgId, capNoticeMessageId(orgId, info.period), "owner_notice:hard_cap", info.period, new Date()).catch(() => false);
+      const fresh = await store
+        .mark(
+          orgId,
+          info.trial ? trialCapNoticeMessageId(orgId) : capNoticeMessageId(orgId, info.period),
+          info.trial ? "owner_notice:trial_cap" : "owner_notice:hard_cap",
+          info.period,
+          new Date()
+        )
+        .catch(() => false);
       if (fresh)
-        console.warn(`tw-wa-cap owner_notice ${JSON.stringify({ orgId, period: info.period, used: info.used, allowance: info.allowance })}`);
+        console.warn(
+          `tw-wa-cap owner_notice ${JSON.stringify({ orgId, period: info.period, used: info.used, allowance: info.allowance, trial: Boolean(info.trial) })}`
+        );
     },
   };
 }

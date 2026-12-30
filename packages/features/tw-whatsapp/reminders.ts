@@ -138,12 +138,12 @@ export async function runWhatsappReminders(now = new Date(), gate?: SendGate): P
             log("email_fallback", { bookingId: b.id, windowMin, reason: d.reason, emailed: ok });
             if (ok) out.emailFallback++;
             else out.failures.push(`${b.uid}:email-fallback:${windowMin}`);
-            if (d.reason === "hard_cap_no_card") {
+            if (d.reason === "hard_cap_no_card" || d.reason === "trial_cap") {
               out.capBlocked++;
               if (b.twOrgId && !notified.has(b.twOrgId)) {
                 notified.add(b.twOrgId);
                 log("hard_cap_blocked", { orgId: b.twOrgId, windowMin });
-                await gate.notifyOwner(b.twOrgId, { period: periodOf(now), used: d.used ?? 0, allowance: d.allowance ?? 0 }).catch(() => undefined);
+                await gate.notifyOwner(b.twOrgId, { period: periodOf(now), used: d.used ?? 0, allowance: d.allowance ?? 0, trial: d.reason === "trial_cap" }).catch(() => undefined);
               }
             }
             continue;
