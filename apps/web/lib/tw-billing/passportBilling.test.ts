@@ -1,6 +1,6 @@
 /** @vitest-environment node */
 import { describe, expect, it, vi } from "vitest";
-import { type BillingActionDeps, fetchInvoices, parseCheckoutBody, startBillingSession } from "./passportBilling";
+import { type BillingActionDeps, fetchInvoices, parseCheckoutBody, pendingFromPreview, startBillingSession } from "./passportBilling";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const REF = "11111111-1111-4111-8111-111111111111";
@@ -358,5 +358,15 @@ describe("fetchInvoices (Passport GET /v1/billing/invoices)", () => {
     expect(await fetchInvoices(REF, cfgFor(new Response("{}", { status: 404 })).cfg)).toEqual([]);
     expect(await fetchInvoices(REF, cfgFor(new Error("boom")).cfg)).toEqual([]);
     expect(await fetchInvoices(REF, null)).toEqual([]);
+  });
+});
+
+describe("pendingFromPreview cancelsAt (t_ddb0a4e9)", () => {
+  it("uses cancelAt when cancel_at_period_end is false (portal cancel on a trial)", () => {
+    expect(pendingFromPreview({ cancelAtPeriodEnd: false, cancelAt: 1799752848, periodEnd: 1800000000 }).cancelsAt).toBe(1799752848);
+  });
+  it("falls back to periodEnd for cancelAtPeriodEnd, null when nothing is scheduled", () => {
+    expect(pendingFromPreview({ cancelAtPeriodEnd: true, periodEnd: 1800000000 }).cancelsAt).toBe(1800000000);
+    expect(pendingFromPreview({ cancelAtPeriodEnd: false, cancelAt: null, periodEnd: 1800000000 }).cancelsAt).toBeNull();
   });
 });
