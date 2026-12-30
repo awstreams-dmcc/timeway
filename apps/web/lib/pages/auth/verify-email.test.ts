@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { findToken, findUser, updateUser, deleteToken, joinInvitedOrg, signIn } = vi.hoisted(() => ({
+const { findToken, findUser, updateUser, deleteToken, joinInvitedOrg, signIn, welcome } = vi.hoisted(() => ({
   findToken: vi.fn(),
   findUser: vi.fn(),
   updateUser: vi.fn(),
   deleteToken: vi.fn(),
   joinInvitedOrg: vi.fn(),
   signIn: vi.fn(),
+  welcome: vi.fn(),
 }));
 
 vi.mock("@calcom/prisma", () => ({
@@ -26,6 +27,8 @@ vi.mock("@calcom/features/onboarding/lib/onboarding-path.service", () => ({
 }));
 vi.mock("@calcom/features/auth/lib/verifiedSignInUrl", () => ({ buildVerifiedSignInUrl: (a: unknown) => signIn(a) }));
 vi.mock("@lib/tw-invite", () => ({ joinInvitedOrg: (a: unknown) => joinInvitedOrg(a) }));
+
+vi.mock("@lib/tw-welcome-email", () => ({ sendWelcomeEmailOnce: (a: unknown) => welcome(a) }));
 
 import { handler } from "./verify-email";
 
@@ -56,5 +59,11 @@ describe("verify-email redirect (J9 / J1)", () => {
     findUser.mockResolvedValue({ id: 5, email: "a@b.co", metadata: {}, completedOnboarding: false });
     joinInvitedOrg.mockResolvedValue(true);
     expect(await run({ token: "t", inviteToken: "i" })).toBe("signin?cb=https://app.test/event-types");
+  });
+
+  it("sends the welcome email once the account email is verified, with the user's locale", async () => {
+    findUser.mockResolvedValue({ id: 5, email: "a@b.co", name: "A", locale: "ar", metadata: {}, completedOnboarding: true });
+    await run({ token: "t" });
+    expect(welcome).toHaveBeenCalledWith({ id: 5, name: "A", email: "a@b.co", locale: "ar" });
   });
 });
