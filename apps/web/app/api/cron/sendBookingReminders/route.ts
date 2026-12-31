@@ -20,6 +20,7 @@ import { fetchPlan, passportConfigFromEnv } from "@lib/tw-billing/entitlement";
 import { BookingStatus, ReminderType } from "@calcom/prisma/enums";
 import type { CalendarEvent, Person } from "@calcom/types/Calendar";
 import { isCronAuthorized } from "@calcom/lib/server/cronAuth";
+import { buildHeartbeat, countDueBookings } from "./heartbeat";
 
 // TW-WF-1: 24 h and 1 h reminders to the attendee and every host. Run every 5 minutes.
 const WINDOWS: ReminderWindow[] = [1440, 60];
@@ -42,6 +43,8 @@ async function postHandler(request: NextRequest) {
   const now = dayjs();
   const sent: Record<string, number> = {};
   const failures: string[] = [];
+  const candidateCount: Record<number, number> = {};
+  const dueCount: Record<number, number> = {};
 
   for (const windowMin of WINDOWS) {
     const bookings = await prisma.booking.findMany({
@@ -78,6 +81,9 @@ async function postHandler(request: NextRequest) {
         },
       },
     });
+
+    candidateCount[windowMin] = bookings.length;
+    dueCount[windowMin] = await countDueBookings(prisma, now.toDate(), windowMin, BookingStatus.ACCEPTED);
 
     const done = await prisma.reminderMail.findMany({
       where: {
@@ -191,6 +197,22 @@ async function postHandler(request: NextRequest) {
     console.error("whatsapp reminders failed", e instanceof Error ? e.message : "error");
     return { sent: 0, skipped: 0, failures: ["whatsapp:run"], emailFallback: 0, capBlocked: 0 };
   });
+
+  // TW-REMINDER-HEARTBEAT: one structured line per run; a silent zero fails the run so the Coolify task shows failed.
+  const heartbeat = buildHeartbeat(
+    {
+      candidates1440: candidateCount[1440] ?? 0,
+      candidates60: candidateCount[60] ?? 0,
+      due1440: dueCount[1440] ?? 0,
+      due60: dueCount[60] ?? 0,
+    },
+    sent
+  );
+  if (heartbeat.silentZero) {
+    console.error("sendBookingReminders heartbeat", JSON.stringify(heartbeat));
+    return NextResponse.json({ sent, failures, whatsapp, heartbeat, error: "silent_zero_candidates" }, { status: 500 });
+  }
+  console.info("sendBookingReminders heartbeat", JSON.stringify(heartbeat));
 
   return NextResponse.json({ sent, failures, whatsapp });
 }
