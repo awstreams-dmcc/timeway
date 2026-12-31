@@ -44,5 +44,5 @@ export default function AppListCardWebWrapper(props: AppListCardProps) {
     };
   }, [highlight, pathname, router, searchParams, shouldHighlight]);
 
-  return <AppListCard {...props} />;
+  return <AppListCard {...props} highlight={highlight} />;
 }
