@@ -188,7 +188,8 @@ test.describe("AR end-to-end booking", () => {
     const received = await getEmailsReceivedByUser({ emails, userEmail: bookerEmail });
     expect(received?.total, "booker email received").toBeGreaterThan(0);
     const html = JSON.stringify(received?.items[0]?.html ?? received?.items[0]?.Content ?? received?.items[0]);
-    expect(html).toMatch(/lang=\\?"ar/);
-    expect(html).toMatch(/dir=\\?"rtl/);
+    // the MIME body is quoted-printable: "=" arrives as "=3D"
+    expect(html).toMatch(/lang=(3D)?\\*"ar/);
+    expect(html).toMatch(/dir=(3D)?\\*"rtl/);
   });
 });
