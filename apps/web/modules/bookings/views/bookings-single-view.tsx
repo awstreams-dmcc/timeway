@@ -219,7 +219,10 @@ function SuccessInner(props: PageProps) {
   const isEmbed = useIsEmbed();
   const shouldAlignCentrallyInEmbed = useEmbedNonStylesConfig("align") !== "left";
   const shouldAlignCentrally = !isEmbed || shouldAlignCentrallyInEmbed;
-  const [calculatedDuration, setCalculatedDuration] = useState<number | undefined>(undefined);
+  const [calculatedDuration, setCalculatedDuration] = useState<number | undefined>(
+    // Derived from props so SSR HTML includes the "When" value (RecurringBookings returns null without a duration).
+    dayjs(bookingInfo.endTime).diff(dayjs(bookingInfo.startTime), "minutes")
+  );
   const [comment, setComment] = useState("");
   const currentUserEmail =
     searchParams?.get("rescheduledBy") ??
