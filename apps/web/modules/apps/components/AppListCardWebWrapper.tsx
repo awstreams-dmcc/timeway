@@ -21,11 +21,14 @@ export default function AppListCardWebWrapper(props: AppListCardProps) {
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const searchParams = useCompatSearchParams();
   const pathname = usePathname();
+  // useCompatSearchParams returns a new object on every render; key the effect on the string so a
+  // re-render does not reset the 3s highlight timer.
+  const searchParamsString = searchParams?.toString() ?? null;
 
   useEffect(() => {
-    if (shouldHighlight && highlight && searchParams !== null && pathname !== null) {
+    if (shouldHighlight && highlight && searchParamsString !== null && pathname !== null) {
       timeoutRef.current = setTimeout(() => {
-        const _searchParams = new URLSearchParams(searchParams.toString());
+        const _searchParams = new URLSearchParams(searchParamsString);
         _searchParams.delete("hl");
         _searchParams.delete("category"); // this comes from params, not from search params
 
@@ -42,7 +45,7 @@ export default function AppListCardWebWrapper(props: AppListCardProps) {
         timeoutRef.current = null;
       }
     };
-  }, [highlight, pathname, router, searchParams, shouldHighlight]);
+  }, [highlight, pathname, router, searchParamsString, shouldHighlight]);
 
-  return <AppListCard {...props} />;
+  return <AppListCard {...props} highlight={highlight} />;
 }
