@@ -6,7 +6,7 @@ import {
   getBooker,
   getScenarioData,
   mockCalendarToHaveNoBusySlots,
-  mockCalendarToCrashOnGetAvailability,
+  getDate,
   BookingLocations,
 } from "@calcom/testing/lib/bookingScenario/bookingScenario";
 import { getMockRequestDataForBooking } from "@calcom/testing/lib/bookingScenario/getMockRequestDataForBooking";
@@ -199,12 +199,22 @@ describe("handleNewBooking - Spam Detection", () => {
           })
         );
 
-        await mockCalendarToCrashOnGetAvailability("googlecalendar");
+        // Calendar is healthy and empty. The organizer works 04:00-12:30 UTC; the slot below (15:00 UTC) is outside
+        // those hours, so no user is available. (A crashing calendar now fails open, #504, and would not
+        // produce this error.)
+        await mockCalendarToHaveNoBusySlots("googlecalendar", {
+          create: {
+            id: "MOCKED_GOOGLE_CALENDAR_EVENT_ID",
+          },
+        });
+        const { dateString } = getDate({ dateIncrement: 1 });
 
         const mockBookingData = getMockRequestDataForBooking({
           data: {
             user: organizer.username,
             eventTypeId: 1,
+            start: `${dateString}T15:00:00.000Z`,
+            end: `${dateString}T15:30:00.000Z`,
             responses: {
               email: booker.email,
               name: booker.name,
@@ -218,6 +228,7 @@ describe("handleNewBooking - Spam Detection", () => {
             bookingData: mockBookingData,
           });
         }).rejects.toThrow("no_available_users_found_error");
+        await expectNoBookingInDatabase(blockedEmail);
       },
       timeout
     );
