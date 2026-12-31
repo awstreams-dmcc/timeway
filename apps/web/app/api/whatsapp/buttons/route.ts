@@ -97,17 +97,13 @@ async function postHandler(request: NextRequest) {
         if (refreshed?.status !== "CANCELLED") throw e;
       }
     },
-    findRecentBookingByPhone: async (phone) => {
-      // Newest upcoming, live booking whose attendee phone is the sender (stored with or without "+").
-      const variants = [phone, phone.replace(/^\+/, "")];
+    findBookingByContextWamid: async (wamid) => {
+      // The reply's context.id is a wamid we recorded on the booking when we sent it (tw:<uid> ledger link).
       const b = await prisma.booking.findFirst({
         where: {
           endTime: { gt: new Date() },
           status: { notIn: ["CANCELLED", "REJECTED"] },
-          OR: [
-            { attendees: { some: { phoneNumber: { in: variants } } } },
-            { responses: { path: ["attendeePhoneNumber"], string_contains: phone.replace(/^\+/, "") } },
-          ],
+          metadata: { path: ["twWamids"], array_contains: [wamid] },
         },
         orderBy: { createdAt: "desc" },
         select: { uid: true, twOrgId: true, status: true, endTime: true, metadata: true, responses: true, attendees: { select: { email: true, phoneNumber: true, locale: true }, orderBy: { id: "asc" } } },
@@ -140,22 +136,32 @@ async function postHandler(request: NextRequest) {
         },
       });
       if (!b?.user || !b.attendees[0]) return false;
-      // Replace the first attendee's address (the placeholder info@awstreams.com on WhatsApp-only bookings).
-      await prisma.attendee.update({ where: { id: b.attendees[0].id }, data: { email } });
-      const videoUrl = `https://camv.co/rooms/tw-${uid}?hq=true`;
-      const { buildCalEventFromBooking } = await import("@calcom/lib/buildCalEventFromBooking");
-      const { sendAttendeeInviteEmail } = await import("@calcom/emails/email-manager");
-      const evt = await buildCalEventFromBooking({
-        booking: { ...b, attendees: [{ ...b.attendees[0], email }, ...b.attendees.slice(1)] } as unknown as Parameters<typeof buildCalEventFromBooking>[0]["booking"],
-        organizer: { email: b.user.email, name: b.user.name, timeZone: b.user.timeZone, locale: b.user.locale } as Parameters<typeof buildCalEventFromBooking>[0]["organizer"],
-        location: videoUrl,
-        conferenceCredentialId: null,
-        organizationId: null,
-      });
-      await sendAttendeeInviteEmail(
-        { ...evt, videoCallData: { type: "camv", id: `tw-${uid}`, password: "", url: videoUrl } } as never,
-        email
-      );
+      const PLACEHOLDER = "info@awstreams.com";
+      // Only the placeholder is ever replaced (a real attendee address is never overwritten), and the claim is
+      // atomic: of two concurrent replies exactly one wins, so the invite goes out at most once per booking.
+      const claim = await prisma.attendee.updateMany({ where: { id: b.attendees[0].id, email: PLACEHOLDER }, data: { email } });
+      if (claim.count !== 1) return false;
+      const revert = () => prisma.attendee.updateMany({ where: { id: b.attendees[0].id, email }, data: { email: PLACEHOLDER } }).catch(() => undefined);
+      try {
+        const videoUrl = `https://camv.co/rooms/tw-${uid}?hq=true`;
+        const { buildCalEventFromBooking } = await import("@calcom/lib/buildCalEventFromBooking");
+        const { sendAttendeeInviteEmail } = await import("@calcom/emails/email-manager");
+        const evt = await buildCalEventFromBooking({
+          booking: { ...b, attendees: [{ ...b.attendees[0], email }, ...b.attendees.slice(1)] } as unknown as Parameters<typeof buildCalEventFromBooking>[0]["booking"],
+          organizer: { email: b.user.email, name: b.user.name, timeZone: b.user.timeZone, locale: b.user.locale } as Parameters<typeof buildCalEventFromBooking>[0]["organizer"],
+          location: videoUrl,
+          conferenceCredentialId: null,
+          organizationId: null,
+        });
+        await sendAttendeeInviteEmail(
+          { ...evt, videoCallData: { type: "camv", id: `tw-${uid}`, password: "", url: videoUrl } } as never,
+          email
+        );
+      } catch (err) {
+        // Row only keeps the new address if the invite was actually sent.
+        await revert();
+        throw err;
+      }
       return true;
     },
     rescheduleUrl: (uid) => `${WEBAPP_URL}/reschedule/${uid}`,

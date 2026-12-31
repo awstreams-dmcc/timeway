@@ -182,22 +182,47 @@ export function buildConfirmationSend(
 }
 
 /** One send per created booking; logs rendered title, date and language (same fields as the reminder line). */
+export const EMAIL_FOLLOWUP_TEXT: Record<"en" | "ar", string> = {
+  en: "Want the calendar invite by email? Reply to this message with your email address.",
+  ar: "تريد دعوة التقويم على بريدك؟ أرسل بريدك الإلكتروني في رد على هذه الرسالة.",
+};
+
+/**
+ * v2 (adds the "Send the invite to my email" button) goes out only when TW_WA_CONFIRMATION_V2=approved.
+ * Whoever sees both languages APPROVED on the sending WABA (Gemora 1598641208481150) flips that Coolify env;
+ * until then v1 goes out followed by a plain text asking for the email.
+ */
+export const confirmationV2Approved = (env: NodeJS.ProcessEnv = process.env): boolean => env.TW_WA_CONFIRMATION_V2?.trim() === "approved";
+
+/** One send per created booking; logs rendered title, date and language (same fields as the reminder line). */
 export async function sendWhatsappConfirmation(
   b: ReminderBooking & { joinUrl?: string | null },
   cfg: WhatsaffConfig | null = whatsaffConfigFromEnv(),
-  fetchImpl?: FetchLike
+  fetchImpl?: FetchLike,
+  opts: { v2?: boolean; recordWamid?: (uid: string, wamid: string) => Promise<unknown> } = {}
 ): Promise<"sent" | "skipped" | "failed"> {
   if (!cfg) return "skipped";
-  // v2 (adds the "Send the invite to my email" button) only once Meta has approved it on the sending WABA.
-  const body = buildConfirmationSend(b, cfg.payloadSecret, { v2: process.env.TW_WA_CONFIRMATION_V2?.trim() === "approved" });
+  const v2 = opts.v2 ?? confirmationV2Approved();
+  const body = buildConfirmationSend(b, cfg.payloadSecret, { v2 });
   if (!body) {
     console.log(`tw-wa-confirmation send_skipped ${JSON.stringify({ reason: "no_usable_phone", bookingUid: b.uid })}`);
     return "skipped";
   }
   const res = await whatsaffSend(cfg, body, fetchImpl);
   console.log(
-    `tw-wa-confirmation whatsaff_response ${JSON.stringify({ status: res.status, ok: res.ok, messageId: res.messageId ?? null, sender: cfg.senderId, bookingUid: b.uid, ...renderedFields(body) })}`
+    `tw-wa-confirmation whatsaff_response ${JSON.stringify({ status: res.status, ok: res.ok, messageId: res.messageId ?? null, sender: cfg.senderId, bookingUid: b.uid, v2, ...renderedFields(body) })}`
   );
+  if (res.ok && res.messageId) await opts.recordWamid?.(b.uid, res.messageId).catch(() => undefined);
+  if (res.ok && !v2) {
+    // v1 has no email button: ask in plain text. Best effort; never changes the confirmation outcome.
+    const text = await whatsaffSend(
+      cfg,
+      { contact_no: body.contact_no, messageType: "text", messageText: EMAIL_FOLLOWUP_TEXT[pickLang(b.attendee.locale)], biz_opaque_callback_data: `tw:${b.uid}` },
+      fetchImpl
+    );
+    console.log(`tw-wa-confirmation email_followup ${JSON.stringify({ status: text.status, ok: text.ok, messageId: text.messageId ?? null, bookingUid: b.uid })}`);
+    if (text.ok && text.messageId) await opts.recordWamid?.(b.uid, text.messageId).catch(() => undefined);
+  }
   return res.ok ? "sent" : "failed";
 }
 

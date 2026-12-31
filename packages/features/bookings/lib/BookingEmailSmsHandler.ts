@@ -81,7 +81,18 @@ export async function sendWhatsappBookingConfirmation(
           timeZone: a.timeZone,
         },
       },
-      cfg
+      cfg,
+      undefined,
+      {
+        // t_0d0c93e6: remember each sent wamid on the booking so a free-text email reply (context.id) matches it.
+        recordWamid: async (uid, wamid) => {
+          const [{ default: prisma }, { recordBookingWamid }] = await Promise.all([
+            import("@calcom/prisma"),
+            import("@calcom/features/tw-whatsapp/wamids"),
+          ]);
+          return recordBookingWamid(prisma as unknown as Parameters<typeof recordBookingWamid>[0], uid, wamid);
+        },
+      }
     );
   } catch (err) {
     log.error("Failed to send WhatsApp booking confirmation", err);

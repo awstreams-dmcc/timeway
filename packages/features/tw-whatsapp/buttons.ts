@@ -33,8 +33,8 @@ export type ButtonDeps = {
   /** Existing cancel path (handleCancelBooking). */
   cancel(uid: string, attendeeEmail: string | null): Promise<void>;
   rescheduleUrl(uid: string): string;
-  /** t_0d0c93e6: the sender's newest upcoming, non-cancelled booking (matched by phone); null when none. */
-  findRecentBookingByPhone?(phone: string): Promise<BookingForAction | null>; // phone = digits only, as normalizePhone returns
+  /** t_0d0c93e6: the booking whose recorded Timeway wamid (booking.metadata.twWamids, the `tw:<uid>` ledger link) is the reply's context.id; null when none. */
+  findBookingByContextWamid?(wamid: string): Promise<BookingForAction | null>;
   /** Replaces the first attendee's email, then re-sends the calendar invite + confirmation email there. false = not done. */
   replaceEmailAndResend?(uid: string, email: string): Promise<boolean>;
   /** Free-form session reply to the tapper (best effort). */
@@ -60,6 +60,7 @@ const TEXT: Record<
     emailDone: (email: string) => string;
     emailInvalid: string;
     emailFailed: string;
+    emailAlready: string;
   }
 > = {
   en: {
@@ -73,6 +74,7 @@ const TEXT: Record<
     emailDone: (email) => `Done. The calendar invite and confirmation are on their way to ${email}.`,
     emailInvalid: "That does not look like a valid email address. Please reply with just your email, for example name@example.com.",
     emailFailed: "Sorry, we could not send the invite right now. Please use the link in your booking message.",
+    emailAlready: "An email address is already on this booking, so we have not changed it. Please use the link in your booking message.",
   },
   ar: {
     confirmed: "شكراً لك، تم تأكيد موعدك.",
@@ -85,6 +87,7 @@ const TEXT: Record<
     emailDone: (email) => `تم. دعوة التقويم وتأكيد الحجز في طريقهما إلى ${email}.`,
     emailInvalid: "هذا لا يبدو بريداً إلكترونياً صحيحاً. أرسل بريدك فقط، مثل name@example.com.",
     emailFailed: "عذراً، تعذر إرسال الدعوة الآن. يرجى استخدام الرابط في رسالة الحجز.",
+    emailAlready: "يوجد بريد إلكتروني مسجل على هذا الحجز مسبقاً فلم نغيّره. يرجى استخدام الرابط في رسالة الحجز.",
   },
 };
 
@@ -108,12 +111,14 @@ export function parseEmailReply(text: unknown): string | null {
 
 async function handleEmailReply(ev: Record<string, unknown>, deps: ButtonDeps): Promise<ButtonOutcome> {
   // Only a reply that Whatsaff proved is to a Timeway message (context_source), never a bare text.
-  if (ev.context_source !== "timeway" || !deps.findRecentBookingByPhone || !deps.replaceEmailAndResend) {
+  if (ev.context_source !== "timeway" || !deps.findBookingByContextWamid || !deps.replaceEmailAndResend) {
     return { status: "ignored", reason: "not_timeway" };
   }
+  const ctx = typeof ev.context_id === "string" && ev.context_id.length > 0 && ev.context_id.length <= 256 ? ev.context_id : null;
+  if (!ctx) return { status: "ignored", reason: "no_context" };
   const from = normalizePhone(typeof ev.senderNumber === "string" ? `+${ev.senderNumber.replace(/^\+/, "")}` : null);
   if (!from) return { status: "ignored", reason: "no_sender" };
-  const booking = await deps.findRecentBookingByPhone(from);
+  const booking = await deps.findBookingByContextWamid(ctx);
   if (!booking) return { status: "ignored", reason: "no_booking" };
   const phones = booking.attendeePhones.map(normalizePhone).filter(Boolean);
   if (!phones.includes(from)) return { status: "rejected", reason: "sender_mismatch" };
@@ -122,6 +127,11 @@ async function handleEmailReply(ev: Record<string, unknown>, deps: ButtonDeps): 
   if (!email) {
     await deps.reply(from, T.emailInvalid).catch(() => undefined);
     return { status: "rejected", reason: "invalid_email" };
+  }
+  // Once only: a booking that already has a real attendee address is never overwritten or re-mailed.
+  if (booking.attendeeEmail && booking.attendeeEmail.toLowerCase() !== PLACEHOLDER_ATTENDEE_EMAIL) {
+    await deps.reply(from, T.emailAlready).catch(() => undefined);
+    return { status: "done", action: "email", changed: false };
   }
   const ok = await deps.replaceEmailAndResend(booking.uid, email).catch(() => false);
   await deps.reply(from, ok ? T.emailDone(email) : T.emailFailed).catch(() => undefined);

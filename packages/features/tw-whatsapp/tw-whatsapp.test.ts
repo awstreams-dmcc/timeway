@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { handleButtonEvent, verifyWebhookSignature, type BookingForAction, type ButtonDeps } from "./buttons";
 import { signButtonPayload, verifyButtonPayload } from "./payload";
+import { recordBookingWamid, wamidsOf } from "./wamids";
 import { buildNoticeSend, sendWhatsappNotice, buildConfirmationSend, sendWhatsappConfirmation, buildReminderSend, normalizePhone, renderedFields, sendWhatsappReminder, whatsaffConfigFromEnv } from "./sender";
 import { ALL_CONFIRMATION_V2_TEMPLATES, ALL_CANCELLED_TEMPLATES, ALL_RESCHEDULED_TEMPLATES, ALL_CONFIRMATION_TEMPLATES, ALL_REMINDER_TEMPLATES, BUTTON_ORDER, pickLang, reminderSendComponents } from "./templates";
 import committedMetaTemplates from "./templates.meta.json";
@@ -274,8 +275,8 @@ describe("tw_booking_confirmation_v1 (t_4998b64c)", () => {
     const fetchImpl = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: { wa_message_id: "wamid.X" } }) }));
     const cfg = { apiUrl: "https://w.example", apiKey: "k", senderId: "1", payloadSecret: "s" };
     expect(buildConfirmationSend({ ...booking, attendee: { ...booking.attendee, phone: null } }, "s")).toBeNull();
-    expect(await sendWhatsappConfirmation({ ...booking, joinUrl: "https://meet.example/x" }, cfg, fetchImpl)).toBe("sent");
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(await sendWhatsappConfirmation({ ...booking, joinUrl: "https://meet.example/x" }, cfg, fetchImpl, { v2: false })).toBe("sent");
+    expect(fetchImpl).toHaveBeenCalledTimes(2); // v1 template + plain email follow-up
     const sent = JSON.parse((fetchImpl.mock.calls[0] as unknown as [string, { body: string }])[1].body);
     expect(sent.templateName).toBe("tw_booking_confirmation_v1");
     expect(sent.languageCode).toBe("ar");
@@ -367,7 +368,7 @@ describe("tw_booking_confirmation_v2 + email button (t_0d0c93e6)", () => {
   const textEv = (textContent: string, from = phone, context_source: string | null = "timeway") => ({ textContent, senderNumber: from, context_source, context_id: "wamid.X" });
   const mkDeps = (over: Partial<BookingForAction> = {}, resend = vi.fn(async (_u: string, _e: string) => true)) => {
     const b: BookingForAction = { uid: UID, status: "ACCEPTED", endTime: START, metadata: {}, attendeePhones: ["+966 50 123 4567"], attendeeEmail: "info@awstreams.com", ...over };
-    return { resend, d: { findBooking: vi.fn(async () => b), findRecentBookingByPhone: vi.fn(async () => b), markConfirmed: vi.fn(), cancel: vi.fn(), rescheduleUrl: (u: string) => u, reply: vi.fn(async () => undefined), replaceEmailAndResend: resend, now: () => NOW } satisfies ButtonDeps };
+    return { resend, d: { findBooking: vi.fn(async () => b), findBookingByContextWamid: vi.fn(async () => b), markConfirmed: vi.fn(), cancel: vi.fn(), rescheduleUrl: (u: string) => u, reply: vi.fn(async () => undefined), replaceEmailAndResend: resend, now: () => NOW } satisfies ButtonDeps };
   };
 
   it("v2 template = v1 body + two quick replies, committed json matches", () => {
@@ -401,7 +402,7 @@ describe("tw_booking_confirmation_v2 + email button (t_0d0c93e6)", () => {
   it("valid free-text email replaces the attendee email and re-sends", async () => {
     const { d, resend } = mkDeps();
     expect(await handleButtonEvent(textEv("  Sara@Example.com. "), SECRET, d)).toEqual({ status: "done", action: "email", changed: true });
-    expect(d.findRecentBookingByPhone).toHaveBeenCalledWith("966501234567");
+    expect(d.findBookingByContextWamid).toHaveBeenCalledWith("wamid.X");
     expect(resend).toHaveBeenCalledWith(UID, "sara@example.com");
     expect(d.reply).toHaveBeenCalledWith(expect.any(String), expect.stringContaining("sara@example.com"));
   });
@@ -417,8 +418,8 @@ describe("tw_booking_confirmation_v2 + email button (t_0d0c93e6)", () => {
   it("text without Timeway context, with no booking, or from another phone is ignored/rejected", async () => {
     const a = mkDeps();
     expect(await handleButtonEvent(textEv("a@b.com", phone, null), SECRET, a.d)).toEqual({ status: "ignored", reason: "not_timeway" });
-    expect(a.d.findRecentBookingByPhone).not.toHaveBeenCalled();
-    const n = mkDeps(); n.d.findRecentBookingByPhone.mockResolvedValueOnce(null as never);
+    expect(a.d.findBookingByContextWamid).not.toHaveBeenCalled();
+    const n = mkDeps(); n.d.findBookingByContextWamid.mockResolvedValueOnce(null as never);
     expect(await handleButtonEvent(textEv("a@b.com"), SECRET, n.d)).toEqual({ status: "ignored", reason: "no_booking" });
     const w = mkDeps({ attendeePhones: ["+971500000000"] });
     expect(await handleButtonEvent(textEv("a@b.com"), SECRET, w.d)).toEqual({ status: "rejected", reason: "sender_mismatch" });
@@ -429,5 +430,75 @@ describe("tw_booking_confirmation_v2 + email button (t_0d0c93e6)", () => {
     const f = mkDeps({}, vi.fn(async () => { throw new Error("smtp"); }));
     expect(await handleButtonEvent(textEv("a@b.com"), SECRET, f.d)).toEqual({ status: "rejected", reason: "resend_failed" });
     expect(f.d.reply).toHaveBeenCalledTimes(1);
+  });
+
+  it("a reply with no context id, or whose context wamid matches no booking (wrong booking), changes nothing", async () => {
+    const a = mkDeps();
+    expect(await handleButtonEvent({ ...textEv("a@b.com"), context_id: undefined }, SECRET, a.d)).toEqual({ status: "ignored", reason: "no_context" });
+    expect(a.d.findBookingByContextWamid).not.toHaveBeenCalled();
+    const lookup = vi.fn(async (w: string) => (w === "wamid.MINE" ? ({ uid: UID, status: "ACCEPTED", endTime: START, metadata: {}, attendeePhones: ["+966 50 123 4567"], attendeeEmail: "info@awstreams.com" } as BookingForAction) : null));
+    const { resend, d } = mkDeps();
+    const deps = { ...d, findBookingByContextWamid: lookup };
+    expect(await handleButtonEvent({ ...textEv("a@b.com"), context_id: "wamid.OTHER" }, SECRET, deps)).toEqual({ status: "ignored", reason: "no_booking" });
+    expect(resend).not.toHaveBeenCalled();
+    expect(await handleButtonEvent({ ...textEv("a@b.com"), context_id: "wamid.MINE" }, SECRET, deps)).toMatchObject({ status: "done", changed: true });
+    expect(resend).toHaveBeenCalledWith(UID, "a@b.com");
+  });
+});
+
+describe("email replace is once-only (t_0d0c93e6)", () => {
+  it("a booking that already has a real attendee email is not overwritten or re-mailed", async () => {
+    const b: BookingForAction = { uid: UID, status: "ACCEPTED", endTime: START, metadata: {}, attendeePhones: ["+966 50 123 4567"], attendeeEmail: "real@person.com" };
+    const resend = vi.fn(async () => true);
+    const reply = vi.fn(async () => undefined);
+    const d = { findBooking: vi.fn(async () => b), findBookingByContextWamid: vi.fn(async () => b), markConfirmed: vi.fn(), cancel: vi.fn(), rescheduleUrl: (u: string) => u, reply, replaceEmailAndResend: resend, now: () => NOW } satisfies ButtonDeps;
+    const ev = { textContent: "new@x.com", senderNumber: "966501234567", context_source: "timeway", context_id: "wamid.X" };
+    expect(await handleButtonEvent(ev, SECRET, d)).toEqual({ status: "done", action: "email", changed: false });
+    expect(resend).not.toHaveBeenCalled();
+    expect(reply).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("v1 follow-up text and wamid link (t_0d0c93e6)", () => {
+  const cfg = { apiUrl: "https://w.example", apiKey: "k", senderId: "1", payloadSecret: "s" };
+  const booking = { uid: UID, title: "x", eventTitle: "C", startTime: START, hostName: "H", attendee: { name: "S", phone: "+966501234567", locale: "en", timeZone: "Asia/Riyadh" } };
+  const mkFetch = () => { let n = 0; return vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: { wa_message_id: `wamid.${++n}` } }) })); };
+
+  it("v2 not approved: v1 template then a plain text asking for the email; both wamids recorded", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const f = mkFetch(); const rec = vi.fn(async () => true);
+    expect(await sendWhatsappConfirmation(booking, cfg, f, { v2: false, recordWamid: rec })).toBe("sent");
+    const bodies = f.mock.calls.map((c) => JSON.parse((c as unknown as [string, { body: string }])[1].body));
+    expect(bodies[0].templateName).toBe("tw_booking_confirmation_v1");
+    expect(bodies[1]).toMatchObject({ messageType: "text", contact_no: "966501234567", biz_opaque_callback_data: `tw:${UID}` });
+    expect(bodies[1].messageText).toMatch(/email/i);
+    expect(rec.mock.calls).toEqual([[UID, "wamid.1"], [UID, "wamid.2"]]);
+  });
+
+  it("v2 approved: one send, no follow-up text", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const f = mkFetch();
+    await sendWhatsappConfirmation(booking, cfg, f, { v2: true });
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed template send sends no follow-up", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const f = vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) }));
+    expect(await sendWhatsappConfirmation(booking, cfg, f, { v2: false })).toBe("failed");
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it("recordBookingWamid appends once, caps the list, and never throws", async () => {
+    let meta: Record<string, unknown> = { keep: 1 };
+    const prisma = { booking: { findUnique: vi.fn(async () => ({ metadata: meta })), update: vi.fn(async (a: { data: { metadata: Record<string, unknown> } }) => { meta = a.data.metadata; }) } };
+    expect(await recordBookingWamid(prisma, UID, "wamid.A")).toBe(true);
+    expect(await recordBookingWamid(prisma, UID, "wamid.A")).toBe(true);
+    expect(prisma.booking.update).toHaveBeenCalledTimes(1);
+    expect(meta.keep).toBe(1);
+    for (let i = 0; i < 30; i++) await recordBookingWamid(prisma, UID, `w${i}`);
+    expect(wamidsOf(meta)).toHaveLength(20);
+    expect(await recordBookingWamid({ booking: { findUnique: async () => { throw new Error("db"); }, update: async () => undefined } }, UID, "x")).toBe(false);
+    expect(await recordBookingWamid(prisma, UID, undefined)).toBe(false);
   });
 });
