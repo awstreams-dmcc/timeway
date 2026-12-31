@@ -555,7 +555,22 @@ test.describe("Booking on different layouts", () => {
 
     await page.click('[data-testid="toggle-group-item-column_view"]');
 
+    // Regression guard (TW-BOOK-COLUMN): once reserveSlot has set the uid cookie, the booker must
+    // refetch getSchedule, otherwise our own reservation is hidden as another visitor's and the
+    // confirm button stays disabled. Record whether a getSchedule request starts after reserveSlot.
+    let reserved = false;
+    let resolveScheduleAfterReserve: () => void = () => undefined;
+    const scheduleAfterReserve = new Promise<void>((resolve) => {
+      resolveScheduleAfterReserve = resolve;
+    });
+    page.on("response", (resp) => {
+      const url = resp.url();
+      if (url.includes("reserveSlot") && resp.status() === 200) reserved = true;
+      else if (reserved && url.includes("getSchedule") && resp.status() === 200) resolveScheduleAfterReserve();
+    });
+
     await selectFirstAvailableTimeSlotNextMonth(page);
+    await scheduleAfterReserve;
 
     // Fill what is this meeting about? name email and notes
     await page.locator('[name="name"]').fill("Test name");
