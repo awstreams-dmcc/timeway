@@ -170,22 +170,6 @@ const KBAR_ACTION_CONFIGS: ActionConfig[] = [
     href: "/settings/security/two-factor-auth",
   },
   {
-    id: "impersonation",
-    name: "user_impersonation_heading",
-    section: "security",
-    shortcut: ["u", "i"],
-    keywords: "user impersonation",
-    href: "/settings/security/impersonation",
-  },
-  {
-    id: "license",
-    name: "choose_a_license",
-    section: "admin",
-    shortcut: ["u", "l"],
-    keywords: "license",
-    href: "/auth/setup?step=1",
-  },
-  {
     id: "webhooks",
     name: "webhooks",
     section: "developer",
