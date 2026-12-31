@@ -7,6 +7,8 @@ env:
   ALLOWED_HOSTNAMES: ${{ vars.CI_ALLOWED_HOSTNAMES || '"cal.local:3000","localhost:3000"' }}
   CALCOM_LICENSE_KEY: ${{ secrets.CI_CALCOM_LICENSE_KEY }}
   DAILY_API_KEY: ${{ secrets.CI_DAILY_API_KEY }}
+  # API v2 specs book cal-video locations; #479/#481 default Daily off, so the spec job opts in (t_f7438fc3).
+  DAILY_PROVIDER_ENABLED: "true"
   DATABASE_URL: ${{ secrets.CI_DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/calendso' }}
   DATABASE_READ_URL: ${{ secrets.CI_DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/calendso' }}
   DATABASE_WRITE_URL: ${{ secrets.CI_DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/calendso' }}
