@@ -88,6 +88,7 @@ export const useSlots = (event: { id: number; length: number } | null) => {
       shallow
     );
   const [slotReservationId, setSlotReservationId] = useSlotReservationId();
+  const utils = trpc.useUtils();
   const reserveSlotMutation = trpc.viewer.slots.reserveSlot.useMutation({
     trpc: {
       context: {
@@ -95,7 +96,13 @@ export const useSlots = (event: { id: number; length: number } | null) => {
       },
     },
     onSuccess: (data) => {
+      const isNewReservation = data.uid !== slotReservationId;
       setSlotReservationId(data.uid);
+      // getSchedule hides slots reserved by *other* visitors, matched by the `uid` cookie that this
+      // response just set. A getSchedule that was sent before the cookie landed counts our own
+      // reservation as someone else's and drops the slot, which makes the quick availability check
+      // disable the confirm button for good (TW-BOOK-COLUMN). Refetch once the cookie is set.
+      if (isNewReservation) void utils.viewer.slots.getSchedule.invalidate();
     },
   });
   const removeSelectedSlot = trpc.viewer.slots.removeSelectedSlotMark.useMutation({
