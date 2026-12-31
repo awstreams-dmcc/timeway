@@ -4,8 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import { handleButtonEvent, verifyWebhookSignature, type BookingForAction, type ButtonDeps } from "./buttons";
 import { signButtonPayload, verifyButtonPayload } from "./payload";
 import { buildNoticeSend, sendWhatsappNotice, buildConfirmationSend, sendWhatsappConfirmation, buildReminderSend, normalizePhone, renderedFields, sendWhatsappReminder, whatsaffConfigFromEnv } from "./sender";
-import { ALL_CANCELLED_TEMPLATES, ALL_RESCHEDULED_TEMPLATES, ALL_CONFIRMATION_TEMPLATES, ALL_REMINDER_TEMPLATES, BUTTON_ORDER, pickLang, reminderSendComponents } from "./templates";
+import { ALL_CONFIRMATION_V2_TEMPLATES, ALL_CANCELLED_TEMPLATES, ALL_RESCHEDULED_TEMPLATES, ALL_CONFIRMATION_TEMPLATES, ALL_REMINDER_TEMPLATES, BUTTON_ORDER, pickLang, reminderSendComponents } from "./templates";
 import committedMetaTemplates from "./templates.meta.json";
+import committedConfirmationV2 from "./templates.confirmation_v2.meta.json";
 import committedConfirmation from "./templates.confirmation.meta.json";
 import committedRescheduled from "./templates.rescheduled.meta.json";
 import committedCancelled from "./templates.cancelled.meta.json";
@@ -353,5 +354,80 @@ describe("tw_booking_rescheduled_v1 / tw_booking_cancelled_v1 (t_9497ddcc)", () 
     expect(await sendWhatsappNotice("cancelled", booking, cfg, bad)).toBe("failed");
     expect(await sendWhatsappNotice("cancelled", booking, null)).toBe("skipped");
     log.mockRestore();
+  });
+});
+
+describe("tw_booking_confirmation_v2 + email button (t_0d0c93e6)", () => {
+  const booking = {
+    uid: UID, title: "x", eventTitle: "Consultation", startTime: START, hostName: "Dr Noor",
+    attendee: { name: "Sara", phone: "+966 50 123 4567", locale: "en", timeZone: "Asia/Riyadh" },
+  };
+  const phone = "966501234567";
+  const emailEv = (from = phone) => ({ interactive_id: signButtonPayload({ action: "email", bookingUid: UID, expiresAt: START }, SECRET), senderNumber: from });
+  const textEv = (textContent: string, from = phone, context_source: string | null = "timeway") => ({ textContent, senderNumber: from, context_source, context_id: "wamid.X" });
+  const mkDeps = (over: Partial<BookingForAction> = {}, resend = vi.fn(async (_u: string, _e: string) => true)) => {
+    const b: BookingForAction = { uid: UID, status: "ACCEPTED", endTime: START, metadata: {}, attendeePhones: ["+966 50 123 4567"], attendeeEmail: "info@awstreams.com", ...over };
+    return { resend, d: { findBooking: vi.fn(async () => b), findRecentBookingByPhone: vi.fn(async () => b), markConfirmed: vi.fn(), cancel: vi.fn(), rescheduleUrl: (u: string) => u, reply: vi.fn(async () => undefined), replaceEmailAndResend: resend, now: () => NOW } satisfies ButtonDeps };
+  };
+
+  it("v2 template = v1 body + two quick replies, committed json matches", () => {
+    for (const t of ALL_CONFIRMATION_V2_TEMPLATES) {
+      expect(t.name).toBe("tw_booking_confirmation_v2");
+      const btns = t.components.find((c) => c.type === "BUTTONS") as { buttons: Array<{ type: string }> };
+      expect(btns.buttons).toHaveLength(2);
+      expect(btns.buttons.every((x) => x.type === "QUICK_REPLY")).toBe(true);
+    }
+    expect(committedConfirmationV2).toEqual(JSON.parse(JSON.stringify(ALL_CONFIRMATION_V2_TEMPLATES)));
+  });
+
+  it("send uses v1 by default and v2 (two signed payloads) when opted in", () => {
+    const v1 = buildConfirmationSend(booking, SECRET)!;
+    expect(v1.templateName).toBe("tw_booking_confirmation_v1");
+    const v2 = buildConfirmationSend(booking, SECRET, { v2: true })!;
+    expect(v2.templateName).toBe("tw_booking_confirmation_v2");
+    const btn = (v2.templateComponents as Array<{ type: string; index?: string; parameters: Array<{ payload: string }> }>).filter((c) => c.type === "button");
+    expect(btn.map((c) => c.index)).toEqual(["0", "1"]);
+    expect(verifyButtonPayload(btn[0].parameters[0].payload, SECRET, NOW)).toMatchObject({ ok: true, action: "reschedule" });
+    expect(verifyButtonPayload(btn[1].parameters[0].payload, SECRET, NOW)).toMatchObject({ ok: true, action: "email" });
+  });
+
+  it("email tap asks for the address and changes nothing", async () => {
+    const { d, resend } = mkDeps();
+    expect(await handleButtonEvent(emailEv(), SECRET, d)).toEqual({ status: "done", action: "email", changed: false });
+    expect(d.reply).toHaveBeenCalledWith(expect.any(String), expect.stringMatching(/email/i));
+    expect(resend).not.toHaveBeenCalled();
+  });
+
+  it("valid free-text email replaces the attendee email and re-sends", async () => {
+    const { d, resend } = mkDeps();
+    expect(await handleButtonEvent(textEv("  Sara@Example.com. "), SECRET, d)).toEqual({ status: "done", action: "email", changed: true });
+    expect(d.findRecentBookingByPhone).toHaveBeenCalledWith("966501234567");
+    expect(resend).toHaveBeenCalledWith(UID, "sara@example.com");
+    expect(d.reply).toHaveBeenCalledWith(expect.any(String), expect.stringContaining("sara@example.com"));
+  });
+
+  it("invalid emails are rejected without touching the booking", async () => {
+    for (const bad of ["hello", "a@b", "two@a.com three@b.com", "a@b..com", "..x@a.com", "x@a.com\nBcc: y@z.com", "<script>@a.com", "a".repeat(400) + "@a.com"]) {
+      const { d, resend } = mkDeps();
+      expect(await handleButtonEvent(textEv(bad), SECRET, d)).toEqual({ status: "rejected", reason: "invalid_email" });
+      expect(resend).not.toHaveBeenCalled();
+    }
+  });
+
+  it("text without Timeway context, with no booking, or from another phone is ignored/rejected", async () => {
+    const a = mkDeps();
+    expect(await handleButtonEvent(textEv("a@b.com", phone, null), SECRET, a.d)).toEqual({ status: "ignored", reason: "not_timeway" });
+    expect(a.d.findRecentBookingByPhone).not.toHaveBeenCalled();
+    const n = mkDeps(); n.d.findRecentBookingByPhone.mockResolvedValueOnce(null as never);
+    expect(await handleButtonEvent(textEv("a@b.com"), SECRET, n.d)).toEqual({ status: "ignored", reason: "no_booking" });
+    const w = mkDeps({ attendeePhones: ["+971500000000"] });
+    expect(await handleButtonEvent(textEv("a@b.com"), SECRET, w.d)).toEqual({ status: "rejected", reason: "sender_mismatch" });
+    expect(w.resend).not.toHaveBeenCalled();
+  });
+
+  it("resend failure is reported to the attendee, not thrown", async () => {
+    const f = mkDeps({}, vi.fn(async () => { throw new Error("smtp"); }));
+    expect(await handleButtonEvent(textEv("a@b.com"), SECRET, f.d)).toEqual({ status: "rejected", reason: "resend_failed" });
+    expect(f.d.reply).toHaveBeenCalledTimes(1);
   });
 });

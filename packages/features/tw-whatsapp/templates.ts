@@ -3,7 +3,10 @@ import type { ButtonAction } from "./payload";
 // WC-TW-10a: one UTILITY template, two languages. Button order is the payload index Meta expects
 // at send time (components[].index), so it must match BUTTON_ORDER.
 export const REMINDER_TEMPLATE_NAME = "tw_booking_reminder_v1";
+// Reminder template buttons (tw_booking_reminder_v1). The "email" action is not a reminder button.
 export const BUTTON_ORDER: readonly ButtonAction[] = ["confirm", "reschedule", "cancel"];
+// Confirmation v2 buttons: [Need to change? -> reschedule, Send the invite to my email -> email].
+export const CONFIRMATION_V2_BUTTON_ORDER: readonly ButtonAction[] = ["reschedule", "email"];
 export type ReminderLang = "en" | "ar";
 
 type TemplateDef = {
@@ -21,8 +24,8 @@ const BODY: Record<ReminderLang, string> = {
 };
 
 export const BUTTON_TEXT: Record<ReminderLang, Record<ButtonAction, string>> = {
-  en: { confirm: "Confirm", reschedule: "Reschedule", cancel: "Cancel" },
-  ar: { confirm: "تأكيد", reschedule: "إعادة جدولة", cancel: "إلغاء" },
+  en: { confirm: "Confirm", reschedule: "Reschedule", cancel: "Cancel", email: "Send the invite to my email" },
+  ar: { confirm: "تأكيد", reschedule: "إعادة جدولة", cancel: "إلغاء", email: "أرسل الدعوة إلى بريدي" },
 };
 
 const FOOTER: Record<ReminderLang, string> = { en: "Timeway", ar: "Timeway" };
@@ -109,6 +112,42 @@ export function confirmationSendComponents(
   ];
 }
 
+
+// t_0d0c93e6: confirmation v2 = v1 body + a second quick-reply "Send the invite to my email". Submitted to Meta on the
+// Gemora WABA (en 1177896855224501, ar 1518208917077944). Sent only when TW_WA_CONFIRMATION_V2=approved (set after Meta
+// APPROVED); until then v1 keeps going out unchanged.
+export const CONFIRMATION_V2_TEMPLATE_NAME = "tw_booking_confirmation_v2";
+const CONFIRMATION_V2_BUTTON_2: Record<ReminderLang, string> = { en: "Send the invite to my email", ar: "أرسل الدعوة إلى بريدي" };
+
+export function confirmationV2Template(language: ReminderLang): TemplateDef {
+  return {
+    name: CONFIRMATION_V2_TEMPLATE_NAME,
+    language,
+    category: "UTILITY",
+    components: [
+      { type: "BODY", text: CONFIRMATION_BODY[language], example: { body_text: [CONFIRMATION_EXAMPLE] } },
+      { type: "FOOTER", text: FOOTER[language] },
+      {
+        type: "BUTTONS",
+        buttons: [CONFIRMATION_BUTTON[language], CONFIRMATION_V2_BUTTON_2[language]].map((text) => ({ type: "QUICK_REPLY", text })),
+      },
+    ],
+  };
+}
+
+export const ALL_CONFIRMATION_V2_TEMPLATES: TemplateDef[] = [confirmationV2Template("en"), confirmationV2Template("ar")];
+
+export function confirmationV2SendComponents(
+  body: { business: string; title: string; when: string; link: string },
+  payloads: { reschedule: string; email: string }
+): Array<Record<string, unknown>> {
+  const [first, ...rest] = confirmationSendComponents(body, payloads.reschedule);
+  return [
+    first,
+    ...rest,
+    { type: "button", sub_type: "quick_reply", index: "1", parameters: [{ type: "payload", payload: payloads.email }] },
+  ];
+}
 
 // t_9497ddcc (TW-J5): reschedule + cancel notices. UTILITY, EN+AR, no buttons (nothing left to act on).
 // Variables never end the body (Meta rejects that). {{1}} business/host, {{2}} event title, {{3}} when.

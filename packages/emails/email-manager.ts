@@ -128,6 +128,14 @@ const _sendScheduledEmailsAndSMS = async (
   await successfullyScheduledSms.sendSMSToAttendees();
 };
 
+/** t_0d0c93e6: re-send the attendee calendar invite (same AttendeeScheduledEmail + ICS) to one address on request. No host email, no SMS. */
+export const sendAttendeeInviteEmail = async (calEvent: CalendarEvent, toEmail: string) => {
+  const formatted = formatCalEvent(await attachLigyLinks(calEvent));
+  const attendee = formatted.attendees[0];
+  if (!attendee) return;
+  await sendEmail(() => new AttendeeScheduledEmail(formatted, { ...attendee, email: toEmail }));
+};
+
 export const sendScheduledEmailsAndSMS = withReporting(
   _sendScheduledEmailsAndSMS,
   "sendScheduledEmailsAndSMS"

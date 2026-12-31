@@ -97,6 +97,67 @@ async function postHandler(request: NextRequest) {
         if (refreshed?.status !== "CANCELLED") throw e;
       }
     },
+    findRecentBookingByPhone: async (phone) => {
+      // Newest upcoming, live booking whose attendee phone is the sender (stored with or without "+").
+      const variants = [phone, phone.replace(/^\+/, "")];
+      const b = await prisma.booking.findFirst({
+        where: {
+          endTime: { gt: new Date() },
+          status: { notIn: ["CANCELLED", "REJECTED"] },
+          OR: [
+            { attendees: { some: { phoneNumber: { in: variants } } } },
+            { responses: { path: ["attendeePhoneNumber"], string_contains: phone.replace(/^\+/, "") } },
+          ],
+        },
+        orderBy: { createdAt: "desc" },
+        select: { uid: true, twOrgId: true, status: true, endTime: true, metadata: true, responses: true, attendees: { select: { email: true, phoneNumber: true, locale: true }, orderBy: { id: "asc" } } },
+      });
+      if (!b) return null;
+      orgSender = await loadOrgSender(prisma as unknown as Parameters<typeof loadOrgSender>[0], b.twOrgId);
+      const responses = (b.responses ?? {}) as Record<string, unknown>;
+      return {
+        uid: b.uid,
+        status: b.status,
+        endTime: b.endTime,
+        metadata: b.metadata,
+        attendeePhones: [
+          ...b.attendees.map((a) => a.phoneNumber),
+          typeof responses.attendeePhoneNumber === "string" ? responses.attendeePhoneNumber : null,
+        ].filter((p): p is string => !!p),
+        attendeeEmail: b.attendees[0]?.email ?? null,
+        attendeeLocale: b.attendees[0]?.locale ?? null,
+      };
+    },
+    replaceEmailAndResend: async (uid, email) => {
+      const b = await prisma.booking.findUnique({
+        where: { uid },
+        select: {
+          id: true, title: true, description: true, startTime: true, endTime: true, uid: true, iCalUID: true, iCalSequence: true,
+          location: true, userPrimaryEmail: true, destinationCalendar: true,
+          user: { select: { name: true, email: true, timeZone: true, locale: true, destinationCalendar: true } },
+          eventType: { select: { title: true, hideOrganizerEmail: true, recurringEvent: true, seatsPerTimeSlot: true, seatsShowAttendees: true, customReplyToEmail: true } },
+          attendees: { select: { id: true, name: true, email: true, timeZone: true, locale: true }, orderBy: { id: "asc" } },
+        },
+      });
+      if (!b?.user || !b.attendees[0]) return false;
+      // Replace the first attendee's address (the placeholder info@awstreams.com on WhatsApp-only bookings).
+      await prisma.attendee.update({ where: { id: b.attendees[0].id }, data: { email } });
+      const videoUrl = `https://camv.co/rooms/tw-${uid}?hq=true`;
+      const { buildCalEventFromBooking } = await import("@calcom/lib/buildCalEventFromBooking");
+      const { sendAttendeeInviteEmail } = await import("@calcom/emails/email-manager");
+      const evt = await buildCalEventFromBooking({
+        booking: { ...b, attendees: [{ ...b.attendees[0], email }, ...b.attendees.slice(1)] } as unknown as Parameters<typeof buildCalEventFromBooking>[0]["booking"],
+        organizer: { email: b.user.email, name: b.user.name, timeZone: b.user.timeZone, locale: b.user.locale } as Parameters<typeof buildCalEventFromBooking>[0]["organizer"],
+        location: videoUrl,
+        conferenceCredentialId: null,
+        organizationId: null,
+      });
+      await sendAttendeeInviteEmail(
+        { ...evt, videoCallData: { type: "camv", id: `tw-${uid}`, password: "", url: videoUrl } } as never,
+        email
+      );
+      return true;
+    },
     rescheduleUrl: (uid) => `${WEBAPP_URL}/reschedule/${uid}`,
     reply: async (to, text) => {
       if (!cfg) return;

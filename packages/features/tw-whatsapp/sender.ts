@@ -5,6 +5,8 @@ import {
   BUTTON_ORDER,
   CANCELLED_TEMPLATE_NAME,
   CONFIRMATION_TEMPLATE_NAME,
+  CONFIRMATION_V2_TEMPLATE_NAME,
+  confirmationV2SendComponents,
   RESCHEDULED_TEMPLATE_NAME,
   noticeSendComponents,
   REMINDER_TEMPLATE_NAME,
@@ -151,25 +153,29 @@ export async function sendWhatsappReminder(
 }
 
 /** Builds the Whatsaff send body for the booking-created confirmation; null when there is no usable phone. */
-export function buildConfirmationSend(b: ReminderBooking & { joinUrl?: string | null }, payloadSecret: string): Record<string, unknown> | null {
+export function buildConfirmationSend(
+  b: ReminderBooking & { joinUrl?: string | null },
+  payloadSecret: string,
+  opts: { v2?: boolean } = {}
+): Record<string, unknown> | null {
   const phone = normalizePhone(b.attendee.phone);
   if (!phone) return null;
   const lang = pickLang(b.attendee.locale);
-  const payload = signButtonPayload({ action: "reschedule", bookingUid: b.uid, expiresAt: b.startTime }, payloadSecret);
+  const sign = (action: ButtonAction) => signButtonPayload({ action, bookingUid: b.uid, expiresAt: b.startTime }, payloadSecret);
+  const body = {
+    business: b.hostName?.trim() || "Timeway",
+    title: b.eventTitle?.trim() || b.title,
+    when: formatWhen(b.startTime, b.attendee.timeZone, lang),
+    link: b.joinUrl?.trim() || "-",
+  };
   return {
     contact_no: phone,
     messageType: "template",
-    templateName: CONFIRMATION_TEMPLATE_NAME,
+    templateName: opts.v2 ? CONFIRMATION_V2_TEMPLATE_NAME : CONFIRMATION_TEMPLATE_NAME,
     languageCode: lang,
-    templateComponents: confirmationSendComponents(
-      {
-        business: b.hostName?.trim() || "Timeway",
-        title: b.eventTitle?.trim() || b.title,
-        when: formatWhen(b.startTime, b.attendee.timeZone, lang),
-        link: b.joinUrl?.trim() || "-",
-      },
-      payload
-    ),
+    templateComponents: opts.v2
+      ? confirmationV2SendComponents(body, { reschedule: sign("reschedule"), email: sign("email") })
+      : confirmationSendComponents(body, sign("reschedule")),
     // Same ledger tag as reminders: one send = one ledger row = one message against the allowance.
     biz_opaque_callback_data: `tw:${b.uid}`,
   };
@@ -182,7 +188,8 @@ export async function sendWhatsappConfirmation(
   fetchImpl?: FetchLike
 ): Promise<"sent" | "skipped" | "failed"> {
   if (!cfg) return "skipped";
-  const body = buildConfirmationSend(b, cfg.payloadSecret);
+  // v2 (adds the "Send the invite to my email" button) only once Meta has approved it on the sending WABA.
+  const body = buildConfirmationSend(b, cfg.payloadSecret, { v2: process.env.TW_WA_CONFIRMATION_V2?.trim() === "approved" });
   if (!body) {
     console.log(`tw-wa-confirmation send_skipped ${JSON.stringify({ reason: "no_usable_phone", bookingUid: b.uid })}`);
     return "skipped";
