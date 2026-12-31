@@ -11,13 +11,17 @@ import { useLocale } from "@calcom/lib/hooks/useLocale";
 import type { User } from "@calcom/prisma/client";
 import type { PeriodData } from "@calcom/types/Event";
 import { useNonEmptyScheduleDays } from "@calcom/web/modules/schedules/hooks/useNonEmptyScheduleDays";
-import type { CalendarHookProps } from "@family/ui";
 import { Calendar, FamilyUIProvider } from "@family/ui";
 import type { CalendarDate, DateValue } from "@internationalized/date";
 import { parseDate } from "@internationalized/date";
 import { useEffect, useId, useState } from "react";
 import { shallow } from "zustand/shallow";
-import { resolveBookerCalendarProps, useHijriToggle, weekIndexToWeekdayId } from "../lib/familyCalendar";
+import {
+  MONTH_NAV_HOOKS,
+  resolveBookerCalendarProps,
+  useHijriToggle,
+  weekIndexToWeekdayId,
+} from "../lib/familyCalendar";
 
 const useMoveToNextMonthOnNoAvailability = ({
   browsingDate,
@@ -55,13 +59,8 @@ const useMoveToNextMonthOnNoAvailability = ({
   };
 };
 
-// The e2e, embed and atom suites select on these attributes; keep them stable.
+// Month-nav hooks live in MONTH_NAV_HOOKS (shared with WeekPicker).
 // Outside-month cells are hidden by the grid, so they carry no "day" hook (the old grid rendered blanks).
-const BOOKER_NAV_HOOKS: CalendarHookProps = {
-  previousButtonProps: { "data-testid": "decrementMonth" },
-  nextButtonProps: { "data-testid": "incrementMonth" },
-  headingProps: { "data-testid": "selected-month-label" },
-};
 
 const toCalendarDate = (date: Dayjs): CalendarDate => parseDate(date.format("YYYY-MM-DD"));
 const toDayjs = (date: DateValue): Dayjs => dayjs(date.toString().slice(0, 10));
@@ -205,7 +204,7 @@ export const DatePicker = ({
         <Calendar
           aria-label={t("select_date")}
           {...resolveBookerCalendarProps(showHijri)}
-          {...BOOKER_NAV_HOOKS}
+          {...MONTH_NAV_HOOKS}
           cellProps={(_date, state) =>
             state.isOutsideMonth
               ? {}
