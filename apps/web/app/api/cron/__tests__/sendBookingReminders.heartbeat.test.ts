@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   rows: [] as Array<Record<string, unknown>>,
   hasScope: (): boolean => false,
   scopeBroken: false,
+  countFails: false,
 }));
 
 vi.mock("app/api/defaultResponderForAppDir", () => ({
@@ -48,7 +49,10 @@ vi.mock("@calcom/prisma", async () => {
   const prisma = {
     booking: {
       findMany: vi.fn(async () => (state.scopeBroken ? [] : visible())),
-      count: vi.fn(async () => visible().length),
+      count: vi.fn(async () => {
+        if (state.countFails) throw new Error("statement timeout");
+        return visible().length;
+      }),
     },
     reminderMail: {
       findMany: vi.fn(async () => []),
@@ -89,6 +93,7 @@ describe("sendBookingReminders heartbeat", () => {
   beforeEach(() => {
     state.rows = [];
     state.scopeBroken = false;
+    state.countFails = false;
     info = vi.spyOn(console, "info").mockImplementation(() => undefined);
     error = vi.spyOn(console, "error").mockImplementation(() => undefined);
   });
@@ -128,5 +133,17 @@ describe("sendBookingReminders heartbeat", () => {
     expect(body.error).toBe("silent_zero_candidates");
     expect(body.heartbeat).toMatchObject({ candidates_1440: 0, candidates_60: 0, due_1440: 1, due_60: 1, silentZero: true });
     expect(error.mock.calls.some((c: unknown[]) => c[0] === "sendBookingReminders heartbeat")).toBe(true);
+  });
+
+  test("heartbeat count rejects: reminders are still sent, 200, due is null, error logged", async () => {
+    state.rows = [booking(1)];
+    state.countFails = true;
+    const res = await call();
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.sent).toEqual({ "60": 1, "1440": 1 });
+    expect(error.mock.calls.some((c: unknown[]) => c[0] === "sendBookingReminders heartbeat count failed")).toBe(true);
+    const line = info.mock.calls.find((c: unknown[]) => c[0] === "sendBookingReminders heartbeat");
+    expect(JSON.parse(line?.[1] as string)).toMatchObject({ candidates_1440: 1, due_1440: null, due_60: null, silentZero: false });
   });
 });

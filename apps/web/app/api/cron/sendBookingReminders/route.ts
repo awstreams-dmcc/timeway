@@ -44,7 +44,7 @@ async function postHandler(request: NextRequest) {
   const sent: Record<string, number> = {};
   const failures: string[] = [];
   const candidateCount: Record<number, number> = {};
-  const dueCount: Record<number, number> = {};
+  const dueCount: Record<number, number | null> = {};
 
   for (const windowMin of WINDOWS) {
     const bookings = await prisma.booking.findMany({
@@ -83,7 +83,13 @@ async function postHandler(request: NextRequest) {
     });
 
     candidateCount[windowMin] = bookings.length;
-    dueCount[windowMin] = await countDueBookings(prisma, now.toDate(), windowMin, BookingStatus.ACCEPTED);
+    // Observability must never block sending: a failed count means due is unknown (null), not a failed run.
+    try {
+      dueCount[windowMin] = await countDueBookings(prisma, now.toDate(), windowMin, BookingStatus.ACCEPTED);
+    } catch (err) {
+      dueCount[windowMin] = null;
+      console.error("sendBookingReminders heartbeat count failed", windowMin, err);
+    }
 
     const done = await prisma.reminderMail.findMany({
       where: {
@@ -203,8 +209,8 @@ async function postHandler(request: NextRequest) {
     {
       candidates1440: candidateCount[1440] ?? 0,
       candidates60: candidateCount[60] ?? 0,
-      due1440: dueCount[1440] ?? 0,
-      due60: dueCount[60] ?? 0,
+      due1440: dueCount[1440] ?? null,
+      due60: dueCount[60] ?? null,
     },
     sent
   );

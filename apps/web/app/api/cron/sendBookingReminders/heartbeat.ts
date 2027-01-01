@@ -9,8 +9,8 @@ export type WindowCounts = Record<string, { candidates: number; due: number }>;
 export type ReminderHeartbeat = {
   candidates_1440: number;
   candidates_60: number;
-  due_1440: number;
-  due_60: number;
+  due_1440: number | null;
+  due_60: number | null;
   sent: Record<string, number>;
   silentZero: boolean;
 };
@@ -37,7 +37,7 @@ export async function countDueBookings(
 }
 
 export function buildHeartbeat(
-  counts: { candidates1440: number; candidates60: number; due1440: number; due60: number },
+  counts: { candidates1440: number; candidates60: number; due1440: number | null; due60: number | null },
   sent: Record<string, number>
 ): ReminderHeartbeat {
   return {
@@ -46,7 +46,7 @@ export function buildHeartbeat(
     due_1440: counts.due1440,
     due_60: counts.due60,
     sent,
-    // Silent zero: bookings are due in a window, yet the handler's query returned none of them.
-    silentZero: (counts.due1440 > 0 && counts.candidates1440 === 0) || (counts.due60 > 0 && counts.candidates60 === 0),
+    // Silent zero: bookings are due in a window, yet the handler's query returned none of them. due null = count failed (unknown): never a failure.
+    silentZero: ((counts.due1440 ?? 0) > 0 && counts.candidates1440 === 0) || ((counts.due60 ?? 0) > 0 && counts.candidates60 === 0),
   };
 }
