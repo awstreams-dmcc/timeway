@@ -21,6 +21,7 @@ import { BookingStatus, ReminderType } from "@calcom/prisma/enums";
 import type { CalendarEvent, Person } from "@calcom/types/Calendar";
 import { isCronAuthorized } from "@calcom/lib/server/cronAuth";
 import { buildHeartbeat, countDueBookings } from "./heartbeat";
+import { pingReminderMonitor } from "./monitorPing";
 
 // TW-WF-1: 24 h and 1 h reminders to the attendee and every host. Run every 5 minutes.
 const WINDOWS: ReminderWindow[] = [1440, 60];
@@ -216,9 +217,11 @@ async function postHandler(request: NextRequest) {
   );
   if (heartbeat.silentZero) {
     console.error("sendBookingReminders heartbeat", JSON.stringify(heartbeat));
+    await pingReminderMonitor("fail", JSON.stringify(heartbeat));
     return NextResponse.json({ sent, failures, whatsapp, heartbeat, error: "silent_zero_candidates" }, { status: 500 });
   }
   console.info("sendBookingReminders heartbeat", JSON.stringify(heartbeat));
+  await pingReminderMonitor("ok", JSON.stringify(heartbeat));
 
   return NextResponse.json({ sent, failures, whatsapp });
 }

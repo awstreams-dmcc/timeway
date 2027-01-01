@@ -31,3 +31,13 @@ R1 item from R-61: an uptime check plus a burn-rate alert that reaches Ahmed's p
     ./apply.sh rollback <ts>
 
 The drill never touches Timeway itself: no deploy, no stop, no traffic change.
+
+## Reminder cron heartbeat (TW-REMINDER-HEARTBEAT, t_370a9732)
+
+`POST /api/cron/sendBookingReminders` (every 5 min) pings a Healthchecks.io check at the end of each run; the URL comes from env `TW_REMINDER_HEARTBEAT_URL` (unset = no ping, never an error).
+
+- Check `timeway-reminders` (uuid 84926b08-cd21-40ea-a721-af0b3d14f12c): period 5 min, grace 10 min, alerts to the Telegram and email channels shared with the other Spenai checks.
+- A silent stop (cron not firing, 403, route crashing, deploy down) sends no ping, so the check goes down after 15 min and pages.
+- A silent-zero run (t_7a64cde2 guard) sends `/fail` with the heartbeat JSON, so it pages at once.
+- A monitor outage never blocks or fails sending (5 s timeout, errors logged only).
+- Set `TW_REMINDER_HEARTBEAT_URL` in Coolify for the timeway app (value in `~/.hermes/secrets/healthchecks_timeway_reminders_ping_url.txt`); Gosi applies it at deploy.
