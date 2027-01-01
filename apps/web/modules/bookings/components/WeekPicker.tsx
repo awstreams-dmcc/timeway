@@ -2,7 +2,7 @@ import dayjs from "@calcom/dayjs";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { DatePicker, FamilyUIProvider } from "@family/ui";
 import { parseDate } from "@internationalized/date";
-import { resolveBookerCalendarProps, weekIndexToWeekdayId } from "../lib/familyCalendar";
+import { MONTH_NAV_HOOKS, resolveBookerCalendarProps, weekIndexToWeekdayId } from "../lib/familyCalendar";
 import { getWeekStart } from "../lib/weekUtils";
 
 interface WeekPickerProps {
@@ -34,6 +34,7 @@ export function WeekPicker({
       <DatePicker
         label={weekRange}
         {...resolveBookerCalendarProps(showHijri)}
+        {...MONTH_NAV_HOOKS}
         firstDayOfWeek={weekIndexToWeekdayId(userWeekStart)}
         value={parseDate(currentWeekStart.format("YYYY-MM-DD"))}
         onChange={(date) => {

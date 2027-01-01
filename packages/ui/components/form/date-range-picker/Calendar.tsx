@@ -4,10 +4,68 @@ import dayjs from "@calcom/dayjs";
 import cn from "@calcom/ui/classNames";
 import { ChevronLeftIcon, ChevronRightIcon } from "@coss/ui/icons";
 import type * as React from "react";
-import { DayPicker } from "react-day-picker";
+import type { CaptionProps } from "react-day-picker";
+import { Caption, CaptionLabel, DayPicker, useDayPicker, useNavigation } from "react-day-picker";
 import { buttonClasses } from "../../button/Button";
 
 export type CalendarProps = React.ComponentProps<typeof DayPicker>;
+
+/**
+ * Default caption plus the month-nav test hooks the booker calendars carry
+ * (decrementMonth / incrementMonth / selected-month-label). Dropdown layouts,
+ * disabled navigation and multi-month views keep react-day-picker's own caption.
+ */
+function CaptionWithNavHooks(props: CaptionProps) {
+  const {
+    classNames,
+    styles,
+    labels,
+    locale,
+    dir,
+    components,
+    disableNavigation,
+    captionLayout,
+    numberOfMonths,
+  } = useDayPicker();
+  const { previousMonth, nextMonth, goToMonth } = useNavigation();
+  if (disableNavigation || (captionLayout && captionLayout !== "buttons") || numberOfMonths > 1) {
+    return <Caption {...props} />;
+  }
+  const Label = components?.CaptionLabel ?? CaptionLabel;
+  const Prev = dir === "rtl" ? components?.IconRight : components?.IconLeft;
+  const Next = dir === "rtl" ? components?.IconLeft : components?.IconRight;
+  return (
+    <div className={classNames.caption} style={styles.caption}>
+      <div data-testid="selected-month-label">
+        <Label id={props.id} displayMonth={props.displayMonth} displayIndex={props.displayIndex} />
+      </div>
+      <div className={classNames.nav} style={styles.nav}>
+        <button
+          type="button"
+          name="previous-month"
+          data-testid="decrementMonth"
+          aria-label={labels.labelPrevious(previousMonth, { locale })}
+          className={[classNames.nav_button, classNames.nav_button_previous].join(" ")}
+          style={styles.nav_button_previous}
+          disabled={!previousMonth}
+          onClick={() => previousMonth && goToMonth(previousMonth)}>
+          {Prev ? <Prev className={classNames.nav_icon} style={styles.nav_icon} /> : "‹"}
+        </button>
+        <button
+          type="button"
+          name="next-month"
+          data-testid="incrementMonth"
+          aria-label={labels.labelNext(nextMonth, { locale })}
+          className={[classNames.nav_button, classNames.nav_button_next].join(" ")}
+          style={styles.nav_button_next}
+          disabled={!nextMonth}
+          onClick={() => nextMonth && goToMonth(nextMonth)}>
+          {Next ? <Next className={classNames.nav_icon} style={styles.nav_icon} /> : "›"}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function Calendar({
   className,
@@ -51,6 +109,7 @@ function Calendar({
         ...classNames,
       }}
       components={{
+        Caption: CaptionWithNavHooks,
         CaptionLabel: (capLabelProps) => (
           <div className="px-2">
             <span className="text-emphasis font-semibold leading-none">

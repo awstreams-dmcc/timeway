@@ -1,7 +1,17 @@
-import type { CalendarSystemProps } from "@family/ui";
+import type { CalendarHookProps, CalendarSystemProps } from "@family/ui";
 import { useCallback, useEffect, useState } from "react";
 
 export const HIJRI_TOGGLE_STORAGE_KEY = "timeway.booker.showHijri";
+
+/**
+ * Month-nav test hooks shared by every @family/ui calendar surface (booker DatePicker, WeekPicker).
+ * The e2e, embed and atom suites select on these attributes; keep them stable.
+ */
+export const MONTH_NAV_HOOKS = {
+  previousButtonProps: { "data-testid": "decrementMonth" },
+  nextButtonProps: { "data-testid": "incrementMonth" },
+  headingProps: { "data-testid": "selected-month-label" },
+} satisfies CalendarHookProps;
 
 const WEEKDAY_IDS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 export type WeekdayId = (typeof WEEKDAY_IDS)[number];

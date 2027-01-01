@@ -1,7 +1,6 @@
-import { render, fireEvent } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { format } from "date-fns";
 import { vi } from "vitest";
-
 import DatePicker from "./DatePicker";
 
 const onChangeMock = vi.fn();
@@ -51,6 +50,17 @@ describe("Tests for DatePicker Component", () => {
     const disabledDates = getAllByRole("gridcell").filter((cell) => cell.classList.contains("opacity-50"));
     expect(disabledDates.length).toBeGreaterThan(0);
     await expect(disabledDates[0]).toHaveAttribute("disabled");
+  });
+
+  test("exposes the month-nav test hooks and they move the month", () => {
+    const { getByTestId } = render(<DatePicker date={testDate} minDate={null} />);
+    fireEvent.click(getByTestId("pick-date"));
+    expect(getByTestId("decrementMonth")).toBeInTheDocument();
+    expect(getByTestId("selected-month-label")).toHaveTextContent(/February\s+2024/);
+    fireEvent.click(getByTestId("incrementMonth"));
+    expect(getByTestId("selected-month-label")).toHaveTextContent(/March\s+2024/);
+    fireEvent.click(getByTestId("decrementMonth"));
+    expect(getByTestId("selected-month-label")).toHaveTextContent(/February\s+2024/);
   });
 
   test("Should respect disabled prop", () => {
