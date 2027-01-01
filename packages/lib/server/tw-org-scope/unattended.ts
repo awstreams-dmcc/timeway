@@ -61,6 +61,7 @@ export const TW_UNATTENDED_PLATFORM_REASONS = [
   "whatsapp-delivery-webhook", // Whatsaff delivered status: booking named by the tw: tag, org resolved through the definer function
   "daily-recording-webhook", // Daily recording webhook: booking found by room name
   "helpscout-sync-webhook", // Helpscout sync: user found by email
+  "salesos-booking-attendee", // SalesOS attendee-email receiver: booking named by uid in an HMAC-signed body, org not known up front
 ] as const;
 
 export type TwUnattendedPlatformReason = (typeof TW_UNATTENDED_PLATFORM_REASONS)[number];

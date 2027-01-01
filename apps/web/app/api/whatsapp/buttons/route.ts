@@ -5,6 +5,7 @@ import process from "node:process";
 
 import handleCancelBooking from "@calcom/features/bookings/lib/handleCancelBooking";
 import { handleButtonEvent, verifyWebhookSignature } from "@calcom/features/tw-whatsapp/buttons";
+import { replacePlaceholderAttendeeEmail, type PrismaLike } from "@calcom/features/tw-whatsapp/attendeeEmail";
 import { whatsaffConfigFromEnv, whatsaffSend } from "@calcom/features/tw-whatsapp/sender";
 import { configForOrg, loadOrgSender, type OrgWaSender } from "@calcom/features/tw-whatsapp/senderResolver";
 import { WEBAPP_URL } from "@calcom/lib/constants";
@@ -106,7 +107,15 @@ async function postHandler(request: NextRequest) {
           metadata: { path: ["twWamids"], array_contains: [wamid] },
         },
         orderBy: { createdAt: "desc" },
-        select: { uid: true, twOrgId: true, status: true, endTime: true, metadata: true, responses: true, attendees: { select: { email: true, phoneNumber: true, locale: true }, orderBy: { id: "asc" } } },
+        select: {
+          uid: true,
+          twOrgId: true,
+          status: true,
+          endTime: true,
+          metadata: true,
+          responses: true,
+          attendees: { select: { email: true, phoneNumber: true, locale: true }, orderBy: { id: "asc" } },
+        },
       });
       if (!b) return null;
       orgSender = await loadOrgSender(prisma as unknown as Parameters<typeof loadOrgSender>[0], b.twOrgId);
@@ -124,50 +133,8 @@ async function postHandler(request: NextRequest) {
         attendeeLocale: b.attendees[0]?.locale ?? null,
       };
     },
-    replaceEmailAndResend: async (uid, email) => {
-      const b = await prisma.booking.findUnique({
-        where: { uid },
-        select: {
-          id: true, title: true, description: true, startTime: true, endTime: true, uid: true, iCalUID: true, iCalSequence: true,
-          location: true, userPrimaryEmail: true, destinationCalendar: true,
-          user: { select: { name: true, email: true, timeZone: true, locale: true, destinationCalendar: true } },
-          eventType: { select: { title: true, hideOrganizerEmail: true, recurringEvent: true, seatsPerTimeSlot: true, seatsShowAttendees: true, customReplyToEmail: true } },
-          attendees: { select: { id: true, name: true, email: true, timeZone: true, locale: true }, orderBy: { id: "asc" } },
-        },
-      });
-      if (!b?.user || !b.attendees[0]) return false;
-      const PLACEHOLDER = "info@awstreams.com";
-      // Only the placeholder is ever replaced (a real attendee address is never overwritten), and the claim is
-      // atomic: of two concurrent replies exactly one wins, so the invite goes out at most once per booking.
-      const claim = await prisma.attendee.updateMany({ where: { id: b.attendees[0].id, email: PLACEHOLDER }, data: { email } });
-      if (claim.count !== 1) return false;
-      const revert = () =>
-        prisma.attendee.updateMany({ where: { id: b.attendees[0].id, email }, data: { email: PLACEHOLDER } }).catch((revertErr: unknown) => {
-          // A failed revert leaves an address that never received the invite and blocks any retry: must be visible.
-          console.error(`tw-wa-email revert_failed ${JSON.stringify({ bookingUid: uid, attendeeId: b.attendees[0].id, error: revertErr instanceof Error ? revertErr.message : String(revertErr) })}`);
-        });
-      try {
-        const videoUrl = `https://camv.co/rooms/tw-${uid}?hq=true`;
-        const { buildCalEventFromBooking } = await import("@calcom/lib/buildCalEventFromBooking");
-        const { sendAttendeeInviteEmail } = await import("@calcom/emails/email-manager");
-        const evt = await buildCalEventFromBooking({
-          booking: { ...b, attendees: [{ ...b.attendees[0], email }, ...b.attendees.slice(1)] } as unknown as Parameters<typeof buildCalEventFromBooking>[0]["booking"],
-          organizer: { email: b.user.email, name: b.user.name, timeZone: b.user.timeZone, locale: b.user.locale } as Parameters<typeof buildCalEventFromBooking>[0]["organizer"],
-          location: videoUrl,
-          conferenceCredentialId: null,
-          organizationId: null,
-        });
-        await sendAttendeeInviteEmail(
-          { ...evt, videoCallData: { type: "camv", id: `tw-${uid}`, password: "", url: videoUrl } } as never,
-          email
-        );
-      } catch (err) {
-        // Row only keeps the new address if the invite was actually sent.
-        await revert();
-        throw err;
-      }
-      return true;
-    },
+    replaceEmailAndResend: async (uid, email) =>
+      (await replacePlaceholderAttendeeEmail(prisma as unknown as PrismaLike, uid, email)) === "replaced",
     rescheduleUrl: (uid) => `${WEBAPP_URL}/reschedule/${uid}`,
     reply: async (to, text) => {
       if (!cfg) return;
