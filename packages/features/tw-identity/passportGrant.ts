@@ -7,6 +7,8 @@ export interface PassportGrant {
   email: string;
   organizationIds: string[];
   jti?: string;
+  /** Grant expiry, epoch seconds. */
+  exp?: number;
 }
 
 export interface VerifyGrantOptions {
@@ -46,5 +48,5 @@ export async function verifyPassportGrant(token: string, o: VerifyGrantOptions):
     throw new Error("grant missing sub/email");
   }
   if (!Array.isArray(orgs) || orgs.some((x) => typeof x !== "string")) throw new Error("grant missing organizationIds");
-  return { accountId: payload.sub, email: email.toLowerCase(), organizationIds: orgs as string[], jti: payload.jti };
+  return { accountId: payload.sub, email: email.toLowerCase(), organizationIds: orgs as string[], jti: payload.jti, exp: payload.exp };
 }

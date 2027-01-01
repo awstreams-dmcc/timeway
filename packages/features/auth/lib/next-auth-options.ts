@@ -43,6 +43,7 @@ import type { Membership, Team } from "@calcom/prisma/client";
 import { CreationSource, IdentityProvider, MembershipRole, UserPermissionRole } from "@calcom/prisma/enums";
 import { runWithTwPlatform } from "@calcom/prisma/tw-org-context";
 import { assertIdentityConfig } from "@calcom/features/tw-identity/mode";
+import { makePrismaClaimJti } from "@calcom/features/tw-identity/jtiStore";
 import { authorizePassportGrant } from "@calcom/features/tw-identity/passportAuth";
 import { teamMetadataSchema, userMetadata } from "@calcom/prisma/zod-utils";
 import type { UserProfile } from "@calcom/types/UserProfile";
@@ -371,6 +372,7 @@ export async function authorizePassport(credentials: Record<"grant", string> | u
   const userRepo = new UserRepository(prisma);
   const signIn = await authorizePassportGrant(credentials?.grant, {
     baseUrl: process.env.PASSPORT_BASE_URL,
+    claimJti: makePrismaClaimJti(prisma),
     findUserByEmail: async (email) => {
       const u = await prisma.user.findFirst({
         where: { email },

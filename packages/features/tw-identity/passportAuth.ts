@@ -15,7 +15,7 @@ export interface PassportAuthDeps {
   findUserByEmail(email: string): Promise<{ id: number; email: string; username: string | null; locked: boolean } | null>;
   /** Timeway Organization mirrored from Passport: Organization.externalRef = passportOrgId. */
   findOrgByExternalRef(passportOrgId: string): Promise<{ id: string; status: "active" | "suspended" | "closed"; identityMode: "local" | "passport" } | null>;
-  /** Replay guard for the one-time grant (jti). Returns false when already seen. */
+  /** Replay guard for the one-time grant (jti). Returns false when already seen. ttlSeconds >= time left on the grant. */
   claimJti?(jti: string, ttlSeconds: number): Promise<boolean>;
 }
 
@@ -40,7 +40,14 @@ export async function authorizePassportGrant(grantToken: string | undefined, dep
   } catch {
     throw new PassportAuthError("invalid_grant");
   }
-  if (grant.jti && deps.claimJti && !(await deps.claimJti(grant.jti, 120))) throw new PassportAuthError("invalid_grant");
+  if (deps.claimJti) {
+    // A grant with no jti cannot be claimed once, so it is refused when a guard is wired.
+    if (!grant.jti) throw new PassportAuthError("invalid_grant");
+    const left = grant.exp ? grant.exp - Math.floor(Date.now() / 1000) : 0;
+    // Keep the claim past the grant's own expiry (clock skew margin) so a replay is never accepted while the grant verifies.
+    const ttl = Math.max(left, 0) + 300;
+    if (!(await deps.claimJti(grant.jti, ttl))) throw new PassportAuthError("invalid_grant");
+  }
 
   const user = await deps.findUserByEmail(grant.email);
   if (!user) throw new PassportAuthError("not_provisioned");
