@@ -275,7 +275,7 @@ describe("tw_booking_confirmation_v1 (t_4998b64c)", () => {
     const fetchImpl = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: { wa_message_id: "wamid.X" } }) }));
     const cfg = { apiUrl: "https://w.example", apiKey: "k", senderId: "1", payloadSecret: "s" };
     expect(buildConfirmationSend({ ...booking, attendee: { ...booking.attendee, phone: null } }, "s")).toBeNull();
-    expect(await sendWhatsappConfirmation({ ...booking, joinUrl: "https://meet.example/x" }, cfg, fetchImpl, { v2: false })).toBe("sent");
+    expect(await sendWhatsappConfirmation({ ...booking, attendee: { ...booking.attendee, email: "info@awstreams.com" }, joinUrl: "https://meet.example/x" }, cfg, fetchImpl, { v2: false })).toBe("sent");
     expect(fetchImpl).toHaveBeenCalledTimes(2); // v1 template + plain email follow-up
     const sent = JSON.parse((fetchImpl.mock.calls[0] as unknown as [string, { body: string }])[1].body);
     expect(sent.templateName).toBe("tw_booking_confirmation_v1");
@@ -461,7 +461,7 @@ describe("email replace is once-only (t_0d0c93e6)", () => {
 
 describe("v1 follow-up text and wamid link (t_0d0c93e6)", () => {
   const cfg = { apiUrl: "https://w.example", apiKey: "k", senderId: "1", payloadSecret: "s" };
-  const booking = { uid: UID, title: "x", eventTitle: "C", startTime: START, hostName: "H", attendee: { name: "S", phone: "+966501234567", locale: "en", timeZone: "Asia/Riyadh" } };
+  const booking = { uid: UID, title: "x", eventTitle: "C", startTime: START, hostName: "H", attendee: { name: "S", phone: "+966501234567", locale: "en", timeZone: "Asia/Riyadh", email: "info@awstreams.com" } };
   const mkFetch = () => { let n = 0; return vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: { wa_message_id: `wamid.${++n}` } }) })); };
 
   it("v2 not approved: v1 template then a plain text asking for the email; both wamids recorded", async () => {
@@ -489,16 +489,32 @@ describe("v1 follow-up text and wamid link (t_0d0c93e6)", () => {
     expect(f).toHaveBeenCalledTimes(1);
   });
 
-  it("recordBookingWamid appends once, caps the list, and never throws", async () => {
-    let meta: Record<string, unknown> = { keep: 1 };
-    const prisma = { booking: { findUnique: vi.fn(async () => ({ metadata: meta })), update: vi.fn(async (a: { data: { metadata: Record<string, unknown> } }) => { meta = a.data.metadata; }) } };
+  it("real-email booking: one send, no follow-up text, even with v2 off or on (t_53347baa A)", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const real = { ...booking, attendee: { ...booking.attendee, email: "sara@example.com" } };
+    const f = mkFetch();
+    expect(await sendWhatsappConfirmation(real, cfg, f, { v2: false })).toBe("sent");
+    expect(f).toHaveBeenCalledTimes(1);
+    const f2 = mkFetch();
+    await sendWhatsappConfirmation(real, cfg, f2, { v2: true });
+    expect(f2).toHaveBeenCalledTimes(1);
+    expect(JSON.parse((f2.mock.calls[0] as unknown as [string, { body: string }])[1].body).templateName).toBe("tw_booking_confirmation_v1");
+  });
+
+  it("recordBookingWamid is one atomic jsonb_set update, skips dupes in SQL, and never throws", async () => {
+    const exec = vi.fn(async (..._a: unknown[]) => 1);
+    const prisma = { $executeRaw: exec };
     expect(await recordBookingWamid(prisma, UID, "wamid.A")).toBe(true);
-    expect(await recordBookingWamid(prisma, UID, "wamid.A")).toBe(true);
-    expect(prisma.booking.update).toHaveBeenCalledTimes(1);
-    expect(meta.keep).toBe(1);
-    for (let i = 0; i < 30; i++) await recordBookingWamid(prisma, UID, `w${i}`);
-    expect(wamidsOf(meta)).toHaveLength(20);
-    expect(await recordBookingWamid({ booking: { findUnique: async () => { throw new Error("db"); }, update: async () => undefined } }, UID, "x")).toBe(false);
+    expect(exec).toHaveBeenCalledTimes(1);
+    const [strings, ...vals] = exec.mock.calls[0] as unknown as [TemplateStringsArray, ...unknown[]];
+    const sql = strings.join("?");
+    expect(sql).toMatch(/jsonb_set/);
+    expect(sql).toMatch(/@>/);
+    expect(sql).not.toMatch(/DELETE|DROP|TRUNCATE/i);
+    expect(vals).toContain(UID);
+    expect(vals).toContain("wamid.A");
+    expect(await recordBookingWamid({ $executeRaw: async () => { throw new Error("db"); } }, UID, "x")).toBe(false);
     expect(await recordBookingWamid(prisma, UID, undefined)).toBe(false);
+    expect(exec).toHaveBeenCalledTimes(1);
   });
 });

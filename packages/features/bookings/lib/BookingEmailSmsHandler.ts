@@ -79,6 +79,7 @@ export async function sendWhatsappBookingConfirmation(
           phone: a.phoneNumber ?? (typeof respPhone === "string" ? respPhone : null),
           locale: a.language?.locale ?? null,
           timeZone: a.timeZone,
+          email: a.email ?? null,
         },
       },
       cfg,

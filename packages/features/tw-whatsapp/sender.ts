@@ -79,8 +79,15 @@ export type ReminderBooking = {
   startTime: Date;
   /** Organizer (host) display name; folded into body param {{2}} so the approved 3-param templates stay valid. */
   hostName?: string | null;
-  attendee: { name: string | null; phone: string | null; locale: string | null; timeZone: string };
+  attendee: { name: string | null; phone: string | null; locale: string | null; timeZone: string; email?: string | null };
 };
+
+/** The address Timeway stores on WhatsApp-only bookings until the attendee supplies theirs. */
+export const PLACEHOLDER_ATTENDEE_EMAIL = "info@awstreams.com";
+
+/** Only a booking still on the placeholder address asks for an email (v2 button or v1 follow-up text). */
+export const hasPlaceholderEmail = (email: string | null | undefined): boolean =>
+  !!email && email.trim().toLowerCase() === PLACEHOLDER_ATTENDEE_EMAIL;
 
 export function formatWhen(start: Date, timeZone: string, lang: "en" | "ar"): string {
   try {
@@ -202,7 +209,9 @@ export async function sendWhatsappConfirmation(
   opts: { v2?: boolean; recordWamid?: (uid: string, wamid: string) => Promise<unknown> } = {}
 ): Promise<"sent" | "skipped" | "failed"> {
   if (!cfg) return "skipped";
-  const v2 = opts.v2 ?? confirmationV2Approved();
+  const needsEmail = hasPlaceholderEmail(b.attendee.email);
+  // v2 (email button) and the v1 follow-up apply only to placeholder-email bookings; a real address gets the plain v1 confirmation.
+  const v2 = needsEmail && (opts.v2 ?? confirmationV2Approved());
   const body = buildConfirmationSend(b, cfg.payloadSecret, { v2 });
   if (!body) {
     console.log(`tw-wa-confirmation send_skipped ${JSON.stringify({ reason: "no_usable_phone", bookingUid: b.uid })}`);
@@ -213,7 +222,7 @@ export async function sendWhatsappConfirmation(
     `tw-wa-confirmation whatsaff_response ${JSON.stringify({ status: res.status, ok: res.ok, messageId: res.messageId ?? null, sender: cfg.senderId, bookingUid: b.uid, v2, ...renderedFields(body) })}`
   );
   if (res.ok && res.messageId) await opts.recordWamid?.(b.uid, res.messageId).catch(() => undefined);
-  if (res.ok && !v2) {
+  if (res.ok && !v2 && needsEmail) {
     // v1 has no email button: ask in plain text. Best effort; never changes the confirmation outcome.
     const text = await whatsaffSend(
       cfg,

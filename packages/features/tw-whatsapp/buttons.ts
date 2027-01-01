@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { verifyButtonPayload, type ButtonAction } from "./payload";
-import { normalizePhone } from "./sender";
+import { normalizePhone, PLACEHOLDER_ATTENDEE_EMAIL } from "./sender";
 import { pickLang, type ReminderLang } from "./templates";
 
 // WC-TW-10a: inbound quick-reply tap forwarded by Whatsaff -> booking action.
@@ -94,8 +94,7 @@ const TEXT: Record<
 const asRecord = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 
-/** The address Timeway stores on WhatsApp-only bookings until the attendee supplies theirs. */
-export const PLACEHOLDER_ATTENDEE_EMAIL = "info@awstreams.com";
+export { PLACEHOLDER_ATTENDEE_EMAIL };
 
 const EMAIL_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 

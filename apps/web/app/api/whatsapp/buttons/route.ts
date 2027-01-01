@@ -141,7 +141,11 @@ async function postHandler(request: NextRequest) {
       // atomic: of two concurrent replies exactly one wins, so the invite goes out at most once per booking.
       const claim = await prisma.attendee.updateMany({ where: { id: b.attendees[0].id, email: PLACEHOLDER }, data: { email } });
       if (claim.count !== 1) return false;
-      const revert = () => prisma.attendee.updateMany({ where: { id: b.attendees[0].id, email }, data: { email: PLACEHOLDER } }).catch(() => undefined);
+      const revert = () =>
+        prisma.attendee.updateMany({ where: { id: b.attendees[0].id, email }, data: { email: PLACEHOLDER } }).catch((revertErr: unknown) => {
+          // A failed revert leaves an address that never received the invite and blocks any retry: must be visible.
+          console.error(`tw-wa-email revert_failed ${JSON.stringify({ bookingUid: uid, attendeeId: b.attendees[0].id, error: revertErr instanceof Error ? revertErr.message : String(revertErr) })}`);
+        });
       try {
         const videoUrl = `https://camv.co/rooms/tw-${uid}?hq=true`;
         const { buildCalEventFromBooking } = await import("@calcom/lib/buildCalEventFromBooking");
