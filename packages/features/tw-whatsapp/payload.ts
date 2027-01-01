@@ -5,7 +5,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 //   exp = unix seconds; sig = base64url(HMAC-SHA256(secret, "tw:<action>:<bookingUid>:<exp>"))[0..22)
 // Meta caps a quick-reply payload at 128 chars (Cal booking uids are ~22 chars, so ~70 in practice).
 
-export const BUTTON_ACTIONS = ["confirm", "reschedule", "cancel"] as const;
+export const BUTTON_ACTIONS = ["confirm", "reschedule", "cancel", "email"] as const;
 export type ButtonAction = (typeof BUTTON_ACTIONS)[number];
 
 const SIG_LEN = 22;

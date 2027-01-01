@@ -5,6 +5,8 @@ import {
   BUTTON_ORDER,
   CANCELLED_TEMPLATE_NAME,
   CONFIRMATION_TEMPLATE_NAME,
+  CONFIRMATION_V2_TEMPLATE_NAME,
+  confirmationV2SendComponents,
   RESCHEDULED_TEMPLATE_NAME,
   noticeSendComponents,
   REMINDER_TEMPLATE_NAME,
@@ -77,8 +79,15 @@ export type ReminderBooking = {
   startTime: Date;
   /** Organizer (host) display name; folded into body param {{2}} so the approved 3-param templates stay valid. */
   hostName?: string | null;
-  attendee: { name: string | null; phone: string | null; locale: string | null; timeZone: string };
+  attendee: { name: string | null; phone: string | null; locale: string | null; timeZone: string; email?: string | null };
 };
+
+/** The address Timeway stores on WhatsApp-only bookings until the attendee supplies theirs. */
+export const PLACEHOLDER_ATTENDEE_EMAIL = "info@awstreams.com";
+
+/** Only a booking still on the placeholder address asks for an email (v2 button or v1 follow-up text). */
+export const hasPlaceholderEmail = (email: string | null | undefined): boolean =>
+  !!email && email.trim().toLowerCase() === PLACEHOLDER_ATTENDEE_EMAIL;
 
 export function formatWhen(start: Date, timeZone: string, lang: "en" | "ar"): string {
   try {
@@ -151,46 +160,78 @@ export async function sendWhatsappReminder(
 }
 
 /** Builds the Whatsaff send body for the booking-created confirmation; null when there is no usable phone. */
-export function buildConfirmationSend(b: ReminderBooking & { joinUrl?: string | null }, payloadSecret: string): Record<string, unknown> | null {
+export function buildConfirmationSend(
+  b: ReminderBooking & { joinUrl?: string | null },
+  payloadSecret: string,
+  opts: { v2?: boolean } = {}
+): Record<string, unknown> | null {
   const phone = normalizePhone(b.attendee.phone);
   if (!phone) return null;
   const lang = pickLang(b.attendee.locale);
-  const payload = signButtonPayload({ action: "reschedule", bookingUid: b.uid, expiresAt: b.startTime }, payloadSecret);
+  const sign = (action: ButtonAction) => signButtonPayload({ action, bookingUid: b.uid, expiresAt: b.startTime }, payloadSecret);
+  const body = {
+    business: b.hostName?.trim() || "Timeway",
+    title: b.eventTitle?.trim() || b.title,
+    when: formatWhen(b.startTime, b.attendee.timeZone, lang),
+    link: b.joinUrl?.trim() || "-",
+  };
   return {
     contact_no: phone,
     messageType: "template",
-    templateName: CONFIRMATION_TEMPLATE_NAME,
+    templateName: opts.v2 ? CONFIRMATION_V2_TEMPLATE_NAME : CONFIRMATION_TEMPLATE_NAME,
     languageCode: lang,
-    templateComponents: confirmationSendComponents(
-      {
-        business: b.hostName?.trim() || "Timeway",
-        title: b.eventTitle?.trim() || b.title,
-        when: formatWhen(b.startTime, b.attendee.timeZone, lang),
-        link: b.joinUrl?.trim() || "-",
-      },
-      payload
-    ),
+    templateComponents: opts.v2
+      ? confirmationV2SendComponents(body, { reschedule: sign("reschedule"), email: sign("email") })
+      : confirmationSendComponents(body, sign("reschedule")),
     // Same ledger tag as reminders: one send = one ledger row = one message against the allowance.
     biz_opaque_callback_data: `tw:${b.uid}`,
   };
 }
 
 /** One send per created booking; logs rendered title, date and language (same fields as the reminder line). */
+export const EMAIL_FOLLOWUP_TEXT: Record<"en" | "ar", string> = {
+  en: "Want the calendar invite by email? Reply to this message with your email address.",
+  ar: "تريد دعوة التقويم على بريدك؟ أرسل بريدك الإلكتروني في رد على هذه الرسالة.",
+};
+
+/**
+ * v2 (adds the "Send the invite to my email" button) goes out only when TW_WA_CONFIRMATION_V2=approved.
+ * Whoever sees both languages APPROVED on the sending WABA (Gemora 1598641208481150) flips that Coolify env;
+ * until then v1 goes out followed by a plain text asking for the email.
+ */
+export const confirmationV2Approved = (env: NodeJS.ProcessEnv = process.env): boolean => env.TW_WA_CONFIRMATION_V2?.trim() === "approved";
+
+/** One send per created booking; logs rendered title, date and language (same fields as the reminder line). */
 export async function sendWhatsappConfirmation(
   b: ReminderBooking & { joinUrl?: string | null },
   cfg: WhatsaffConfig | null = whatsaffConfigFromEnv(),
-  fetchImpl?: FetchLike
+  fetchImpl?: FetchLike,
+  opts: { v2?: boolean; recordWamid?: (uid: string, wamid: string) => Promise<unknown> } = {}
 ): Promise<"sent" | "skipped" | "failed"> {
   if (!cfg) return "skipped";
-  const body = buildConfirmationSend(b, cfg.payloadSecret);
+  const needsEmail = hasPlaceholderEmail(b.attendee.email);
+  // v2 (email button) and the v1 follow-up apply only to placeholder-email bookings; a real address gets the plain v1 confirmation.
+  const v2 = needsEmail && (opts.v2 ?? confirmationV2Approved());
+  const body = buildConfirmationSend(b, cfg.payloadSecret, { v2 });
   if (!body) {
     console.log(`tw-wa-confirmation send_skipped ${JSON.stringify({ reason: "no_usable_phone", bookingUid: b.uid })}`);
     return "skipped";
   }
   const res = await whatsaffSend(cfg, body, fetchImpl);
   console.log(
-    `tw-wa-confirmation whatsaff_response ${JSON.stringify({ status: res.status, ok: res.ok, messageId: res.messageId ?? null, sender: cfg.senderId, bookingUid: b.uid, ...renderedFields(body) })}`
+    `tw-wa-confirmation whatsaff_response ${JSON.stringify({ status: res.status, ok: res.ok, messageId: res.messageId ?? null, sender: cfg.senderId, bookingUid: b.uid, v2, ...renderedFields(body) })}`
   );
+  if (res.ok && res.messageId) await opts.recordWamid?.(b.uid, res.messageId).catch(() => undefined);
+  if (res.ok && !v2 && needsEmail) {
+    // v1 has no email button: ask in plain text. Best effort; never changes the confirmation outcome.
+    const text = await whatsaffSend(
+      cfg,
+      { contact_no: body.contact_no, messageType: "text", messageText: EMAIL_FOLLOWUP_TEXT[pickLang(b.attendee.locale)], biz_opaque_callback_data: `tw:${b.uid}` },
+      fetchImpl
+    );
+    console.log(`tw-wa-confirmation email_followup ${JSON.stringify({ status: text.status, ok: text.ok, messageId: text.messageId ?? null, bookingUid: b.uid })}`);
+    if (text.ok && text.messageId) await opts.recordWamid?.(b.uid, text.messageId).catch(() => undefined);
+  }
   return res.ok ? "sent" : "failed";
 }
 
