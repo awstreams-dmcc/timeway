@@ -93,6 +93,12 @@ export const BookEventForm = ({
     return getPaymentAppDataFromParsedMetadata(eventType)?.currency || "USD";
   }, [eventType]);
 
+  // UX.5.7: the confirm button is the one Seafoam accent (Ink text) on the page, free-booking path only.
+  const confirmAccentClass =
+    !(rescheduleUid && bookingData) && renderConfirmNotVerifyEmailButtonCond && !isPaidEvent
+      ? "bg-brand-seafoam text-brand-ink hover:bg-brand-seafoam/90"
+      : undefined;
+
   if (eventQuery.isError) return <Alert severity="warning" message={t("error_booking_event")} />;
   if (eventQuery.isPending || !eventQuery.data) return <FormSkeleton />;
   if (!timeslot)
@@ -249,7 +255,7 @@ export const BookEventForm = ({
                 loadingStates.creatingRecurringBooking ||
                 isVerificationCodeSending
               }
-              className={classNames?.confirmButton}
+              className={classNames?.confirmButton ?? confirmAccentClass}
               data-testid={
                 rescheduleUid && bookingData ? "confirm-reschedule-button" : "confirm-book-button"
               }>
@@ -258,7 +264,7 @@ export const BookEventForm = ({
                 : renderConfirmNotVerifyEmailButtonCond
                   ? isPaidEvent
                     ? t("pay_and_book")
-                    : t("confirm")
+                    : t("confirm_this_time")
                   : t("verify_email_button")}
             </Button>
           </div>
