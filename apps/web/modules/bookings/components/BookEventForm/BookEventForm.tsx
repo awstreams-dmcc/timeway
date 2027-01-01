@@ -96,7 +96,7 @@ export const BookEventForm = ({
   // UX.5.7: the confirm button is the one Seafoam accent (Ink text) on the page, free-booking path only.
   const confirmAccentClass =
     !(rescheduleUid && bookingData) && renderConfirmNotVerifyEmailButtonCond && !isPaidEvent
-      ? "bg-brand-seafoam text-brand-ink hover:bg-brand-seafoam/90"
+      ? "bg-brand-seafoam text-brand-ink"
       : undefined;
 
   if (eventQuery.isError) return <Alert severity="warning" message={t("error_booking_event")} />;
