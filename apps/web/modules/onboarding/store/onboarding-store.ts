@@ -63,6 +63,8 @@ export interface PersonalDetails {
   timezone: string;
   bio: string;
   avatar: string | null;
+  /** Email of the account these details were typed for; the store is browser-wide, not per user. */
+  ownerEmail?: string;
 }
 
 export interface OnboardingState {
