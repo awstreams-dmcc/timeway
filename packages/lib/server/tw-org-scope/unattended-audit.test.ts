@@ -15,6 +15,7 @@ const WEBHOOK_ROUTES = [
   "sync/helpscout",
   "webhook/app-credential",
   "metrics/calendar-sync",
+  "salesos/booking-attendee",
 ];
 
 function routes(dir: string): string[] {
